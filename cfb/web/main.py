@@ -691,12 +691,13 @@ WHERE league = %(league)s
 
 # College "All weeks": the record counts regular-season games only (conference title games and Army-Navy are regular);
 # bowls and the CFP get their own row (user, 2026-11-29).  The game ids with picks, by season type.
-SEASON_TYPE_GAME_IDS_SQL = """
+# Bowls = postseason games that aren't CFP games (games.is_cfp, 039); everything else is the main record
+BOWL_GAME_IDS_SQL = """
 SELECT DISTINCT p.game_id
 FROM pick_log p
 JOIN games g ON g.id = p.game_id
 WHERE g.league = %(league)s
-  AND g.season_type = %(season_type)s
+  AND (g.season_type = 'postseason' AND NOT g.is_cfp) = %(bowls)s
 """
 
 
@@ -1793,14 +1794,15 @@ def results_page(request: Request, league: str = "cfb", season: int | None = Non
                            "season_type": season_type}
             game_ids = [r["id"] for r in conn.execute(WEEK_GAME_IDS_SQL, week_params).fetchall()]
         picks = {"version": version, "game_ids": game_ids}
-        # College, all weeks: the record tables are regular season only; bowls and the CFP get their own row
+        # College, all weeks: the record tables are the regular season + CFP (rule 5C, model-tests §11.9);
+        # bowls get their own row
         record_picks, bowl_picks = picks, None
         if league == "cfb" and game_ids is None:
-            def ids(season_type):
-                rows = conn.execute(SEASON_TYPE_GAME_IDS_SQL, {"league": league, "season_type": season_type})
+            def ids(bowls):
+                rows = conn.execute(BOWL_GAME_IDS_SQL, {"league": league, "bowls": bowls})
                 return [r["game_id"] for r in rows.fetchall()]
-            record_picks = {"version": version, "game_ids": ids("regular")}
-            bowl_picks = {"version": version, "game_ids": ids("postseason")}
+            record_picks = {"version": version, "game_ids": ids(False)}
+            bowl_picks = {"version": version, "game_ids": ids(True)}
         summary = conn.execute(RESULTS_SUMMARY_SQL, record_picks).fetchall()
         bettable = conn.execute(BETTABLE_SUMMARY_SQL, record_picks).fetchall()
         if league == "cfb":

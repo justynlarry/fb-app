@@ -1682,11 +1682,15 @@ section; where the two differ, this section wins.
   | Regular, weeks 0–5 | 2,822 | +0.93 | 51.1% (1,518) | 50.6% (984) | 1.41 |
   | Regular, week 6+ | 3,000 | +0.46 | 51.1% (1,465) | 54.6% (986) | 1.29 |
   | Conference title games | 38 | +0.45 | 31% (16) | 36% (14) | 1.08 |
-  | Bowls | 266 | +0.94 | 46.3% (134) | 51.5% (97) | 2.80 |
-  | CFP | 27 | +1.48 | 53% (15) | 46% (13) | 1.08 |
+  | Bowls | 256 | +0.90 | 47.3% (131) | 52.6% (95) | 2.87 |
+  | CFP | 37 | +1.65 | 44% (18) | 40% (15) | 1.03 |
 
-  Bowls: accuracy at the week 0–5 level and line moves twice the regular season's. Gaps left at the close went 46.3%
-  (about 1.1 SE below the regular season: suggestive, not decisive). Title games and the CFP are too few to read;
+  Bowls: accuracy at the week 0–5 level and line moves more than twice the regular season's. Gaps left at the close
+  went 47.3% (about 0.9 SE below the regular season: suggestive, not decisive). Title games and the CFP are too few to read;
   they stay in for the reasons above (full rosters, a week's gap), not because of these numbers. CFP and bowls told apart
-  by CFBD's game `notes` ("Playoff" / "National Championship").
+  by CFBD's game `notes` (`games.is_cfp`, 039: "playoff" or the word "CFP"). Title games = notes containing
+  "Championship" (only where CFBD filled the notes, hence 38).
+- **Correction (same day, before anything was decided on it):** the first version of this table matched only
+  "Playoff" / "National Championship" and counted the 2018–23 semifinals ("CFP Semifinal at the …") as bowls
+  (bowls 266 / +0.94 / 46.3%, CFP 27). The rule above is unchanged by the correction.
 - Thresholds unchanged. The timeline's "after the bowls (Jan 2028)" stays: 5C is decided once the CFP is over.

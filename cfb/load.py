@@ -94,8 +94,8 @@ def load_games(year):
                 INSERT INTO games (league, cfbd_id, espn_id, season, week, season_type,
                                    start_time, start_time_tbd, neutral_site,
                                    home_id, away_id, home_points, away_points, completed,
-                                   home_classification, away_classification, venue_id)
-                VALUES ('cfb', %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                                   home_classification, away_classification, venue_id, notes)
+                VALUES ('cfb', %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                 ON CONFLICT (league, cfbd_id) DO UPDATE SET
                     start_time          = EXCLUDED.start_time,
                     start_time_tbd      = EXCLUDED.start_time_tbd,
@@ -105,7 +105,8 @@ def load_games(year):
                     completed           = EXCLUDED.completed,
                     home_classification = EXCLUDED.home_classification,
                     away_classification = EXCLUDED.away_classification,
-                    venue_id            = EXCLUDED.venue_id
+                    venue_id            = EXCLUDED.venue_id,
+                    notes               = EXCLUDED.notes
                 """,
                 (
                     g["id"],
@@ -124,6 +125,7 @@ def load_games(year):
                     g.get("homeClassification"),
                     g.get("awayClassification"),
                     venue_ids.get(g.get("venueId")),
+                    g.get("notes") or None,     # bowl / CFP name; games.is_cfp is derived from it
                 ),
             )
             loaded += 1

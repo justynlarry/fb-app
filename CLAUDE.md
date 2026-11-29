@@ -900,12 +900,14 @@ Store times in UTC; display in the user's local time zone (`TZ` in `.env`).
     - `./backups` is mounted read-only into the worker.
   - Results "At the books you can bet" divider fixed (`.five-col`).
   - Same day, at the user's request:
-    - **Results, college "All weeks":** the record tables count regular-season games only (conference title games
-      and Army–Navy are `regular`). Bowls and the CFP get their own "Bowls & CFP · Play" row in By tier and in "At
-      the books you can bet" (`SEASON_TYPE_GAME_IDS_SQL`). A single week, the recent-picks list, bets and the NFL
+    - **Results, college "All weeks":** the record tables count the regular season (conference title games
+      and Army–Navy are `regular`) plus the CFP. Bowls get their own "Bowls · Play" row in By tier and in "At
+      the books you can bet" (`BOWL_GAME_IDS_SQL`). `039_games_notes.sql`: `games.notes` (CFBD notes, stored by
+      `load_games`) and generated `games.is_cfp` (postseason + notes ~* playoff / CFP; all 44 CFP games 2016–25,
+      only the two 2016 semis have blank notes). A single week, the recent-picks list, bets and the NFL
       are unchanged. **5C amended (model-tests §11.9, same day): bowls count in no 5C clause; title games and
-      the CFP do.** Backtest 2018–25: bowls' miss vs close +0.94 (regular week 6+ +0.46), open → close move 2.80 vs 1.29,
-      3+ at close 46.3% (n = 134).
+      the CFP do.** Backtest 2018–25: bowls' miss vs close +0.90 (regular week 6+ +0.46), open → close move 2.87 vs 1.29,
+      3+ at close 47.3% (n = 131).
     - **`cfbd.get`** retries 502/503/504 and timeouts after 30 s and 2 min (CFBD 5xx at 5 AM on Nov 28 and 29).
     - **Alerts:** first failures of jobs with a retry (`alerts.RETRIED_JOBS`) push at normal priority. The digest
       lists a failure the retry fixed as "recovered", not a problem.

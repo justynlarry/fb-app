@@ -148,7 +148,7 @@
       {%- if bowls is defined and bowls is not none %}
       {%- set bb = {} %}{% for r in bowls %}{% set _ = bb.update({(r.taken, r.tier): r}) %}{% endfor %}
       <tr class="bowl-row">
-        <td class="label"><span class="tier tier-play">Bowls &amp; CFP · Play</span></td>
+        <td class="label"><span class="tier tier-play">Bowls · Play</span></td>
         {{ record(bb.get(('first', 'play'))) }}
         {{ record(bb.get(('last', 'play'))) }}
         {{ record(bb.get(('open', 'play'))) }}
@@ -158,8 +158,9 @@
   </table>
 </div>
 {%- if bowls is defined and bowls is not none %}
-<p class="muted small">The rows above are the regular season (conference championships and Army–Navy included).
-  Bowl and CFP games are kept out of them and counted only in the <strong>Bowls &amp; CFP</strong> row.
+<p class="muted small">The rows above are the regular season (conference championships and Army–Navy included)
+  plus the College Football Playoff. Other bowl games are kept out of them and counted only in the
+  <strong>Bowls</strong> row: opt-outs and weeks of news after our pick make them a different bet.
   Pick a bowl week above to see every tier for those games.</p>
 {%- endif %}
 <p class="muted small"><strong>Pass (lean side)</strong> = games where our line was too close to the market to bet
@@ -204,7 +205,7 @@
       {%- if bowls_bettable is defined and bowls_bettable is not none %}
       {%- set bbt = {} %}{% for r in bowls_bettable %}{% set _ = bbt.update({(r.taken, r.tier): r}) %}{% endfor %}
       <tr class="bowl-row">
-        <td class="label"><span class="tier tier-play">Bowls &amp; CFP · Play</span></td>
+        <td class="label"><span class="tier tier-play">Bowls · Play</span></td>
         {%- for taken in ['first', 'last'] %}
         {%- set r = bbt.get((taken, 'play')) %}
         {{ record(r) }}
