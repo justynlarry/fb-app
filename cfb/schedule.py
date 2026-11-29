@@ -24,11 +24,13 @@ JOBS = {
     "daily_update": "College update: CFBD, predictions, weather",
     "daily_retry": "Retry the college update if it hasn't finished",
     "nfl_daily_update": "NFL update: nflverse, predictions",
+    "nfl_retry": "Retry the NFL update if it hasn't finished",
+    "alert_digest": "Daily alert digest (ntfy): failures, quota, backups",
     "odds_snapshot": "Odds snapshot + picks",
     "coach_watch": "Head-coach detector (ESPN)",
     "coordinator_watch": "Coordinator detector (Wikipedia)",
 }
-OPTIONAL_JOBS = {"daily_retry"}         # may have no times at all; every other job needs at least one
+OPTIONAL_JOBS = {"daily_retry", "nfl_retry", "alert_digest"}   # may have no times; every other job needs at least one
 
 # Today's schedule (the one every pick so far was recorded under), in check()'s order (daily, then Mon..Sun),
 # so a saved schedule that matches it compares equal
@@ -36,6 +38,8 @@ DEFAULT_JOB_SCHEDULE = {
     "daily_update": [{"days": "daily", "time": "05:00"}],
     "daily_retry": [{"days": "daily", "time": "05:30"}, {"days": "daily", "time": "07:30"}],
     "nfl_daily_update": [{"days": "daily", "time": "05:30"}],
+    "nfl_retry": [{"days": "daily", "time": "05:45"}],          # review 2026-11-29: before the 6 AM NFL bet time
+    "alert_digest": [{"days": "daily", "time": "07:45"}],       # after the 7:30 college retry
     "coach_watch": [{"days": "daily", "time": "04:30"}],
     "coordinator_watch": [{"days": "mon", "time": "04:45"}],
 }

@@ -588,6 +588,12 @@ body.full main { max-width: none; padding: 1rem 1.5rem; }
 .results-summary th.late-group,
 .results-summary td:nth-child(6),
 .results-summary td:nth-child(10) { border-left: 2px solid var(--good) !important; }
+/* "At the books you can bet": 5 columns per group (adds Anywhere), so Late starts at column 7 */
+.results-summary.five-col td:nth-child(6),
+.results-summary.five-col td:nth-child(10) { border-left: none !important; }
+.results-summary.five-col td:nth-child(7) { border-left: 2px solid var(--good) !important; }
+/* Bowls & CFP: their own row under the regular-season tiers, set apart by a rule above it */
+.results-summary tr.bowl-row td { border-top: 2px solid var(--border); }
 
 /* ---------- League tabs (scores page) ---------- */
 .league-tabs { display: inline-flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; margin-bottom: 1rem; }

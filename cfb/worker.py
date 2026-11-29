@@ -3,7 +3,10 @@
 - Live scores from ESPN, college and NFL: every 30 s while games are on, every 10 min otherwise.
 - Every morning: refresh this season from CFBD (games, stats, lines, latest week's QBs: 4 calls),
   re-predict upcoming games, save kickoff weather forecasts (Open-Meteo); retried if it didn't finish.
-  Then the NFL update (nflverse) and the odds snapshots, each followed by our picks.
+  A retry reloads from the stored CFBD responses if the morning's fetch already succeeded (0 calls).
+  Then the NFL update (nflverse; predictions first, injuries and weather after) with its own retry, and the
+  odds snapshots, each followed by our picks.  A snapshot missed by a worker restart or a failure is caught
+  up (snapshot_catch_up).  Every failed job pushes an alert, plus a daily digest (cfb/alerts.py).
 
 The times and poll speeds are settings (cfb/schedule.py has the format and the defaults), editable on
 the admin page.  The worker re-reads them every 5 minutes and rebuilds its jobs if they changed.
@@ -11,26 +14,32 @@ the admin page.  The worker re-reads them every 5 minutes and rebuilds its jobs 
 
 import os
 import time
-from datetime import datetime
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 
 from apscheduler.schedulers.background import BackgroundScheduler
 
-from cfb import coach_watch, coordinators, espn, nfl_injuries, nfl_model, nfl_venues, nflverse, schedule
+from cfb import alerts, coach_watch, coordinators, espn, nfl_injuries, nfl_model, nfl_venues, nflverse, schedule
 from cfb import settings as app_settings
 from cfb.backfill import refresh_recent_qbs
 from cfb.db import connect
-from cfb.load import refresh_season
+from cfb.load import fetch_season_updates, load_season
 from cfb import paper
 from cfb.model import build_rows, predict_upcoming
 from cfb.odds import save_snapshot
 from cfb.picks import record_picks
-from cfb.status import job_run, ran_ok_today
+from cfb.status import job_run, quota_remaining, ran_ok_today, runs_since
 from cfb.weather import NFL_DAYS_AHEAD, update_forecasts
 
 FAST = 30           # fallback poll speeds (seconds), used only if the settings can't be read
 SLOW = 600
 TIMEZONE = os.environ.get("TZ", "America/Denver")
-RELOAD_MINUTES = 5  # how often the worker re-reads its schedule from the settings
+RELOAD_MINUTES = 5  # how often the worker re-reads its schedule from the settings (and checks for missed snapshots)
+CFBD_RETRY_FLOOR = 40   # a retry won't fetch from CFBD with fewer calls than this left this month
+CATCH_UP_HOURS = 6      # a missed odds snapshot is made up if noticed within this long (inside the NFL Monday window)
+CATCH_UP_WAIT = 10      # minutes after the scheduled time before treating a snapshot as missed
+CATCH_UP_ATTEMPTS = 2   # extra snapshots allowed per missed time (each costs ~6 Odds API credits)
+ODDS_FLOOR = 30         # no catch-up snapshot with fewer Odds API credits than this left
 
 loaded_schedule = {}    # the schedule the scheduler is running now (job name -> times)
 
@@ -74,7 +83,26 @@ def games_near(season, league="cfb"):
     return row[0]
 
 
-def daily_update():
+def fetch_cfbd(season, retry):
+    """Today's CFBD refresh (games, stats, lines, then the latest week's QBs: 4 calls), recorded as its own job
+    'cfbd_fetch'.  If it already succeeded today, only reload from the stored responses (0 calls), so a retry
+    after a later step failed doesn't pay again.  A retry won't fetch below CFBD_RETRY_FLOOR calls left."""
+    if ran_ok_today("cfbd_fetch"):
+        print("CFBD already fetched today: reloading from the stored responses (0 calls)")
+        load_season(season)
+        return
+    if retry:
+        left = quota_remaining("cfbd")
+        if left is not None and left < CFBD_RETRY_FLOOR:
+            raise RuntimeError(f"retry skipped: {left} CFBD calls left this month (floor {CFBD_RETRY_FLOOR})")
+    with job_run("cfbd_fetch") as run:
+        fetch_season_updates(season)
+        load_season(season)
+        refresh_recent_qbs(season)
+        run.message = f"refreshed {season} (4 calls)"
+
+
+def daily_update(retry=False):
     """Refresh this season from CFBD and re-predict upcoming games. Skips in the off-season."""
     season = current_season()
     with job_run("daily_update") as run:
@@ -84,8 +112,7 @@ def daily_update():
             return
         print(f"daily update: refreshing {season} (4 CFBD calls) and re-predicting")
         try:
-            refresh_season(season)
-            refresh_recent_qbs(season)
+            fetch_cfbd(season, retry)
             rows = build_rows(season)       # built once, shared with the paper models below
             predict_upcoming(season, rows=rows)
             update_forecasts()
@@ -119,7 +146,7 @@ def daily_retry():
     """Run the daily update again if this morning's didn't finish (checked in job_runs, so restarts don't matter)."""
     if not ran_ok_today("daily_update"):
         print("daily update hasn't finished today, retrying.")
-        daily_update()
+        daily_update(retry=True)
 
 
 def nfl_injuries_job(season):
@@ -150,16 +177,17 @@ def nfl_weather_job():
 
 
 def nfl_daily_update():
-    """Reload this NFL season from nflverse (free, no API key) and re-predict upcoming games."""
+    """Reload this NFL season from nflverse (free, no API key) and re-predict upcoming games.
+    Order (review 2026-11-29): predictions and paper models first, so they're saved well before the 6 AM snapshot
+    (the NFL Monday bet time); then injuries and weather, which are display only and can be slow (Open-Meteo retries)."""
     season = current_season()
-    if games_near(season, "nfl"):
-        nfl_injuries_job(season)        # first and on its own
-        nfl_weather_job()
-    with job_run("nfl_daily_update") as run:
-        if not games_near(season, "nfl"):
+    if not games_near(season, "nfl"):
+        with job_run("nfl_daily_update") as run:
             print(f"NFL daily update: no {season} games this week or next, skipping")
             run.message = "skipped: no NFL games this week or next"
-            return
+        return
+    rows = None
+    with job_run("nfl_daily_update") as run:
         print(f"NFL daily update: reloading {season} from nflverse and re-predicting")
         try:
             nflverse.load_seasons([season])
@@ -169,8 +197,18 @@ def nfl_daily_update():
         except Exception as err:
             print(f"NFL daily update FAILED: {err!r}")
             run.fail(repr(err))
-            return
-    nfl_paper_models(season, rows)
+            rows = None
+    if rows is not None:
+        nfl_paper_models(season, rows)
+    nfl_injuries_job(season)            # each on its own: a failure here never touches the predictions
+    nfl_weather_job()
+
+
+def nfl_retry():
+    """Run the NFL update again if this morning's didn't finish OK (before the 6 AM NFL bet time)."""
+    if not ran_ok_today("nfl_daily_update"):
+        print("NFL update hasn't finished today, retrying.")
+        nfl_daily_update()
 
 
 def nfl_paper_models(season, rows):
@@ -196,17 +234,22 @@ def odds_snapshot():
     season = current_season()
     with job_run("odds_snapshot") as run:
         saved = []
+        notes = []
         for league in ("cfb", "nfl"):
             if not games_near(season, league):
                 continue
             try:
-                save_snapshot(league)
+                _, unmatched = save_snapshot(league)
+                if unmatched:
+                    notes.append(f"{league} {len(unmatched)} unmatched: " + ", ".join(unmatched[:3]))
             except Exception as err:
                 print(f"odds snapshot ({league}) FAILED: {err!r}")
                 run.fail(f"{league} snapshot: {err!r}")
                 continue        # no fresh lines: don't record picks against old ones
             try:
-                record_picks(league)
+                _, stale = record_picks(league)
+                if stale:
+                    notes.append(f"{league} {stale} picks from a stale prediction")
             except Exception as err:
                 print(f"recording {league} picks FAILED: {err!r}")
                 run.fail(f"{league} picks: {err!r}")
@@ -214,6 +257,51 @@ def odds_snapshot():
             saved.append(league)
         if run.ok:
             run.message = "saved " + (", ".join(saved) if saved else "nothing (no games near)")
+            if notes:
+                run.message += "; " + "; ".join(notes)
+
+
+def last_scheduled_snapshot(now):
+    """The most recent scheduled odds-snapshot time at or before `now` (local, aware), or None."""
+    latest = None
+    for entry in loaded_schedule.get("odds_snapshot", []):
+        hour, minute = (int(x) for x in entry["time"].split(":"))
+        for back in range(8):
+            day = (now - timedelta(days=back)).date()
+            when = datetime(day.year, day.month, day.day, hour, minute, tzinfo=now.tzinfo)
+            if when <= now and schedule.runs_on(entry, schedule.DAYS[when.weekday()]):
+                latest = when if latest is None or when > latest else latest
+                break
+    return latest
+
+
+def snapshot_catch_up(scheduler):
+    """Make up a missed odds snapshot (worker down at its time, or it failed).  Runs at start and every
+    RELOAD_MINUTES.  A late snapshot inside the same window is what the bet-time rules (019/022) already use, so
+    this changes no rule: it only stops a missed 6 AM Monday from leaving NFL games with no Early pick."""
+    now = datetime.now(ZoneInfo(TIMEZONE))
+    due = last_scheduled_snapshot(now)
+    if due is None or not (timedelta(minutes=CATCH_UP_WAIT) <= now - due <= timedelta(hours=CATCH_UP_HOURS)):
+        return
+    ok_runs, all_runs = runs_since("odds_snapshot", due - timedelta(minutes=1))
+    if ok_runs or all_runs > CATCH_UP_ATTEMPTS:
+        return          # it ran, or it was already retried enough (each failure has pushed an alert)
+    upcoming = [j.next_run_time for j in scheduler.get_jobs() if j.id.startswith("odds_snapshot_") and j.next_run_time]
+    if upcoming and min(upcoming) - now < timedelta(hours=1):
+        return          # the next scheduled one is close enough
+    left = quota_remaining("odds_api")
+    if left is not None and left < ODDS_FLOOR:
+        print(f"snapshot catch-up skipped: {left} Odds API credits left (floor {ODDS_FLOOR})")
+        return
+    print(f"odds snapshot due {due:%a %H:%M} didn't run OK: catching up now")
+    odds_snapshot()
+
+
+def alert_digest():
+    """Once a day: failures and hung jobs, quota, backups, stale picks (cfb/alerts.py), as a push."""
+    with job_run("alert_digest") as run:
+        problems = alerts.digest()
+        run.message = f"{len(problems)} to check" if problems else "all OK"
 
 
 def coach_watch_job():
@@ -245,6 +333,8 @@ JOB_FUNCTIONS = {
     "daily_update": daily_update,
     "daily_retry": daily_retry,
     "nfl_daily_update": nfl_daily_update,
+    "nfl_retry": nfl_retry,
+    "alert_digest": alert_digest,
     "odds_snapshot": odds_snapshot,
     "coach_watch": coach_watch_job,
     "coordinator_watch": coordinator_watch_job,
@@ -269,7 +359,7 @@ def apply_schedule(scheduler):
     if wanted == loaded_schedule:
         return
     for job in scheduler.get_jobs():
-        if job.id != "reload_schedule":
+        if job.id not in ("reload_schedule", "snapshot_catch_up"):
             scheduler.remove_job(job.id)
     for name, entries in wanted.items():
         for i, entry in enumerate(entries):
@@ -298,8 +388,12 @@ def main():
     apply_schedule(scheduler)
     scheduler.add_job(apply_schedule, "interval", minutes=RELOAD_MINUTES, args=[scheduler],
                       id="reload_schedule", coalesce=True)
+    # Missed odds snapshots: checked once right after start (a restart is the usual cause), then every few minutes
+    scheduler.add_job(snapshot_catch_up, "interval", minutes=RELOAD_MINUTES, args=[scheduler],
+                      id="snapshot_catch_up", coalesce=True, next_run_time=datetime.now(ZoneInfo(TIMEZONE)) + timedelta(seconds=30))
     scheduler.start()
-    first = min((j for j in scheduler.get_jobs() if j.id != "reload_schedule"), key=lambda j: j.next_run_time)
+    first = min((j for j in scheduler.get_jobs() if j.id not in ("reload_schedule", "snapshot_catch_up")),
+                key=lambda j: j.next_run_time)
     print(f"next scheduled job: {first.id} at {first.next_run_time}")
 
     while True:

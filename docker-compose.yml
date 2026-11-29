@@ -40,6 +40,10 @@ services:
   worker:
     <<: *python
     command: python -m cfb.worker
+    volumes:
+      - ./cfb:/srv/cfb
+      # Read-only, so the daily alert digest can check the newest nightly dump's age and size (cfb/alerts.py)
+      - ./backups:/backups:ro
 
   cloudflared:
     # Cloudflare Tunnel: connects OUTBOUND to Cloudflare and forwards the public hostname (www.lokistoboggan.com)

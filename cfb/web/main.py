@@ -689,6 +689,17 @@ WHERE league = %(league)s
 """
 
 
+# College "All weeks": the record counts regular-season games only (conference title games and Army-Navy are regular);
+# bowls and the CFP get their own row (user, 2026-11-29).  The game ids with picks, by season type.
+SEASON_TYPE_GAME_IDS_SQL = """
+SELECT DISTINCT p.game_id
+FROM pick_log p
+JOIN games g ON g.id = p.game_id
+WHERE g.league = %(league)s
+  AND g.season_type = %(season_type)s
+"""
+
+
 RESULTS_SUMMARY_SQL = """
 SELECT taken,
        tier,
@@ -1782,14 +1793,28 @@ def results_page(request: Request, league: str = "cfb", season: int | None = Non
                            "season_type": season_type}
             game_ids = [r["id"] for r in conn.execute(WEEK_GAME_IDS_SQL, week_params).fetchall()]
         picks = {"version": version, "game_ids": game_ids}
-        summary = conn.execute(RESULTS_SUMMARY_SQL, picks).fetchall()
-        bettable = conn.execute(BETTABLE_SUMMARY_SQL, picks).fetchall()
+        # College, all weeks: the record tables are regular season only; bowls and the CFP get their own row
+        record_picks, bowl_picks = picks, None
+        if league == "cfb" and game_ids is None:
+            def ids(season_type):
+                rows = conn.execute(SEASON_TYPE_GAME_IDS_SQL, {"league": league, "season_type": season_type})
+                return [r["game_id"] for r in rows.fetchall()]
+            record_picks = {"version": version, "game_ids": ids("regular")}
+            bowl_picks = {"version": version, "game_ids": ids("postseason")}
+        summary = conn.execute(RESULTS_SUMMARY_SQL, record_picks).fetchall()
+        bettable = conn.execute(BETTABLE_SUMMARY_SQL, record_picks).fetchall()
         if league == "cfb":
             # Bovada's opening line exists only for college
-            summary += conn.execute(OPEN_RESULTS_SQL, picks).fetchall()
+            summary += conn.execute(OPEN_RESULTS_SQL, record_picks).fetchall()
+        bowls = bowls_bettable = None
+        if bowl_picks is not None:
+            bowls = conn.execute(RESULTS_SUMMARY_SQL, bowl_picks).fetchall()
+            bowls += conn.execute(OPEN_RESULTS_SQL, bowl_picks).fetchall()
+            bowls_bettable = conn.execute(BETTABLE_SUMMARY_SQL, bowl_picks).fetchall()
         recent = conn.execute(RECENT_PICKS_SQL, picks).fetchall()
         shopping = conn.execute(SHOPPING_SQL, picks).fetchall()
-        rule_changes = conn.execute(RULE_CHANGES_SQL, {"keys": sorted(app_settings.RULE_KEYS)}).fetchall()
+        rule_changes = conn.execute(RULE_CHANGES_SQL,
+                                    {"keys": sorted(app_settings.RULE_KEYS | app_settings.LOGGED_RULES)}).fetchall()
         params = {"league": league, "me": request.state.user["id"], "game_ids": game_ids}
         bettors = conn.execute(RESULTS_BETTORS_SQL, params).fetchall()
         bets = conn.execute(RESULTS_BETS_SQL, params).fetchall()
@@ -1804,6 +1829,7 @@ def results_page(request: Request, league: str = "cfb", season: int | None = Non
          "active": "results", "league": league,
          "rules": app_settings.get_all(), "rule_changes": rule_changes,
          "bettors": bettors, "bets": bets, "bettable": bettable,
+         "bowls": bowls, "bowls_bettable": bowls_bettable,
          "weeks": weeks, "chosen": chosen},
     )
 

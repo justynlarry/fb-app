@@ -3,6 +3,7 @@
 import os
 from contextlib import contextmanager
 
+from cfb import alerts
 from cfb.db import connect
 
 
@@ -59,6 +60,8 @@ def job_run(job):
                 "UPDATE job_runs SET finished_at = now(), ok = %s, message = %s WHERE id = %s",
                 (run.ok, run.message[:500] if run.message else None, run_id),
             )
+        if not run.ok:
+            alerts.failure(job, run.message)        # a push to the phone (cfb/alerts.py); never raises
 
 
 def ran_ok_today(job):
@@ -77,3 +80,20 @@ def ran_ok_today(job):
             (job, os.environ.get("TZ", "America/Denver")),
         ).fetchone()
     return row[0]
+
+
+def quota_remaining(source):
+    """Calls / credits left this month as the API last reported them (api_quota), or None if never recorded."""
+    with connect() as conn:
+        row = conn.execute("SELECT remaining FROM api_quota WHERE source = %s", (source,)).fetchone()
+    return None if row is None else row[0]
+
+
+def runs_since(job, since):
+    """(OK runs, all runs) of this job that started at or after `since` (a timezone-aware datetime)."""
+    with connect() as conn:
+        row = conn.execute(
+            "SELECT count(*) FILTER (WHERE ok), count(*) FROM job_runs WHERE job = %s AND started_at >= %s",
+            (job, since),
+        ).fetchone()
+    return row[0], row[1]

@@ -19,6 +19,10 @@ from cfb.nfl_model import MODEL_VERSION as NFL_MODEL_VERSION
 # Which model's predictions to pick from, per league
 VERSIONS = {"cfb": MODEL_VERSION, "nfl": NFL_MODEL_VERSION}
 
+# A pick whose prediction is older than this was made from a morning update that failed or hadn't finished
+# (both updates run daily before the 6 AM snapshot).  Flagged, never skipped: skipping would change the bet-time rule.
+STALE_HOURS = 20
+
 # Upcoming games:  our line (overrides included), the Bovada open (from CFBD), and the market right now
 UPCOMING_SQL = """
 WITH adjustments AS (
@@ -37,6 +41,7 @@ opening AS (
     GROUP BY game_id
 )
 SELECT g.id AS game_id,
+    p.created_at AS predicted_at,
     p.spread + COALESCE(adj.away_adj, 0) - COALESCE(adj.home_adj, 0) AS spread,
     p.total + COALESCE(adj.home_adj, 0) + COALESCE(adj.away_adj, 0) AS total,
     op.open_spread,
@@ -144,10 +149,12 @@ def recorded_pick(g):
 
 
 def record_picks(league="cfb"):
-    """Save our current pick for every game in this league that hasn't kicked off (run after each odds snapshot)."""
+    """Save our current pick for every game in this league that hasn't kicked off (run after each odds snapshot).
+    Returns (saved, stale): stale = picks made from a prediction older than STALE_HOURS."""
     recorded_at = datetime.now(timezone.utc)
     version = VERSIONS[league]
     saved = 0
+    stale = 0
     with connect() as conn:
         conn.row_factory = dict_row
         games = conn.execute(UPCOMING_SQL, {"version": version, "league": league}).fetchall()
@@ -162,16 +169,18 @@ def record_picks(league="cfb"):
                                       our_spread, our_total, market_spread, market_total,
                                       open_spread, books, tier, side,
                                       bet_spread, bet_price, bet_book,
-                                      total_side, bet_total, total_price, total_book)
+                                      total_side, bet_total, total_price, total_book, predicted_at)
                 VALUES (%(game_id)s, %(version)s, %(recorded_at)s,
                         %(spread)s, %(total)s, %(market_spread)s, %(market_total)s,
                         %(open_spread)s, %(books)s, %(tier)s, %(side)s,
                         %(bet_spread)s, %(bet_price)s, %(bet_book)s,
-                        %(total_side)s, %(bet_total)s, %(total_price)s, %(total_book)s)
+                        %(total_side)s, %(bet_total)s, %(total_price)s, %(total_book)s, %(predicted_at)s)
                 ON CONFLICT (game_id, model_version, recorded_at) DO NOTHING
                 """,
                 {**g, **pick, "version": version, "recorded_at": recorded_at},
             )
             saved += 1
-    print(f"picks recorded ({league}): {saved} games")
-    return saved
+            if (recorded_at - g["predicted_at"]).total_seconds() > STALE_HOURS * 3600:
+                stale += 1
+    print(f"picks recorded ({league}): {saved} games" + (f", {stale} from a stale prediction" if stale else ""))
+    return saved, stale

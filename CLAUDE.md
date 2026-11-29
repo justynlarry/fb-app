@@ -878,3 +878,34 @@ Store times in UTC; display in the user's local time zone (`TZ` in `.env`).
 - Schema changes: new numbered files in `db/init/` (runs only on a fresh volume), applied by
   hand to the live DB with `docker compose exec -T db psql -U fb-user -d football < file`.
   Never suggest `down -v` once real data is loaded. DB user is `fb-user`, DB is `football`.
+- **Review 2026-11-29 (`docs/review-2026-11-29.md`; agent team stats / leakage / market / pipeline) and the user's
+  decisions the same day (model-tests §11). Claude typed all of it at the user's request (rule unchanged):**
+  - Test B → tag only.
+  - 5A uses every confirmed 2026 `coach_changes` row (8).
+  - 5C: CLV = bet-time median → last median; "continue" judged on pooled seasons.
+  - H-T4 / H-TOT-B1 / C-WX judged over 2027–29 with an interim look.
+  - t(G−1) critical values for week-clustered tests.
+  - The family error statement is corrected to ~15–27%.
+  - T-OCDC: coordinator-flag count with the action fixed in advance (more than 3% differ → drop T-OCDC).
+  - Code:
+    - `037_market_now_latest_snapshot.sql` (only books in the league's last snapshot before kickoff; logged as
+      `market_now_rule`, `settings.LOGGED_RULES`).
+    - `038_pick_log_predicted_at.sql` (`record_picks` returns (saved, stale), `STALE_HOURS` 20).
+    - `cfb/alerts.py` (ntfy: `NTFY_URL` in `.env`; a push on every failed job_run, plus job `alert_digest` 07:45).
+    - Worker:
+      - `cfbd_fetch` is its own job; a retry reloads stored responses and won't fetch under 40 calls left.
+      - NFL predicts before injuries and weather, with job `nfl_retry` at 05:45.
+      - `snapshot_catch_up` makes up a missed odds snapshot within 6 h (2 attempts, 30-credit floor).
+      - Unmatched Odds API events go in the run message.
+    - `./backups` is mounted read-only into the worker.
+  - Results "At the books you can bet" divider fixed (`.five-col`).
+  - Same day, at the user's request:
+    - **Results, college "All weeks":** the record tables count regular-season games only (conference title games
+      and Army–Navy are `regular`). Bowls and the CFP get their own "Bowls & CFP · Play" row in By tier and in "At
+      the books you can bet" (`SEASON_TYPE_GAME_IDS_SQL`). A single week, the recent-picks list, bets and the NFL
+      are unchanged. **5C amended (model-tests §11.9, same day): bowls count in no 5C clause; title games and
+      the CFP do.** Backtest 2018–25: bowls' miss vs close +0.94 (regular week 6+ +0.46), open → close move 2.80 vs 1.29,
+      3+ at close 46.3% (n = 134).
+    - **`cfbd.get`** retries 502/503/504 and timeouts after 30 s and 2 min (CFBD 5xx at 5 AM on Nov 28 and 29).
+    - **Alerts:** first failures of jobs with a retry (`alerts.RETRIED_JOBS`) push at normal priority. The digest
+      lists a failure the retry fixed as "recovered", not a problem.

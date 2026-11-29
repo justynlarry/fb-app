@@ -145,9 +145,23 @@
         {%- if not is_nfl %}{{ record(by.get(('open', tier))) }}{% endif %}
       </tr>
       {%- endfor %}
+      {%- if bowls is defined and bowls is not none %}
+      {%- set bb = {} %}{% for r in bowls %}{% set _ = bb.update({(r.taken, r.tier): r}) %}{% endfor %}
+      <tr class="bowl-row">
+        <td class="label"><span class="tier tier-play">Bowls &amp; CFP · Play</span></td>
+        {{ record(bb.get(('first', 'play'))) }}
+        {{ record(bb.get(('last', 'play'))) }}
+        {{ record(bb.get(('open', 'play'))) }}
+      </tr>
+      {%- endif %}
     </tbody>
   </table>
 </div>
+{%- if bowls is defined and bowls is not none %}
+<p class="muted small">The rows above are the regular season (conference championships and Army–Navy included).
+  Bowl and CFP games are kept out of them and counted only in the <strong>Bowls &amp; CFP</strong> row.
+  Pick a bowl week above to see every tier for those games.</p>
+{%- endif %}
 <p class="muted small"><strong>Pass (lean side)</strong> = games where our line was too close to the market to bet
   (under {{ '%g'|format(rules.play_gap|float) if rules is defined and rules.play_gap is defined else 3 }} points apart), graded as if we'd taken
   the side our line leaned to. Example: we say Team X −3.2, the market says Team X −3.5, so we lean to the other team +3.5.
@@ -162,7 +176,7 @@
   and the 2027 totals test use. "Anywhere" is the table above's units on the same picks, at the best number in the whole
   feed (Bovada, LowVig, BetOnline… included), which you can't always get.</p>
 <div class="table-wrap">
-  <table class="stats results-summary">
+  <table class="stats results-summary five-col">
     <thead>
       <tr class="group-head">
         <th></th>
@@ -187,6 +201,17 @@
         {%- endfor %}
       </tr>
       {%- endfor %}
+      {%- if bowls_bettable is defined and bowls_bettable is not none %}
+      {%- set bbt = {} %}{% for r in bowls_bettable %}{% set _ = bbt.update({(r.taken, r.tier): r}) %}{% endfor %}
+      <tr class="bowl-row">
+        <td class="label"><span class="tier tier-play">Bowls &amp; CFP · Play</span></td>
+        {%- for taken in ['first', 'last'] %}
+        {%- set r = bbt.get((taken, 'play')) %}
+        {{ record(r) }}
+        <td class="num muted small">{% if r and r.graded %}{{ '%+.2f'|format(r.units_anywhere|float) }}{% else %}–{% endif %}</td>
+        {%- endfor %}
+      </tr>
+      {%- endif %}
     </tbody>
   </table>
 </div>
@@ -283,7 +308,8 @@
 {#- Pick rules now in force, and every change to them (settings_log), so each pick can be matched to its rule -#}
 {%- set rules = rules if rules is defined else {'play_gap': 3.0, 'total_gap': 3.0, 'move_min': 0.5} %}
 {%- set rule_names = {'play_gap': 'Play: points off the market', 'total_gap': 'Totals (info): points off',
-                      'move_min': 'Line "moved" (Caution) at', 'odds_schedule': 'Odds snapshot times'} %}
+                      'move_min': 'Line "moved" (Caution) at', 'odds_schedule': 'Odds snapshot times',
+                      'market_now_rule': 'Which books count in the market line'} %}
 <h2 class="section-title">Pick rules</h2>
 <p class="muted small">Now: Play at <strong>{{ '%g'|format(rules.play_gap) }}+</strong> points off the market
   {%- if not is_nfl %}, Caution when the line has moved <strong>{{ '%g'|format(rules.move_min) }}+</strong> against us{% endif %},
@@ -301,6 +327,8 @@
         {%- if c.key == 'odds_schedule' %}
         <td class="small">{{ 'default' if c.old_value is none else schedule_text(c.old_value.odds_snapshot) }}
           → <strong>{{ schedule_text(c.new_value.odds_snapshot) }}</strong></td>
+        {%- elif c.new_value is string %}
+        <td class="small">{{ c.old_value or 'default' }} → <strong>{{ c.new_value }}</strong></td>
         {%- else %}
         <td class="num">{{ 'default' if c.old_value is none else '%g'|format(c.old_value) }} → <strong>{{ '%g'|format(c.new_value) }}</strong></td>
         {%- endif %}

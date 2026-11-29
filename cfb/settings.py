@@ -28,6 +28,8 @@ DEFAULTS = {
 
 # Settings that change what pick_log records: a change needs a reason, and the Results page lists it.
 RULE_KEYS = {"play_gap", "total_gap", "move_min", "odds_schedule"}
+# Rule changes made in SQL, not settings (logged in settings_log by their migration; listed on the Results page too)
+LOGGED_RULES = {"market_now_rule"}      # 037_market_now_latest_snapshot.sql
 
 
 def get(key):

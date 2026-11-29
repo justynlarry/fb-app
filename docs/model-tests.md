@@ -372,6 +372,9 @@ rejected a current-season bias correction, and nothing new has turned up. No new
   Paper only: no 2027 bets or changes.
 
 ### 2027 college family (amended 2026-11-19 by the user, before any 2027 game; plan-2027.md section 8)
+**Amended again 2026-11-29 (§11.4–11.6):** H-T4, H-TOT-B1, C-WX (and v6-cc's result-slope part) judged over 2027–29
+with an interim look; t(G − 1) critical values for week-clustered tests; the 5.0% family error statement corrected to
+about 15–27%.
 - **Judged college items, one family:** H-T4, H-T2b, H-AVG, H-TOT, H-TOT-B1, v6-pts = 6 → one-sided Bonferroni 5%
   bar **2.39** for every "≥ k SE" test (7 → 2.45 if v6-cc is added after 5A). H-T2b and H-AVG are accuracy rules: their
   MAE condition is now paired ΔMAE ≥ 1 SE (their no-harm checks stay at ≥ −1 SE). Replaces the bars each registration
@@ -633,7 +636,8 @@ week's games, so the average of books is half stale in 2026, where only Bovada a
 - **Baseline:** the same fit with v5 features only. Both use v5 walk-forward rows for 2026 (`season2026.py`
   ratings).
 - **Coach identity for 2026:** the cached 2026 `/coaches` (one coach per team) plus any `coach_changes` rows.
-  None are entered for 2026; the user knows of no major mid-season changes.
+  None are entered for 2026; the user knows of no major mid-season changes. **Out of date (2026-11-29, §11.2): eight
+  confirmed 2026 rows exist; both fits use every confirmed row.**
 
 **Games:** every completed 2026 FBS-involved game with an opening line, with no other filter. Run **once**, on or
 after 2026-12-07, after conference championship weekend. Expect about 750 games, with about 400 3+ picks at open.
@@ -665,6 +669,11 @@ approved, use Rule A.
 because Round 4 already looked at 2026 drive metrics.
 
 ### C. Live-betting stopping rule (written now, applied after the 2027 season)
+**Amended 2026-11-29 (§11.3):** CLV = bet-time median → last median (never from the bet number); "continue" judged
+on pooled seasons only; real ROI from bets linked to their picks. Thresholds unchanged.
+**Amended 2026-11-29 (§11.9):** bowls are reported in their own row and count in no 5C clause; title games and the
+CFP count.
+
 **Inputs:**
 - `pick_log` first pick before kickoff, so we're grading early bets.
 - Slope at the open over **all** 2027 games with an opening snapshot. One season's SE is about ±0.10.
@@ -725,7 +734,7 @@ frozen 2027 holdout only. Three model runs (A, C, F): chance that at least one p
 | # | Test | Models | Rule (written before any result) |
 |---|---|---|---|
 | A | Holdout 5A, as amended in section 5 | 1 | Section 5A outcomes, Confirmed at 2.24 SE |
-| B | Season-phase rule: no bets until weeks-played ≥ 5 | 0 | On 2026 games through Dec 6 at the Bovada open: *supported* if slope(weeks-played ≥ 5) − slope(0–4) > 0 AND ATS 3+ is higher for ≥ 5 than for 0–4. Not supported → drop. Supported → apply in 2027; pre-registration C judges it. Discovery (2021–25, FBS vs FBS): 0–4 47.6% (n=693), 5+ 54.1% (n=1,226); hindsight cut. 2026 by month has been seen at the mixed open (Sept 52.6%, Oct 52.6%). |
+| B | Season-phase rule: no bets until weeks-played ≥ 5 | 0 | On 2026 games through Dec 6 at the Bovada open: *supported* if slope(weeks-played ≥ 5) − slope(0–4) > 0 AND ATS 3+ is higher for ≥ 5 than for 0–4. Not supported → drop. Supported → ~~apply in 2027; pre-registration C judges it~~ **a reported 2027 tag only; bets from week 0 either way (amended 2026-11-29, §11.1)**. Discovery (2021–25, FBS vs FBS): 0–4 47.6% (n=693), 5+ 54.1% (n=1,226); hindsight cut. 2026 by month has been seen at the mixed open (Sept 52.6%, Oct 52.6%). |
 | C | Per-metric shrinkage: each metric's ridge alpha set from 2017–19 data only, by how well the rating predicts the team's next game (no lines used) | 1 | Δslope ≥ 2.24 paired SE; ATS 3+ not down > 1.0 pp; CLV points not down > 2 paired SE; spread MAE not worse; **Δslope in weeks-played 5+ alone not negative** |
 | F | DraftKings lookahead: v5 unchanged, ratings cut off one week earlier, graded at the DraftKings open 2023–25 | 1 | *Supported* if slope at the DraftKings open ≥ 2.24 bootstrap SE above zero AND the Bovada Sunday open moved toward us on 3+ picks (mean > 0). Supported → tag and track lookahead picks in 2027, no betting on this alone. Weakness: CFBD gives no posting time, so some opens are older than one week. |
 
@@ -1276,6 +1285,7 @@ the DB; Stage 2 needs the live tag, built only if Stage 1 passes.
   shakedown; 2026 is not judged.
 
 ### 2027 NFL family (amended 2026-11-27 by the user, before any 2027 game and before either Stage 1 was run)
+**Amended 2026-11-29 (§11.5):** week-clustered NFL tests use t(G − 1) at α = 0.0125 instead of z = 2.24.
 - **Judged NFL items, one family of 4:**
   - N-TOT-B1 (2027, plan-2027.md section 8.3)
   - nfl-v3-wk Stage 2 (2027–28)
@@ -1542,3 +1552,141 @@ before the run and isn't loosened. **Rejected for adoption under the accuracy ru
 mixing with the ridge, despite the edge values). What it does show: v5's ratings are not the best predictor of
 next week's stats, and the "edge" in v5 may partly live in its noise. A possible next step, if wanted, is a
 pre-registered 2027 holdout hypothesis (like H-T4), judged on the frozen-season record, not a re-run here.
+
+## 11. Amendments 2026-11-29 (user, from `docs/review-2026-11-29.md`; before the Dec 7 runs and before any 2027 game)
+
+Each one was decided before the data it touches was seen: Test B, Holdout T and 5A are not run yet, C-CENS Stage 1
+is not run, and no 2027 game exists. None loosens a bar. The registrations they change carry a pointer to this
+section; where the two differ, this section wins.
+
+### 11.1 Test B: a tag, not a betting rule
+- **Rule unchanged** (§8 B: run once on 2026 through Dec 6 at the Bovada open, the same two conditions).
+- **Consequence changed:** "supported" → weeks-played 0–4 vs 5+ becomes a **reported 2027 tag**. 2027 Plays are bet
+  from week 0 either way. "Not supported" → dropped, as before.
+- **Why:** a sign-only test on one season passes about 30% of the time with no effect (likelihood ratio about 1.6).
+  The discovery was the best of about 15 hindsight cuts. A pass would remove about 38% of 2027 games and widen
+  5C's SEs by ×1.27. The backtest found nothing in weeks 0–4 to avoid (result slope +0.003 ± 0.067, edge-plan:57).
+- **Holdout T:** already a tag only (plan-2027 §3). Unchanged.
+- **Follow-on edits:** plan-2027 §3 "Season phase" and §6 row "Test B / Holdout T".
+
+### 11.2 Holdout 5A: the 2026 coach changes (clarification, not an amendment)
+- §5A's rule says coach identity is the cached 2026 `/coaches` "plus any `coach_changes` rows". The next sentence,
+  "None are entered for 2026", is out of date. As of 2026-11-29 there are eight confirmed 2026 rows:
+  - seven manual rows entered 2026-11-18: Maryland, NC State, Baylor, Sam Houston, Florida State, UTEP, Arkansas
+    State;
+  - TCU, found by the ESPN detector (`coach_watch`) and confirmed on /admin.
+- **Both fits** (coach-career model and v5 baseline) use every `coach_changes` row with status 'confirmed' for 2026
+  at the time of the run, as the rule's own words say and as the live model reads them. Pending and rejected rows
+  are not used.
+- Nothing else changes.
+
+### 11.3 Rule 5C: CLV definition and pooling (thresholds unchanged)
+- **CLV points** = (last pre-kickoff median of our books − bet-time median), signed toward our side, on Plays. This
+  is the measure `report_2027.line_moves` computes.
+  - It is used by the circuit breaker (after 200 Plays, stop if mean CLV points ≤ 0) and by every season-end clause.
+  - It is never measured from the bet number: the best bettable number alone sits about 0.2–0.26 pts better than the
+    median (review finding 1), which would show CLV with no skill.
+  - "Bet-time median" = the median in the snapshot the bet-time pick was made from (`pick_results` 'first').
+  - "Last median" = the last snapshot before kickoff, under the `market_now` rule in force (037: only books in the
+    league's last snapshot).
+  - A game whose last snapshot has fewer than 4 books uses the last snapshot that had 4+.
+- **Pooling:**
+  - **Stop** may fire on 2027 alone (as written: slope ≤ 0 AND CLV ≤ +0.20; real ROI ≤ −8% with ATS at the open
+    < 50%; or the slope's 95% upper bound < +0.05).
+  - **Continue** at full stakes is judged on all seasons pooled (2027, then 2027–28, …), never 2027 alone, since one
+    season's ROI SE is about 4.8%.
+  - Anything else after 2027 = **scale back**, as written.
+- **CLV → win rate conversion** for reading CLV beside ATS: 2.7 pp per point (model-tests "Slope metric": 1.67 pp
+  for 0.614 pts). Information only, not a rule.
+- **Real ROI** = the bets log, with bets linked to their pick (build before week 0). Plays not bet are counted as
+  such, so Plays and bets share one denominator.
+- Thresholds (slope +0.05, CLV +0.30 / +0.20, ATS 50%, ROI −5% / −8%) are unchanged.
+
+### 11.4 Multi-season judging for low-power items (alpha spending)
+- **Pooled over 2027–29:**
+  - H-T4.
+  - H-TOT-B1.
+  - C-WX.
+  - v6-cc's result-slope part, if v6-cc is added; its rule is still to be written before week 0, on MAE + line
+    move (review finding 10).
+- Each keeps its registered metric and its family share α = 1 − Φ(2.54) = 0.00554, split Haybittle–Peto style:
+  - **Interim, after 2027:** α 0.0005 (z 3.29). Supported → it is supported. Otherwise "not yet supported; stays
+    on paper", not "dropped".
+  - **Final, after 2029, on 2027–29 pooled:** α 0.00504 (z 2.57). Not supported → dropped.
+- **Judged on one season, unchanged:** H-TOT, H-AVG, v6-pts, H-T2b, C-CENS Stage 1 (a fixed 2018–25 sample),
+  N-TOT-B1, N-WX.
+- nfl-v3-wk already spans 2027–28.
+- Paper models and their code stay frozen for the whole span (a git tag per freeze).
+
+### 11.5 Critical values for week-clustered tests: t(G − 1)
+- Every "≥ k SE" test whose SE comes from a season-week cluster bootstrap uses the t(G − 1) quantile at the same
+  one-sided α as its normal bar, instead of z = k. G = the number of week clusters with at least one game in the test.
+- Examples:
+  - College, α 0.00554: G 15 → 2.92, G 30 → 2.71, G 45 → 2.65.
+  - NFL, α 0.0125 (bar 2.24): G 15 → 2.51, G 30 → 2.36.
+  - Pooled items: interim t(G−1) at α 0.0005 (G 15 → 4.14); final at α 0.00504 (G 45 → 2.69).
+- With fewer than about 30 clusters a normal bar on a cluster-bootstrap SE overstates significance by about 2×.
+  C-WX and N-WX may have 6–10 clusters.
+- Applies to:
+  - H-T4, H-TOT, H-TOT-B1, v6-pts, C-WX (college);
+  - N-TOT-B1, N-WX, nfl-v3-wk Stage 2 (NFL).
+- C-CENS Stage 1 (a game-level win-rate z on 2018–25) keeps its normal bar of 2.54.
+- The accuracy conditions of H-T2b and H-AVG ("ΔMAE ≥ 1 SE", no-harm "≥ −1 SE") are not bars and are unchanged.
+
+### 11.6 Corrected family error statement (college)
+- The "9 × Φ(−2.54) = 5.0%" statement (2027 college family, 2026-11-27) counts H-T2b and H-AVG as 2.54 tests. They
+  aren't: each passes at paired ΔMAE ≥ 1 SE plus two no-harm checks at ≥ −1 SE, about 0.16 × 0.84² ≈ 11% with no
+  effect.
+- Correct figure: 7 × 0.55% = 3.9% from the bar tests, plus 11–23% from the two accuracy items (correlated: between
+  one and two of them). That is a family error of about **15–27%**.
+- Read that way, an H-T2b or H-AVG pass is weak evidence: it makes a 2028 candidate, which still faces the no-harm
+  check before any freeze.
+- No rule changes (user's decision).
+
+### 11.7 T-OCDC: a data-only check of the coordinator flags, with the action fixed now
+- **Why:** the 2015–25 infoboxes were pulled in Nov 2026. A coordinator replaced mid-season whose name editors
+  overwrote (rather than annotated: the parser keeps "X (interim)" / "X (fired)" names, `coordinators.py:139/142`)
+  would read as "new" from week 0.
+- **Count (before the freeze; Wikipedia only, 0 CFBD calls):**
+  1. Draw 200 FBS team-seasons 2016–25 at random (seed 2027).
+  2. For each, fetch the team-season page and the previous season's page as of August 20 of that season (MediaWiki
+     revisions, `rvstart`).
+  3. Recompute `is_new` with the same parser and rule.
+  4. Count the flags (offense + defense) that differ from the stored rows.
+- **Action, fixed now:**
+  - **More than 3% of sampled flags differ** → the frozen model drops T-OCDC (v6 = v5 + T1, the approved fallback
+    order's first step). No rebuilt flags, no re-run of T-OCDC on 2021–25.
+  - **3% or fewer** → T-OCDC stays as is.
+- The August no-harm check (plan-2027 §2.2) then runs once on whichever stack this leaves.
+- The count is information about data quality, not a test of T-OCDC: no result of the model is looked at.
+
+### 11.8 `market_now` pick rule (logged, 037)
+- From 037 on, `market_now` counts only the books in the league's last odds snapshot before kickoff. A game missing
+  from that snapshot gets no market line and no pick.
+- It changes `pick_log` from the first snapshot after it is applied. It is logged in `settings_log`
+  (`market_now_rule`) and listed on the Results page.
+- 4 of 253 games differed on 2026-11-29. The Dec 7 tests grade at the Bovada open from `lines` and are unaffected.
+
+### 11.9 Rule 5C: bowls reported, not judged (user, 2026-11-29)
+- **Counted in 5C** (circuit breaker, season-end stop / continue / scale back, real ROI): regular-season Plays,
+  conference title games and Army–Navy included (CFBD stores them as `regular`), and **CFP games**.
+- **Bowls** (postseason games that are not CFP games) are graded, logged and shown in their own row, but count in no 5C
+  clause. A real bet placed on a bowl is still in the bets log and reported beside 5C, not inside it.
+- **Why (reasons stated before the numbers below were run):** opt-outs, portal moves and departing coaches change bowl
+  rosters after the ratings were last fed, and the bet-time rule (8 h after both teams' previous kickoff) records bowl
+  picks two to four weeks before most of that news. v5 already ignores coach changes in bowls for the same reason.
+- **Background, v5 walk-forward 2018–25 excl. 2020, descriptive only (no rule was fit to it; 0 calls):**
+
+  | Games | n | Our miss − close miss | 3+ at close | 3+ at Bovada open | Mean open → close move |
+  |---|---|---|---|---|---|
+  | Regular, weeks 0–5 | 2,822 | +0.93 | 51.1% (1,518) | 50.6% (984) | 1.41 |
+  | Regular, week 6+ | 3,000 | +0.46 | 51.1% (1,465) | 54.6% (986) | 1.29 |
+  | Conference title games | 38 | +0.45 | 31% (16) | 36% (14) | 1.08 |
+  | Bowls | 266 | +0.94 | 46.3% (134) | 51.5% (97) | 2.80 |
+  | CFP | 27 | +1.48 | 53% (15) | 46% (13) | 1.08 |
+
+  Bowls: accuracy at the week 0–5 level and line moves twice the regular season's. Gaps left at the close went 46.3%
+  (about 1.1 SE below the regular season: suggestive, not decisive). Title games and the CFP are too few to read;
+  they stay in for the reasons above (full rosters, a week's gap), not because of these numbers. CFP and bowls told apart
+  by CFBD's game `notes` ("Playoff" / "National Championship").
+- Thresholds unchanged. The timeline's "after the bowls (Jan 2028)" stays: 5C is decided once the CFP is over.

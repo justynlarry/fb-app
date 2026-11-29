@@ -102,7 +102,8 @@ def book_line(book, home_team):
 
 
 def save_snapshot(league="cfb"):
-    """Fetch every book's current lines for one league and save them as one snapshot (3 credits)."""
+    """Fetch every book's current lines for one league and save them as one snapshot (3 credits).
+    Returns (book lines saved, ["Away @ Home", ...] events that matched none of our games)."""
     events = fetch_odds(league)
     fetched_at = datetime.now(timezone.utc)
     saved = 0
@@ -151,4 +152,4 @@ def save_snapshot(league="cfb"):
     print(f"odds snapshot ({league}): {saved} book lines for {len(events) - len(unmatched)} games")
     if unmatched:
         print(f"  not matched to our games: {unmatched}")
-    return saved
+    return saved, unmatched         # unmatched goes into the job_runs message and the daily digest (review L8)

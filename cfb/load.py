@@ -276,11 +276,17 @@ def load_season(year):
 REFRESH_ENDPOINTS = {"/games", "/stats/game/advanced", "/lines"}
 
 
-def refresh_season(year):
-    """Re-download this season's games, stats and lines (3 API calls), then reload them."""
+def fetch_season_updates(year):
+    """Re-download this season's games, stats and lines (3 API calls) into api_responses, without loading them.
+    Split from refresh_season so the worker's retry can reload from the stored copies instead of paying again."""
     for endpoint, params in season_calls(year):
         if endpoint in REFRESH_ENDPOINTS:
             cfbd.get(endpoint, params, refresh=True)
+
+
+def refresh_season(year):
+    """Re-download this season's games, stats and lines (3 API calls), then reload them."""
+    fetch_season_updates(year)
     load_season(year)
 
 
