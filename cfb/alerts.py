@@ -66,10 +66,10 @@ RETRIED_JOBS = {"daily_update": "05:30 and 07:30", "cfbd_fetch": "05:30 and 07:3
 
 def failure(job, message):
     if job in RETRIED_JOBS:
-        send(f"Sports Predictor: {job} failed (retry at {RETRIED_JOBS[job]})", message or "no message",
+        send(f"Loki's Toboggan: {job} failed (retry at {RETRIED_JOBS[job]})", message or "no message",
              priority="default", tags="hourglass")
     else:
-        send(f"Sports Predictor: {job} failed", message or "no message", priority="high", tags="warning")
+        send(f"Loki's Toboggan: {job} failed", message or "no message", priority="high", tags="warning")
 
 
 def newest_backup():
@@ -151,14 +151,14 @@ def digest():
 
     today = datetime.now(timezone.utc).astimezone().strftime("%a %b %-d")
     if problems:
-        send(f"Sports Predictor: {len(problems)} to check ({today})", "\n".join(problems + [""] + lines),
+        send(f"Loki's Toboggan: {len(problems)} to check ({today})", "\n".join(problems + [""] + lines),
              priority="high", tags="warning")
     else:
-        send(f"Sports Predictor: all OK ({today})", "\n".join(lines), priority="low", tags="white_check_mark")
+        send(f"Loki's Toboggan: all OK ({today})", "\n".join(lines), priority="low", tags="white_check_mark")
     return problems
 
 
 if __name__ == "__main__":
     # docker compose exec worker python -m cfb.alerts      sends a test push and today's digest
-    send("Sports Predictor: test", "If you can read this, alerts work.")
+    send("Loki's Toboggan: test", "If you can read this, alerts work.")
     print(digest())

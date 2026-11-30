@@ -1,4 +1,4 @@
-# Sports Predictor (college football + NFL) — Claude instructions
+# Loki's Toboggan (college football + NFL) — Claude instructions
 
 Self-hosted app that predicts college football spreads and totals, compares them with
 market lines, and shows live Division I scores. Personal use only; reached over the
@@ -121,6 +121,11 @@ Store times in UTC; display in the user's local time zone (`TZ` in `.env`).
    (main.py, `open_spread` = None like `record_picks`, so no NFL Caution) using `market_now` best_* columns in
    `NFL_PREDICTIONS_SQL`: all 15 unstarted NFL picks matched `pick_log`. College rows render identically (139 rows checked).
    Desktop (≥761 px): headers, our line, weather, teams and kickoff may wrap, so both tables fit a 1440 px window.
+9. **Name + logo (2026-11-30):** site is "Loki's Toboggan" (`base.html` title and header, `alerts.py` push titles: Claude
+   typed the Python at the user's request, rule unchanged). Images live in `cfb/web/static/img/` (served at `/static/img/`,
+   no rebuild). Header/tab icon `lokis-toboggan-icon.webp` = 128×128 crop of `lokis_toboggan_play_card.webp` (`cwebp -q 85
+   -crop 470 700 520 520 -resize 128 128`). **Every static URL carries `?v=`; bump it when the file changes:** Cloudflare
+   caches `/static/` for 4 h, including a 404 (the logo showed as a broken image until `?v=` was added).
 7. **Team history page (2026-11-26, Claude typed the Python/SQL at the user's request, rule unchanged):** `/team?league=&name=
    [&season=]` (`TEAM_GAMES_SQL`, `TEAM_SEASONS_SQL`, `add_team_side`, `team_summary`, `team.html`); every `team_cell`
    name links there (`team_href`). Our line = live prediction if any, else the current version's backtest replay (tagged
@@ -469,7 +474,7 @@ Store times in UTC; display in the user's local time zone (`TZ` in `.env`).
   3. NFL daily refresh is done (`nfl_daily_update`, 5:30 AM MT). Still to do each August: check the first NFL
      snapshot and nflverse load for the new season.
 
-- **Remote access: LIVE since 2026-11-14** at `https://www.lokistoboggan.com` (moved from `cfb.` on 2026-11-17; site renamed "Sports Predictor") (Cloudflare Tunnel, `cloudflared` service
+- **Remote access: LIVE since 2026-11-14** at `https://www.lokistoboggan.com` (moved from `cfb.` on 2026-11-17; site renamed "Sports Predictor", then "Loki's Toboggan" on 2026-11-30) (Cloudflare Tunnel, `cloudflared` service
   in compose, pinned 2026.10.7, token `CLOUDFLARE_TUNNEL_TOKEN` in `.env`; Access app "CFB", team `sr-one`, email
   allow-list, one-time PIN). Lesson: the tunnel first went live with NO Access policy attached (pages and
   `POST /api/overrides` open for a few minutes; no writes happened). After any Cloudflare change, check unauthenticated

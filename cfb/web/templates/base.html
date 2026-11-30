@@ -3,13 +3,18 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}Home{% endblock %} · Sports Predictor</title>
-  <link rel="stylesheet" href="/static/style.css?v=2026-11-29b">
+  <title>{% block title %}Home{% endblock %} · Loki's Toboggan</title>
+  <link rel="icon" type="image/webp" href="/static/img/lokis-toboggan-icon.webp?v=2026-11-30a">
+  <link rel="apple-touch-icon" href="/static/img/lokis-toboggan-icon.webp?v=2026-11-30a">
+  <link rel="stylesheet" href="/static/style.css?v=2026-11-30a">
   <script src="/static/htmx.min.js" defer></script>
 </head>
 <body class="{% block body_class %}{% endblock %}">
   <header class="site-header">
-    <a class="brand" href="/">Sports Predictor</a>
+    <a class="brand" href="/">
+      <img class="brand-logo" src="/static/img/lokis-toboggan-icon.webp?v=2026-11-30a" alt="" width="32" height="32">
+      <span>Loki's Toboggan</span>
+    </a>
     {%- set user = request.state.user if request.state.user is defined else none %}
     {%- if user %}
     <nav>

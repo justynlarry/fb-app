@@ -88,7 +88,9 @@ a { color: inherit; }
   background: var(--header-bg);
   color: var(--header-text);
 }
-.brand { font-weight: 700; text-decoration: none; letter-spacing: 0.02em; }
+.brand { display: inline-flex; align-items: center; gap: 0.5rem;
+  font-weight: 700; text-decoration: none; letter-spacing: 0.02em; }
+.brand-logo { display: block; width: 32px; height: 32px; border-radius: 6px; flex: none; }
 /* The links wrap onto a second line on phones: a row wider than the screen made the whole page
    wider than the screen, so it slid sideways (and some browsers zoomed out on first load). */
 .site-header nav { display: flex; flex-wrap: wrap; gap: 0.35rem 1rem; min-width: 0; }
