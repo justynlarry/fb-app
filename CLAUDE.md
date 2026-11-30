@@ -108,6 +108,8 @@ Store times in UTC; display in the user's local time zone (`TZ` in `.env`).
    three `main.py` SQL lines at the user's request (rule unchanged).
    **H-LEAN registered 2026-11-25 (reported only, 2027; model-tests.md):** 2026 Late Pass leans 50–38 but Early 44–47 on
    the same games, backtest Pass at open 51.0% (n = 1,999): noise so far, not bet. Measures go in `report_2027.py`.
+   **Candidate 2026-11-29 (not registered; model-tests, before C-CENS):** Late Pass leans P4 vs P4 35–20 vs no-P4 33–33
+   (Early 29–27 vs 35–33), hindsight; 2026 used up. After Dec 7: write the rule, run once on the 2021–25 backtest.
 6. **Shared game cells + NFL open → now (2026-11-26):** both predictions pages use `_macros.html`
    `market_line_cell` / `market_total_cell` / `weather_cell` and one phone-card layout (`.predictions tr.game`, ≤760 px);
    the scores page's card rules are `.scores:not(.predictions)` (both predictions tables carry `.scores` for the desktop

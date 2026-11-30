@@ -423,6 +423,25 @@ about 15–27%.
 - **To build before week 0:** add the four measures to `cfb/report_2027.py` (read-only; user types it). The data is
   already logged: every Pass pick is saved in `pick_log`.
 
+### Candidate (NOT registered, 2026-11-29): Pass leans in Power 4 vs Power 4 games
+- **Where it came from (hindsight):** the user noticed week 13's Pass leans; split 7 ways, games with a Power 4 team
+  went 11–3 and the rest 9–13. Then 2026 to date (weeks 11–13, v5), Power 4 = SEC / Big Ten / Big 12 / ACC / Notre Dame:
+
+  | Pass leans | P4 vs P4 | No P4 team | All |
+  |---|---|---|---|
+  | Late (last save) | 35–20 (63.6%), +12.4 u | 33–33 (50.0%), −2.5 u | 70–53 (56.9%), +11.6 u |
+  | Early (bet time) | 29–27 (51.8%), 0.0 u | 35–33 (51.5%), −1.2 u | 64–61 (51.2%), −2.2 u |
+
+  (P4 vs G5/FCS Pass leans: 3 games.) The difference shows only in the Late leans, the side not bet. Late leans where
+  the line moved toward us since the Bovada open went 44–28. A possible reading: in Power 4 markets the move after bet
+  time is more informed, so a lean confirmed by it means more; or it is noise (best of many cells, 3 weeks).
+- **2026 is used up for this question** (looked at, by week, split and tier). It can't be tested on 2026.
+- **Next (only after 2026-12-07, when 2021–25 opens again):** write the rule before running it, then run once on the
+  v5 backtest 2021–25: Pass leans (gap < 3) graded at the close (Late analogue) and at the Bovada open (Early analogue),
+  P4 vs P4 against the rest, with n, SE and the difference's SE. Draft bar for a 2027 reported item: difference at the
+  close ≥ 1.96 SE and same sign at the open. A pass makes it a reported 2027 measure in H-LEAN (Late and Early split by
+  P4 vs P4), never a bet; Pass leans aren't bet in 2027 either way.
+
 ### C-CENS: Arscott's censoring rule for college totals (pre-registered 2026-11-27, approved by the user; NOT run)
 - **Source:** Arscott (2023), *Journal of Sports Economics* 24(5), read in full as SSRN 4197428 (`docs/literature.md`
   C3).
