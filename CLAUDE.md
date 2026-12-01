@@ -702,7 +702,9 @@ Store times in UTC; display in the user's local time zone (`TZ` in `.env`).
     number → our side at the Bovada close vs 52.4%; pooled 1.645 on the larger of simple / week-cluster SE, and above 50%
     in 4 of 5 seasons; 459 crossing games). H-G5 / H-OVER frozen in commit e23f062 (2026-12-01); no reruns, other books,
     cut-offs or splits. Report record and win %, simple and week-cluster SE (which was used), z vs the bar, H-OVER's
-    per-season records, PASS/FAIL per condition; record both in model-tests.md, pass or fail. Then the P4 Pass-lean candidate.
+    per-season records, PASS/FAIL per condition; record both in model-tests.md, pass or fail. Then **H-LATE-OVER** (v5 total
+    3+ above the Bovada open → over at the open, all regular-season weeks, 698 games; same rules as H-OVER), frozen
+    2026-12-01. Then the P4 Pass-lean candidate.
     **2027 season plan: `docs/plan-2027.md`** (DRAFT 2026-11-18): frozen `v6` = v5 + T1 + T-OCDC (+ coach career if 5A
     Confirmed), one no-harm check in August, paper models v6-ht4 / v6-ht2b / v5, betting rules, judged items, open decisions.
     Amended 2026-11-16, before any 2026 result: graded at the **Bovada open**, mixed open reported beside it.

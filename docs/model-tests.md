@@ -536,6 +536,32 @@ about 15–27%.
 - **When:** once, on or after 2026-12-07, after holdout 5A and C-CENS Stage 1. Separate plan from H-G5 (not in its
   family). Script in scratch (`hover/hover.py`).
 
+### H-LATE-OVER: overs when v5's total is 3+ above the open (pre-registered 2026-12-01, approved by the user with scope (b); NOT run)
+- **Where it came from (hindsight):** the user's six total bets on Sat Nov 28, 2026, all overs where v5's total was above
+  the market, went 5–1. That Saturday all 53 FBS games went over 31–22 (+2.2 vs the close), and four of the five wins
+  came from blowouts. 2026 is used up for it.
+- **Evidence already on file:** v5's totals gap at the open barely predicts results (result slope +0.050 ± 0.062, the
+  2026-11-18 B1 work); backtest overs at 3+ went 49.0% (2026-11-12 note); totals lines move toward us (D-TOT) but nothing
+  is left at the close (T7: O/U 3+ at the close 50.0%). Prior expectation: about 50%.
+- **Scope (user, 2026-12-01): (b) all regular-season weeks.** The pattern was seen late in the season, but weeks 10+ alone
+  give n = 220 (a true 55% would pass ≈ 19% of the time); late season is reported as R1.
+- **Question:** when v5's total is 3+ points above Bovada's opening total, does the over at that opening total beat 52.4%?
+- **Data (0 CFBD calls, nothing written to the DB):** stored v5 walk-forward backtest, 2021–25, regular season
+  (conference championships and Army–Navy included; bowls and the CFP out); Bovada `over_under_open` from `lines`.
+  Pushes left out; −110 assumed.
+- **Judged (1 test; one-sided, bar 1.645 SE):** pooled win rate p with p − 0.524 ≥ 1.645 × SE (SE = the larger of the
+  simple and the week-cluster bootstrap SE), **and** above 50% in at least 4 of 5 seasons (consistency check, as H-OVER).
+  Both → supported.
+- **Reported, not judged:** R1 weeks 10+ only (the pattern as seen) and weeks 1–9; R2 unders at 3+; R3 the same overs
+  graded at the Bovada close; R4 split by the open → close total move (down 2+ = "market pulled down", the weather/news
+  scenario; flat; up); R5 per-season records.
+- **Pre-run count (2026-12-01; lines and our totals only, no results read):** qualifying overs per season 2021 137,
+  2022 132, 2023 105, 2024 170, 2025 154; total 698 (weeks 10+: 220). Power: the pooled bar needs p ≥ ≈ 55.5% (SE ≈ 1.9
+  pts); a true 55% passes ≈ 40% of the time, a true 57% ≈ 79%; the 4-of-5 rule passes a true 55% ≈ 89% of the time.
+- **What a result does (fixed now):** supported → a reported 2027 measure (frozen v6, bettable number at bet time), not a
+  bet; not supported → dropped, no variants (late-season-only, other cut-offs, books, splits).
+- **When:** once, on or after 2026-12-07, after H-OVER. Separate plan.
+
 ### C-CENS: Arscott's censoring rule for college totals (pre-registered 2026-11-27, approved by the user; NOT run)
 - **Source:** Arscott (2023), *Journal of Sports Economics* 24(5), read in full as SSRN 4197428 (`docs/literature.md`
   C3).
