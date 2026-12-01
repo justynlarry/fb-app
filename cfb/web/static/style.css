@@ -241,8 +241,8 @@ tbody tr:last-child td { border-bottom: none; }
    stay crisp. No opacity on the table, rows or card. Image: scripts/make-pitch-bg.sh.
    Tune here: --pitch-filter and the *-a alphas. The *-rgb values are this theme's row colours. */
 .scores-wrap {
-  --pitch-filter: brightness(0.45) saturate(0.6) blur(2px);
-  --pitch-under: #213a26;            /* ≈ the darkened pitch: fills blur edges and scrolled-off areas */
+  --pitch-filter: brightness(0.55) saturate(0.6) blur(2px);
+  --pitch-under: #28472e;            /* ≈ the darkened pitch: fills blur edges and scrolled-off areas */
   --row-rgb: 255 255 255;            /* --surface */
   --day-rgb: 238 240 243;            /* --day-bg */
   --live-rgb: 251 234 234;           /* --accent-soft */
