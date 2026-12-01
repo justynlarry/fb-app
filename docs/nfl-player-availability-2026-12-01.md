@@ -181,3 +181,163 @@ nothing before Friday can be reconstructed for past seasons.
 - **Recommended next step, if any:** (a) only, plus a separate check of the QB-out suggestion's size. Both are small
   builds. No registration is needed for (a) since it changes no model; anything that touches a model or a shadow would
   be registered first.
+
+---
+
+## Addendum 2026-12-01 (later the same day): QB suggestion calibration, Questionable, non-QB design
+
+Diagnostics and design only. The suggestion formula and the Overrides page are unchanged until the user approves.
+Scratch `shadows/calib.py` / `calib1.py` (read-only, 159 s + 109 s, 0 calls, nothing written to the database).
+Everything below uses 2017–25, already used for NFL work, and the corrected rules were designed after looking at the
+same data, so any gain would be optimistic. None was found anyway.
+
+### A1. The QB-out suggestion, measured on one set of games
+
+**The set:** 188 team-games 2017–25 where the QB who started the team's previous game was listed Out or Doubtful on
+the Friday report (130) or on IR that week (58). This is what nfl-v3-auto-override sees (plus IR). The flagged QB led
+his team in dropbacks in **0** of them (the flags are reliable).
+
+| Quantity (team's own points; same 188 games) | Baseline | Mean ± SE |
+|---|---|---|
+| Measured cost of the missing starter | raw team ratings (points ~ team points rating + opponent defense rating + home; no QB information) | **−2.99 ± 0.66** |
+| What nfl-v3 at bet time already adds over raw ratings | raw ratings; v3's QB term computed with the absent starter (it assumes he plays) | −0.43 ± 0.18 |
+| **Override needed** (actual − v3 at bet time) | nfl-v3 with the bet-time starter | **−2.56 ± 0.69** |
+| nfl-v3's built-in QB adjustment when told who actually started | nfl-v3 with the bet-time starter → with the actual starter | −2.16 ± 0.27 |
+| Current suggestion (26 × next-up backup − starter, half points) | nfl-v3 with the bet-time starter | **−1.35 ± 0.20** |
+| Suggestion if it had picked the QB who actually played | same | −1.49 ± 0.18 |
+
+**Why the earlier −4.2 is larger:** it was a regression coefficient on a different set (snap-defined starters from each
+team's 4th game, any of the top slot), against raw ratings, with every other position's absences in the model. On this
+set and baseline the cost is −3.0, and the part nfl-v3 still needs at bet time is −2.6.
+
+**Where the gap between −2.56 (needed) and −1.35 (suggestion) comes from:**
+- **Choice of backup: −0.14.** The next-up rule (most dropbacks this season, still with the team) picked the QB who
+  actually played in 51% of cases; picking him every time moves the mean only from −1.35 to −1.49.
+- **The 26 coefficient: about −0.67.** With the same backup, nfl-v3's own adjustment is −2.16 against the suggestion's
+  −1.49. The qb_adj weight nfl-v3 learned walk-forward is larger than 26: 52.5 (trained to 2017), 44.1, 39.5, 39.5,
+  40.2, 33.0, 30.6, 30.2 (trained to 2024). 26 was nfl-v2's 2025 fit.
+- **What the QB values miss: −0.40 ± 0.7** (needed − v3 built-in): not distinguishable from zero.
+- **Shrinkage of backup values:** fine except for backups with **no** NFL dropbacks. Value vs what they then did
+  (EPA/dropback above replacement, dropback-weighted): 0 prior dropbacks value 0.000 vs realized −0.131 (n = 18);
+  1–100: −0.011 vs −0.029 (n = 57); 100–500: +0.004 vs −0.001 (n = 45); 500+: +0.065 vs +0.043 (n = 68).
+- **Baselines:** the suggestion and v3's QB term both measure against the starter's value (v3 via the team's recent
+  QBs, ≈ the starter); no mismatch beyond v3 already adding −0.43.
+- Coefficient check: needed = −0.85 (± 0.78) + 29.9 (± 7.2) × (value gap of the QB who played vs the starter). The
+  slope agrees with 26–30; the intercept hints at a fixed cost of any QB change (≈ −0.9, 1.1 SE; not established).
+
+**Market (diagnostic only, never an input):** on 160 of these games with a Monday line, the line moved **+1.32 ± 0.19**
+pts against the QB-out team from Monday to the close (Friday-report cases +1.32, IR +1.31). The suggestion on the same
+games averaged −1.35, the needed override −1.92. The Monday line had already priced news known by then (an injury in
+the previous game, IR placements), so the market's full adjustment is larger than this move.
+
+**Corrected rules, walk-forward (parameters from earlier seasons only), judged on 2018–25 QB-out games (n = 172).**
+Spread MAE, and the share of the gap from "no override" (11.177) to "nfl-v3 told the actual starter" (10.738) closed:
+
+| Rule | Spread MAE | Gap closed | Team-points MAE |
+|---|---|---|---|
+| none | 11.177 | 0% | 7.824 |
+| **current** (26 × next-up − starter) | **10.876** | **68.5%** | 7.459 |
+| C1: next-up backup shrunk toward a learned backup level instead of replacement | 10.885 | 66.4% | 7.459 |
+| C2: current × scale learned from earlier seasons (1.04–1.70) | 10.896 | 63.9% | 7.462 |
+| C3: fixed cost = mean needed override in earlier seasons | 10.987 | 43.2% | 7.717 |
+| C4: nfl-v3's own learned qb_adj weight instead of 26 | 11.034 | 32.6% | **7.412** |
+| C5: C4 + backups with 0 dropbacks valued at the learned zero-dropback level | 11.243 | −14.9% | 7.663 |
+| nfl-v3 told the actual starter | 10.738 | 100% | 7.125 |
+
+By season, every rule swings by up to ±2 pts (2024 −1.8 for current, 2025 +0.4): n ≈ 20 a season.
+
+**Reading and proposal:**
+- **The current suggestion is biased small (≈ −1.2 pts on average) but not mis-ranked:** none of the corrections improves
+  spread accuracy on these games; scaling it up helps team points slightly and hurts the spread. The "two thirds"
+  stands (68.5% here).
+- **Proposal: keep the formula.** Two display changes, no new numbers: (1) next to the suggestion, say that on average
+  the needed override has been about 1 pt larger than suggested (−2.6 vs −1.35), so round toward the larger value when
+  the backup is unproven; (2) flag a backup with **no NFL dropbacks** ("untested backup: past cases did worse than
+  replacement level, n = 18") instead of silently valuing him at replacement. Neither changes the suggested points.
+- **Not proposed:** C4/C5 (worse spread accuracy) or a fixed cost (C3). A larger, cleaner sample would come from 2026–27
+  live cases with the auto-override shadow.
+
+### A2. Questionable: how often do starters sit?
+
+Starters (the snap rule of §3.2) listed **Questionable** on the final report, 2017–25: **4,314**, of whom **27.4% ±
+1.3** played 0 snaps. (Reference: Doubtful 97.7% ± 1.4, n = 437; Out 100%, n = 2,238.) "Sat" uses the game's snaps, as an
+outcome to measure the rate; it is never used to decide availability.
+
+| Position | Sat (all) | Final practice DNP | Limited | Full |
+|---|---|---|---|---|
+| QB | 42.1% ± 7.7 (159) | 73% (15) | 46% (111) | 12% (32) |
+| RB | 25.4% ± 5.8 (213) | 60% (42) | 19% (145) | 4% (23) |
+| WR | 22.2% ± 3.1 (706) | 45% (157) | 18% (455) | 5% (85) |
+| TE | 22.4% ± 5.9 (192) | 54% (26) | 20% (129) | 6% (33) |
+| OL | 30.6% ± 2.8 (1,051) | 55% (231) | 26% (650) | 12% (153) |
+| EDGE | 18.9% ± 4.5 (286) | 31% (75) | 16% (162) | 10% (48) |
+| IDL | 17.3% ± 4.1 (329) | 30% (86) | 12% (206) | 12% (32) |
+| LB | 23.9% ± 4.3 (380) | 44% (64) | 21% (258) | 13% (53) |
+| CB | 34.9% ± 3.6 (691) | 60% (141) | 32% (421) | 16% (119) |
+| S | 30.6% ± 5.2 (307) | 57% (63) | 28% (180) | 7% (58) |
+| **All** | 27.4% | **49.4% ± 3.3** (900) | **23.7% ± 1.6** (2,717) | **10.8% ± 2.4** (636) |
+
+Final practice status matters more than position: DNP ≈ half sit, Limited ≈ a quarter, Full ≈ a tenth.
+
+**Proposed expected-value override:** P(sits | position, final practice status) × position cost. Use the
+position × practice cell when it has 50+ cases, otherwise the all-position practice rate (49% / 24% / 11%). Examples: a
+Questionable CB who was Limited: 32% × +0.72 ≈ +0.23 to the opponent; a Questionable QB who was Limited: 46% × the QB
+suggestion (e.g. 46% × −4.5 ≈ −2.1).
+
+### A3. Non-QB override suggestions (design only)
+
+**Costs per absent starter** (the shrunk column of §3.3, points; − = the team scores less, + = the opponent scores
+more): RB −0.9, OL −0.5 each, TE −0.3, WR −0.3 each; opposing IDL +1.0, LB +0.7, CB +0.7, EDGE +0.5, S 0.0 each.
+
+**Rules for the panel:**
+1. **Who counts:** this week's starters by the snap rule (50%+ of snaps in 2 of the team's last 3 games; top slots per
+   position). The QB comes from the model's starter (nflverse), not the snap rule: this week the snap rule already
+   treats Tommy DeVito (NE) and Josh Johnson (ARI) as starters, while nflverse still projects Maye and Beck.
+2. **Status → weight:** Out, Doubtful or IR = 1; Questionable = P(sits) from A2; nothing listed = 0.
+3. **Add them up** (the multiple-absence check found nothing beyond the sum, though it can't rule much out): team's
+   points change = Σ (own offensive absences) ; opponent's points change = Σ (team's defensive absences).
+4. **Show** each player with his contribution to 0.1 and the team total rounded to a half point. Suggest an override
+   only when a team total reaches ±0.5; below that, say "too small to enter". The QB line keeps its own suggestion.
+5. **Label it as a floor-free estimate:** these are position averages; a star at any position can be worth more, and
+   the errors are ±0.4–0.9 per player.
+
+**Mock: this week's games, using LAST week's (week 12) report** (the week-13 report loads Thursday; this is a layout
+test, not advice):
+
+```
+San Francisco 49ers at New York Giants · Sun 11:00
+  49ers offense   QB Brock Purdy        Out      → QB suggestion −4.5 (to Mac Jones)
+                  WR Jordan Watkins     Out      −0.3
+  49ers defense   LB Dre Greenlaw       Q / Ltd  21% × +0.7 = +0.2 to NYG
+                  CB Upton Stout        Q / Ltd  32% × +0.7 = +0.2 to NYG
+  Giants defense  CB Andru Phillips     Q / Ltd  32% × +0.7 = +0.2 to SF
+  Suggested: 49ers −4.5 (QB) −0.1 (rest) ≈ −4.5 · Giants +0.5          [Use these]
+
+Cincinnati Bengals at Cleveland Browns
+  Bengals offense WR Tee Higgins        Q / DNP  45% × −0.3 = −0.1
+  Browns offense  WR Denzel Boston      Q / DNP  45% × −0.3 = −0.1
+                  OL Austin Barber      Q / Ltd  26% × −0.5 = −0.1
+  Totals −0.1 / −0.3: too small to enter
+
+Los Angeles Chargers vs Tampa Bay Buccaneers
+  Chargers QB     Justin Herbert        Out      already in the line (model starts DJ Uiagalelei)
+  Chargers defense LB Tuli Tuipulotu    Q / DNP  44% × +0.7 = +0.3 to TB
+  Total +0.3: too small to enter
+
+Tennessee Titans vs Washington Commanders
+  Titans offense  OL Dan Moore          Q / Ltd  26% × −0.5 = −0.1
+  Titans defense  CB Cordale Flott      Out      +0.7 to WSH
+  Suggested: Commanders +0.5
+
+Miami Dolphins vs Denver Broncos          Dolphins CB Julius Brents Out → Broncos +0.7 ≈ +0.5
+Minnesota Vikings vs Carolina Panthers    Vikings OL Christian Darrisaw Out → Vikings −0.5
+Atlanta Falcons at Detroit Lions          Falcons WR Jahan Dotson Out −0.3; Lions EDGE D.J. Wonnum Q/Ltd +0.1 to ATL: too small
+Buffalo Bills at New England Patriots     Bills OL O'Cyrus Torrence Q/Ltd −0.1: too small (Patriots QB: Maye Out → −5, QB panel)
+Jacksonville, Houston, New Orleans, Kansas City: one WR/TE each, under 0.5: too small
+Arizona Cardinals vs Philadelphia Eagles   Beck Out → QB panel (snap rule already has Josh Johnson as the starter)
+```
+
+**Verdict of the addendum:** keep the QB formula (biased small, but no correction improves accuracy); add the two
+display notes; Questionable handling by final practice status is the most useful new number; non-QB suggestions are
+mostly under half a point, so the panel would mainly say "too small to enter" except for a missing CB, OL or several
+starters at once.
