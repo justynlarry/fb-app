@@ -442,6 +442,100 @@ about 15–27%.
   close ≥ 1.96 SE and same sign at the open. A pass makes it a reported 2027 measure in H-LEAN (Late and Early split by
   P4 vs P4), never a bet; Pass leans aren't bet in 2027 either way.
 
+### H-G5: does v5 beat the open more often outside the Power conferences? (pre-registered 2026-12-01, approved by the user as written; NOT run)
+- **Where it came from (hindsight):** the Results page's Power 4 groups (added 2026-12-01). In 2026 weeks 11–13, non-P4 vs
+  non-P4 games went Play 15–10 Early / 10–3 Late and totals 21–16 / 19–12, while P4 vs P4 Play went 14–20 / 7–12. These were
+  picked as the best of 24 cells (3 groups × 4 categories × Early/Late), so 2026 can't test it and is not used.
+  Those 2026 Late figures also include coach-change updates entered after bet time (Nov 18 hand entries, TCU confirmed
+  Nov 23; 6 games moved ≈ 4 pts each), which the backtest replay doesn't have.
+- **Why it might be real:** Power-conference lines take the most money and the sharpest bettors and get corrected fastest;
+  smaller-conference lines take less money and lower limits, so an independent number has more room. The question is
+  about the **market**, not about which games are easier to predict (M3 below reports that part).
+- **Known bias, stated now:** Test 1's discovery set (weeknight MAC / Sun Belt / C-USA, 3+ at open, 74–44 in 2021–25) sits
+  inside group C, so C starts with a subset already seen to do well. R4 reports C without those games.
+- **Data (0 CFBD calls, nothing written to the DB):** stored v5 walk-forward backtest rows (`predictions`, `is_backtest`,
+  model_version 'v5'), 2021–25, regular season only (conference championships and Army–Navy count as regular; bowls and
+  the CFP are excluded, as in rule 5C). Lines: Bovada `spread_open` / `over_under_open` (view 018), the open used since the
+  2026-11-16 audit. **Conferences as they were that season**, from the cached raw CFBD `/games` responses in
+  `api_responses` (`homeConference` / `awayConference`), never today's `teams.conference`.
+- **Groups (per game):**
+  - **Power team** = SEC, Big Ten, Big 12, ACC in every season; **Pac-12 in 2021–2023** (a Power 5 conference then; in
+    2024–25 its two remaining teams count as non-power); Notre Dame.
+  - **A** = both teams power. **C** = neither team power and both teams FBS. **B** = one power team (reported only).
+- **Judged measures (2 tests; one-sided Bonferroni at 5% for the family → bar 1.96 SE each):**
+  - **M1, spreads:** v5 picks with |our line − Bovada open| ≥ 3, graded at the Bovada open (pushes left out), exactly as
+    `OPEN_RESULTS_SQL` grades Play at the open. d = win rate C − win rate A,
+    SE = sqrt(pA(1 − pA)/nA + pC(1 − pC)/nC). **Supported if d ≥ 1.96 SE.**
+  - **M2, totals:** the same with |our total − Bovada open total| ≥ 3, graded at the Bovada open total. **Supported if
+    d ≥ 1.96 SE.**
+  - Quote n, win rate and the 95% interval for A and C, and d with its SE, for each.
+- **Reported, not judged (nothing is decided by them):**
+  - R1: group B on M1 and M2.
+  - R2: the same picks graded at the close (mean of providers), the Late analogue; CLV in points (open → close move toward
+    us) per group.
+  - R3 (the predictability question): spread and total MAE vs the final score, ours and the close's, per group, and our
+    MAE minus the close's. "More predictable" = lower MAE for both; "easier to beat" = our MAE closer to the close's.
+  - R4: M1 and M2 for C without Test 1's weeknight MAC / Sun Belt / C-USA games.
+  - R5: M1 per season, A and C, to see whether one season carries it.
+- **What a result does (fixed now):**
+  - M1 or M2 supported → it becomes a **reported 2027 measure** (same groups, at the bettable number at bet time, frozen
+    v6), tracked in `report_2027.py`. It is not a bet and not in the 2027 judged family; adding it there would need its
+    own registration and a re-computed family bar, before 2027 week 0.
+  - Neither supported → dropped. No variants (other cut-offs, conference-by-conference splits, other group definitions).
+- **When:** once, on or after 2026-12-07, after holdout 5A and C-CENS Stage 1. Script in scratch (`hg5/hg5.py`).
+- **Bar (user, 2026-12-01):** two one-sided questions at 1.96 SE each, per the "Pass bar per plan" rule (one-sided
+  Bonferroni, 5% family). The direction is fixed: C better than A; a difference the other way is a fail, not a finding.
+
+### H-OVER: when the line moves past our number, take our side at the close (pre-registered 2026-12-01, approved by the user as written; NOT run)
+- **Where it came from (hindsight):** 2026 weeks 11–13. Of 27 games whose lean flipped between the Early and Late saves,
+  21 flipped because the market crossed our (nearly unchanged) number, and the Late lean went 14–7 in those; 5 flipped
+  because our number moved (2–2). H-LEAN's registration saw the same thing (flipped 14–6). 2026 is used up for it.
+- **Idea:** the market moves toward v5's number (CLV), and sometimes overshoots it. Then the side our number is on at the
+  close is the other side from the bet-time pick. If the overshoot is overreaction, that side should win.
+- **Question:** when the close crosses v5's number, does taking our side at the close beat 52.4% (break-even at −110)?
+  If yes over 2021–25, "bet at the last save before kickoff" (Saturday noon) becomes a strategy to paper-test in 2027.
+- **Evidence already on file (stated so the bar isn't set with it unseen):** v5's slope at the close is +0.015 ± 0.037
+  (2018–25): at the close our number carries almost no information on average, and 3+ gaps still open at the close won
+  50.3% (2021–25). Crossing games are a selected subset (the line moved through us), which is why it is a separate
+  question, but the prior expectation is close to 50%.
+- **Data (0 CFBD calls, nothing written to the DB):** stored v5 walk-forward backtest (`predictions`, `is_backtest`,
+  model_version 'v5'), 2021–25, regular season only (conference championships and Army–Navy count; bowls and the CFP
+  out, as in rule 5C). Our number is fixed per game in the replay (no mid-week updates), so only the market moves.
+  Lines from view 018: Bovada `spread_open` (open) and Bovada's own close (`open_book_close`), same book at both ends.
+- **Crossing game:** our line strictly on one side of the Bovada open and strictly on the other side of the Bovada close,
+  i.e. sign(our − open) = −sign(our − close), both non-zero. Any gap at the open counts (Play or Pass tier).
+- **Bet:** the side our number is on against the close, graded at the Bovada close at an assumed −110. Pushes left out.
+- **Judged (1 test; one-sided, bar 1.645 SE by the per-plan rule):**
+  - Pooled win rate p over 2021–25 with p − 0.524 ≥ 1.645 × SE, where SE = the larger of sqrt(p(1 − p)/n) and the
+    week-cluster bootstrap SE (games in the same week share news and market moves).
+  - **And** "holds up over five seasons": p above 50% in at least 4 of the 5 seasons.
+  - Both → **supported**. Quote n, p, the 95% interval and the per-season records either way.
+  - Why 50% and not 52.4% per season (user, 2026-12-01): the per-season rule is a consistency check, so one hot season
+    can't carry the pooled result; profitability is the pooled bar's job. At ~80 games a season and a true 55%,
+    "above 52.4% in 4 of 5" passes ≈ 49% of the time, "above 50% in 4 of 5" ≈ 77%.
+- **Pre-run count (2026-12-01; lines and our number only, no scores or results read):** crossing games per season
+  2021 71, 2022 83, 2023 108, 2024 84, 2025 113; total 459 of 3,955 regular-season games with a Bovada open and close.
+  Power at this n: the pooled bar needs p ≥ ≈ 56.2% (SE ≈ 2.3 pts). A true 55% edge passes the pooled bar only ≈ 30% of
+  the time, a true 57% ≈ 64%; the per-season rule passes a true 55% ≈ 77% of the time (≈ 80 games a season). So a
+  failure does not rule out a modest real edge; a pass needs a large one.
+- **Reported, not judged:**
+  - R1: the same games graded at the mean-of-providers close (CFBD), not only Bovada's.
+  - R2: split by gap at the open (< 3 vs 3+) and by how far the close went past our number (< 1 pt vs 1+).
+  - R3: how many games cross, per season, and the average move.
+  - R4: the mirror case, for scale: games where the line moved toward us but stopped short, our side at the close.
+- **Known gap between this test and the live strategy:** the close is at kickoff; the live Late save is a median 3 h
+  before kickoff (0.5–14 h; 2026 college). News in the last hours (availability reports, weather) is in the close but
+  not in a noon-Saturday bet, and books' closes are sharper than mid-day lines. The live version is also graded at the
+  bettable books' number and price, not at Bovada −110.
+- **What a result does (fixed now):**
+  - Supported → a **2027 paper strategy**, not real bets: frozen v6, the last save before kickoff, our side where that
+    save's bettable line has crossed our number since bet time, graded at the bettable number and price
+    (`pick_results_bettable`). Its judging rule and bar get registered before 2027 week 0. Real money only after that.
+  - Not supported → dropped, no variants (other books, gap cut-offs, conference splits, totals). H-LEAN still reports
+    flipped vs same-side Late leans in 2027 as written.
+- **When:** once, on or after 2026-12-07, after holdout 5A and C-CENS Stage 1. Separate plan from H-G5 (not in its
+  family). Script in scratch (`hover/hover.py`).
+
 ### C-CENS: Arscott's censoring rule for college totals (pre-registered 2026-11-27, approved by the user; NOT run)
 - **Source:** Arscott (2023), *Journal of Sports Economics* 24(5), read in full as SSRN 4197428 (`docs/literature.md`
   C3).
