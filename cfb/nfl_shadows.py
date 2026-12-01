@@ -6,7 +6,9 @@ live line, the logged picks and the hand-entered overrides are untouched.
 
   nfl-v3-auto-override  nfl-v3 plus the Overrides page's suggested QB override (nfl_qbs.qb_out_suggestion),
                         applied whenever the model's starting QB is listed Out or Doubtful in the injury report
-                        for that game's week, as loaded before this morning's save.
+                        for that game's week, as loaded before this morning's save.  The week's first
+                        report loads Thursday, so at the Monday 6 AM bet time it is identical to nfl-v3: it is
+                        informative only for a later bet time (the last save before kickoff).
   nfl-v3-blend          nfl-v3's spread and total pulled toward the open (the Monday 6:00 AM MT save, books'
                         median): blend = w * v3 + (1 - w) * open, with w fitted on completed earlier seasons only.
 """

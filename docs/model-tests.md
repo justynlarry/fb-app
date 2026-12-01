@@ -1356,6 +1356,9 @@ the DB; Stage 2 needs the live tag, built only if Stage 1 passes.
   2.3× that. Only a large calibration fix can pass Stage 2.
 
 ### nfl-v3-ss: state-space (Kalman) ratings for the NFL (pre-registered 2026-11-25, approved by the user as written; NOT run)
+- **Amended 2026-12-01 (user, before any 2027 data exists; §12.7):** Stage 2 is judged over **2028–29**, not 2027–28,
+  to respect the judged tier's cap of 2 challengers per judging season (2027 holds nfl-v3-wk and N-TOT-B1). If Stage 1
+  passes and it is built in time, it runs in 2027 as a shadow (reported only). Everything else below is unchanged.
 - **Why:** college's T2(b) was the most accurate model tested (spread MAE −0.094, 5 of 5 seasons; late calibration
   1.06 → 0.98) and failed only the fixed betting bars. NFL results are accuracy-only anyway (no bettable opener in the
   history), and nfl-v3's problems are calibration by weeks and a noisy early rating, which a filter addresses directly
@@ -1849,7 +1852,7 @@ Nothing in this section touches nfl-v3's live line, `pick_log` or the overrides.
   train on) and (2) at least one full season of shadow paper results (2026's partial weeks don't count, so 2027 is the
   first). The nomination is written down here with its reason before the registration.
 - **Who counts as a challenger:** a model version or derived line compared with nfl-v3. Tests of a market effect
-  (N-WX) are not challengers and don't use a slot (to confirm with the user).
+  are not challengers and don't use a slot. N-WX (confirmed 2026-12-01, §12.8) is one.
 - **A challenger that uses market lines** (nfl-v3-blend) can be a benchmark at most: CLAUDE.md's model goal keeps
   market lines out of our predictions, so it can't replace nfl-v3's line unless the user changes that rule.
 
@@ -1860,14 +1863,12 @@ Nothing in this section touches nfl-v3's live line, `pick_log` or the overrides.
 | nfl-v2 | shadow | reported only |
 | nfl-v3-wk | judged, 2027–28 | Stage 2 as registered (§9) |
 | N-TOT-B1 | judged, 2027 | as registered (plan-2027 §8.3) |
-| nfl-v3-ss | registered; judged once built | not built (Stage 1 waits for the 1999–2000 nflverse re-release) |
+| nfl-v3-ss | registered; judged 2028–29 once built (amended 2026-12-01, §12.7) | not built (Stage 1 waits for the 1999–2000 nflverse re-release) |
 | nfl-v3-auto-override | shadow (new) | §12.3 |
 | nfl-v3-blend | shadow (new) | §12.4 |
 
-**Open for the user (cap vs the existing registrations):** 2027 already has two judged challengers (nfl-v3-wk,
-N-TOT-B1). nfl-v3-ss's Stage 2 is registered for 2027–28; if it is built in time it would be a third in 2027. Not
-amended here (registrations are frozen); options: move nfl-v3-ss Stage 2 to 2028–29 before 2027 week 0 (2028 would then
-hold nfl-v3-wk and nfl-v3-ss), or make an explicit exception.
+**Cap vs the existing registrations: resolved 2026-12-01 (§12.7):** nfl-v3-ss's judged stage moves to 2028–29.
+Judged challengers by season: 2027 nfl-v3-wk, N-TOT-B1; 2028 nfl-v3-wk, nfl-v3-ss; 2029 nfl-v3-ss.
 
 ### 12.3 Shadow: nfl-v3-auto-override
 - **Rule:** nfl-v3 plus the Overrides page's suggested QB override (26 × (backup value − starter value), half points;
@@ -1876,6 +1877,8 @@ hold nfl-v3-wk and nfl-v3-ss), or make an explicit exception.
   save. Live: the paper run (05:31) starts before that morning's `nfl_injuries` job, so it uses the previous morning's
   load. The week's first report comes out Wednesday (loaded Thursday), so **at the Monday 6 AM bet time the shadow
   equals nfl-v3**; it differs only in later saves. Grade it at the last save before kickoff.
+- **Note (2026-12-01):** at the Monday 6 AM bet time nfl-v3-auto-override is **identical to nfl-v3**, because the week's
+  injury report first loads Thursday. It is informative only for a later bet time (the last save before kickoff).
 - **Question:** does the suggestion rule help, independent of the overrides entered by hand?
 - **Backtest (2026-12-01, scratch `shadows/backtest.py`, read-only, 84 s, 0 calls):**
   - Injury data: nflverse `injuries_{season}.csv`, which holds **only each week's final (Friday) report**, ~2 days
@@ -1944,3 +1947,39 @@ Per-season ATS 3+ at Monday: v3 actual 39–38, 35–37, 53–47, 32–36, 32–
 **Reading (exploratory):** the auto-override is an accuracy fix where it fires (−0.31 MAE on those games, −0.016
 overall) with no betting signal; the blend shows v3's spread adds nothing to the Monday line and its total a little.
 Neither is nominated; both keep running as shadows.
+
+### 12.6 Audit: which starter each NFL test and adoption was graded with (2026-12-01)
+Bet-time re-reports, where listed, are **reported only; original decisions unchanged**. None run yet: the user asked to see
+this table first. Accuracy tests graded at the close with the actual starter are mostly fair (the market knows the
+starter by kickoff; NFL audit 2026-11-16 §2.4); the re-report shows how much survives without knowing him in advance.
+
+| Item (date) | Type / outcome | Starter in grading | Bet-time re-report |
+|---|---|---|---|
+| nfl-v1 settings (11-16) | settings adoption | none (no QB feature) | not needed |
+| T-QB (11-16) | passed → nfl-v2 adopted | actual (nflverse schedule) | pending (2017–25) |
+| T-skill (11-16) | rejected | actual | pending (2017–25) |
+| T-CAL (11-16) | rejected | actual | pending (2017–25) |
+| T-MATCH 2021–25 (11-16) | rejected (season count) | actual | pending (2017–25) |
+| T-WEEK (11-16) | rejected | actual | pending (2017–25) |
+| T-HIST 2006–16 (11-16) | replication | actual | pending (1999+ rebuild) |
+| T-MATCH clean 2006–16 (11-16) | passed → nfl-v3 adopted | actual | pending (1999+ rebuild) |
+| nfl-v3 adoption (11-16) | adoption | actual | pending (with the two above) |
+| T-QB2 (11-16) | rejected | actual | pending (2017–25) |
+| T-OPEN, T-OPEN-B (11-17) | supported | bet-time rule (previous starter, IR exception) | not needed |
+| H-STAKES (11-23) | failed | none (no model line) | not needed |
+| nfl-v3-wk, nfl-v3-ss Stage 1 | not run | rebuild rows = actual starter | flag before running |
+| N-WX, N-TOT-B1 (2027) | registered | market test / live projected starter | not needed |
+
+The 1999+ rebuild waits for nflverse to republish 1999–2000 on the new EPA model (as nfl-v3-wk / nfl-v3-ss Stage 1).
+
+### 12.7 nfl-v3-ss moved to 2028–29 (user, 2026-12-01, before any 2027 data exists)
+- **Change:** nfl-v3-ss's judged stage (Stage 2) runs over 2028–29 instead of 2027–28. Its Stage 1 (2006–16, bar 2.24,
+  2027 NFL family) and every rule and bar are unchanged.
+- **Reason:** the judged tier allows at most 2 challengers per judging season (§12.1); 2027 already holds nfl-v3-wk
+  (2027–28) and N-TOT-B1 (2027). A 2027 start would make three.
+- **Meanwhile:** if Stage 1 passes and it is built before 2027, it runs as a shadow in 2027 (reported only).
+
+### 12.8 N-WX classified as a market test (2026-12-01)
+N-WX compares the bet-time → last pre-kickoff total move in weather-tagged vs untagged open-air games; no alternative
+model line is judged against nfl-v3, so it is a market test and uses no challenger slot. Its registration and its place
+in the 2027 NFL family (bar 2.24) are unchanged.
