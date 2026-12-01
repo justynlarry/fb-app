@@ -914,7 +914,7 @@ Store times in UTC; display in the user's local time zone (`TZ` in `.env`).
   (COVID) so the backtest can exclude it. Test each endpoint on one season first.
 - Scheduling (times editable on /admin since 2026-11-18; these are the defaults): the worker runs `daily_update()` at 5 AM Mountain (refresh current season's
   `/games`, `/stats/game/advanced`, `/lines` = 3 calls, then the latest week's passing box scores
-  via `refresh_recent_qbs` = 1 call, then `predict_upcoming`; ~4 calls/day), skipped when no
+  via `refresh_recent_qbs` = 1 call, then `predict_upcoming`, then `/drives` = 1 call since 2026-12-01; ~5 calls/day), skipped when no
   games are within 3 days back / 10 days ahead. **Each August, backfill the new season once by
   hand** (`python -m cfb.backfill <year>` then `python -m cfb.load <year>`, ~11 calls).
 - Every CFBD response is stored raw in `api_responses` before parsing; check it before any
@@ -928,6 +928,20 @@ Store times in UTC; display in the user's local time zone (`TZ` in `.env`).
   college previous-kickoff lookup twice per `pick_log` row instead of once per game, growing daily.
   `034_pick_results_speed.sql` (Claude typed and applied it at the user's request, rule unchanged) = 022 with
   `bet_time AS MATERIALIZED`; same rows (0 differ), view 2.8 s → 0.3 s, college Results queries 22 s → 3.0 s, NFL 5.8 → 2.4 s.
+- **Drives / time of possession (2026-12-01; user typed 041, 042 and `cfb/drives.py`, Claude fixed them when checking):**
+  table `drives` (041, one row per CFBD drive, raw values, key `(game_id, source_id)`: `driveNumber` repeats in 2025);
+  `cfb/drives.py load_drives(year, refresh=False)` from cached `/drives?year=` (whole season incl. postseason; 2016–25
+  loaded at 0 calls, 2026 refreshed 2026-12-01 = 1 call). Worker job `drives` (`worker.drives_job`, user-typed) runs
+  after a successful `daily_update`, before the paper models, own try / job_runs row; already OK today = reload the
+  stored copy (0 calls); shown on /admin. CFBD's `scoring` = ANYONE scored
+  (pick-sixes too): use the score columns. CFBD drive times are wrong in places (`elapsed` 0 in 2019–20, whole-minute
+  junk in parts of 2021–22, 0:00 placeholder clocks in 2025): view `drive_times` (042) builds a clock and an elapsed
+  version per drive and keeps, per game, the one adding up closer to 60 min; `time_ok` = 55–65 min (97.6% of FBS games;
+  spot checks vs ESPN within 0–2 min per team, slightly low). View `team_game_drives`: per team-game possession /
+  defense time, three-and-outs (punt after ≤ 3 plays), giveaways / takeaways, start field position (no OT), opponent
+  short fields (start at/inside our 50), points off giveaways (defensive return + opponent's next drive); whole game,
+  ~0.5–0.9 s. Not a model input: any test (e.g. defensive fatigue) is registered after the Dec 7 queue; Round 4 drive
+  metrics were already rejected.
 - Schema changes: new numbered files in `db/init/` (runs only on a fresh volume), applied by
   hand to the live DB with `docker compose exec -T db psql -U fb-user -d football < file`.
   Never suggest `down -v` once real data is loaded. DB user is `fb-user`, DB is `football`.

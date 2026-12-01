@@ -23,6 +23,7 @@ from cfb import alerts, coach_watch, coordinators, espn, nfl_availability, nfl_i
 from cfb import settings as app_settings
 from cfb.backfill import refresh_recent_qbs
 from cfb.db import connect
+from cfb.drives import load_drives
 from cfb.load import fetch_season_updates, load_season
 from cfb import paper
 from cfb.model import build_rows, predict_upcoming
@@ -102,6 +103,21 @@ def fetch_cfbd(season, retry):
         run.message = f"refreshed {season} (4 calls)"
 
 
+def drives_job(season):
+    """This season's CFBD drives (1 call; job 'drives'), for possession time and the drive stats.
+    Runs on its own after the predictions, so a failure here can't touch them.  If it already
+    succeeded today (a retry of the daily update), it reloads the stored copy instead (0 calls)."""
+    refresh = not ran_ok_today("drives")
+    with job_run("drives") as run:
+        try:
+            loaded, skipped = load_drives(season, refresh=refresh)
+            calls = 1 if refresh else 0
+            run.message = f"{loaded} drives, {skipped} skipped ({calls} CFBD call)"
+        except Exception as err:
+            print(f"drives FAILED: {err!r}")
+            run.fail(repr(err))
+
+
 def daily_update(retry=False):
     """Refresh this season from CFBD and re-predict upcoming games. Skips in the off-season."""
     season = current_season()
@@ -110,7 +126,7 @@ def daily_update(retry=False):
             print(f"daily update: no {season} games this week or next, skipping")
             run.message = "skipped: no games this week or next"
             return
-        print(f"daily update: refreshing {season} (4 CFBD calls) and re-predicting")
+        print(f"daily update: refreshing {season} (5 CFBD calls) and re-predicting")
         try:
             fetch_cfbd(season, retry)
             rows = build_rows(season)       # built once, shared with the paper models below
@@ -121,6 +137,7 @@ def daily_update(retry=False):
             print(f"daily update FAILED: {err!r}")
             run.fail(repr(err))
             return
+    drives_job(season)
     paper_models(season, rows)
 
 
