@@ -728,7 +728,8 @@ Store times in UTC; display in the user's local time zone (`TZ` in `.env`).
     cut-offs or splits. Report record and win %, simple and week-cluster SE (which was used), z vs the bar, H-OVER's
     per-season records, PASS/FAIL per condition; record both in model-tests.md, pass or fail. Then **H-LATE-OVER** (v5 total
     3+ above the Bovada open → over at the open, all regular-season weeks, 698 games; same rules as H-OVER), frozen
-    2026-12-01. Then the P4 Pass-lean candidate.
+    2026-12-01. Then **H-AVAIL** (college availability reports, DiD: T1 |Bovada close − open|, T2 slope at the close, 1.96
+    each; 269 treated games), frozen 2026-12-01. Then the P4 Pass-lean candidate.
     **2027 season plan: `docs/plan-2027.md`** (DRAFT 2026-11-18): frozen `v6` = v5 + T1 + T-OCDC (+ coach career if 5A
     Confirmed), one no-harm check in August, paper models v6-ht4 / v6-ht2b / v5, betting rules, judged items, open decisions.
     Amended 2026-11-16, before any 2026 result: graded at the **Bovada open**, mixed open reported beside it.

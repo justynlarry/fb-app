@@ -562,6 +562,39 @@ about 15–27%.
   bet; not supported → dropped, no variants (late-season-only, other cut-offs, books, splits).
 - **When:** once, on or after 2026-12-07, after H-OVER. Separate plan.
 
+### H-AVAIL: do conference availability reports move the close and weaken our number there? (pre-registered 2026-12-01, approved by the user as written; NOT run)
+- **Where it came from (hindsight):** 2026's 3+ gaps went 44.4% ± 5.3 at the close (CLAUDE.md hypothesis 1, 2026-11-13),
+  while Power 4 conferences began publishing player availability reports for conference games: SEC from 2024, ACC and
+  Big 12 from 2025, Big Ten four times a week from 2026 (last report ~2 h before kickoff). If those reports put injury
+  news into the closing line, the close moves more in those games, and a gap of ours still open at the close says less.
+  2026 is the source of the idea, so it is not used for judging.
+- **Design: difference-in-differences.** Treated = conference games of a conference in a season it published reports:
+  SEC 2024–25, ACC 2025, Big 12 2025. Everything else is the comparison: the same conferences' non-conference games,
+  their conference games before reports, Big Ten and Pac-12 conference games (no reports before 2026), and Group of 5
+  games. The Big Ten can't be judged (reports start in 2026); it is reported only.
+- **Data (0 CFBD calls, nothing written to the DB):** 2021–25 regular season (conference championships included; bowls
+  and the CFP out), FBS vs FBS, games with a Bovada open and close (view 018); conferences and the conference-game flag
+  as they were that season, from the cached raw CFBD `/games` responses. v5's stored walk-forward backtest for T2.
+- **Pre-run count (2026-12-01; lines only, no results read):** treated 269 (2024: 65; 2025: 204), comparison 3,449.
+- **Judged (2 tests; one-sided Bonferroni at 5% → 1.96 each, as t(G − 1) for week clusters per §11.5):**
+  - **T1, market:** y = |Bovada close − Bovada open| (points), regressed on treated, a report-conference-game indicator
+    (SEC / ACC / Big 12 conference game, any season) and season fixed effects. **Supported** if the treated coefficient
+    is **positive** and ≥ 1.96 SE (week-cluster bootstrap, 2,000 resamples of season-weeks).
+  - **T2, our number at the close:** (result − Bovada close) on (v5 − Bovada close), with the slope allowed to differ by
+    season, by report-conference game, and for treated games. **Supported** if the treated slope term is **negative**
+    and ≥ 1.96 SE (same bootstrap).
+- **Reported, not judged:** T1 and T2 by conference; the open → close move toward our number (CLV in points) on treated vs
+  comparison games; ATS 3+ at the close and at the Bovada open, treated vs comparison; Big Ten 2026 and all 2026 report
+  games (information only, the source of the idea); counts of treated games with a 3+ gap.
+- **Power, stated now:** T1 uses every game (move SD ≈ 1.5 pts), so with 269 treated games it can detect a change of
+  roughly 0.2–0.3 pts. T2 has a slope SE around 0.2–0.3 on this few treated games, so only a large weakening can pass;
+  a failure of T2 says little.
+- **What a result does (fixed now):** T1 supported → the reports are confirmed as late information the market uses;
+  reason to build a reader for the Power 4 report pages on the Overrides panel (display only), and to keep bet time
+  early. T2 supported → a reported 2027 measure: our 3+ gaps in report-conference games graded separately at the
+  close. Neither is a bet or a model change. Not supported → dropped; no variants (other books, other seasons, cuts).
+- **When:** once, on or after 2026-12-07, after H-LATE-OVER. Separate plan.
+
 ### C-CENS: Arscott's censoring rule for college totals (pre-registered 2026-11-27, approved by the user; NOT run)
 - **Source:** Arscott (2023), *Journal of Sports Economics* 24(5), read in full as SSRN 4197428 (`docs/literature.md`
   C3).
