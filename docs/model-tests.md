@@ -595,6 +595,50 @@ about 15–27%.
   close. Neither is a bet or a model change. Not supported → dropped; no variants (other books, other seasons, cuts).
 - **When:** once, on or after 2026-12-07, after H-LATE-OVER. Separate plan.
 
+### T-TOP: possession share as a points-model feature (pre-registered 2026-12-01, approved by the user with k = 3; NOT run)
+- **Where it came from:** the user's reading of Oklahoma 2026 (OC fired after week 9). The defense was the same per play
+  before and after (−0.08 EPA/play allowed), but it was on the field 32–34 min in three of the first eight games and
+  21–26 min after; points allowed off giveaways fell from 55 (8 games) to 10 (4 games). One team, hindsight: the idea
+  only, never evidence.
+- **Exploration (2026-12-01, 2017–20 only, scratch `top_look.py`, 0 calls, nothing written; no lines, no model
+  predictions):** 4,120 offense-vs-defense rows (regular season, FBS vs FBS, defense's team with 3+ prior `time_ok`
+  games). Regressed the offense's EPA/play and points on v5's inputs (home, `off_*`, `oppdef_*`) plus the defending
+  team's prior possession share; season-week clustered SE. Per 1 SD of share (0.043 = 2.6 min):
+  - EPA/play: +0.002 ± 0.005 with the defending team's offense ratings controlled (z 0.5): **no per-play fatigue**.
+  - Points: **−0.96 ± 0.25 (z −3.8)** controlled; −0.72 (z −3.1) not controlled. Last-3-games version −0.96 (z −3.2).
+    By season (controlled) 2017 −0.22, 2018 −1.47, 2019 −0.72, 2020 −2.46: all negative.
+  - Three-and-out rate instead: +0.22 (z 0.8) once the offense ratings are controlled: offense quality only. Dropped.
+  - Reading: the effect runs through the number and starting spot of the opponent's possessions (EPA already accounts for
+    field position, points don't), not tiredness per snap. Twelve combinations were looked at (3 measures × 2 controls ×
+    2 outcomes); this picked the form below and judges nothing.
+- **Data:** view `team_game_drives` (042) over table `drives` (041, CFBD `/drives`, 2016–26 cached; 0 calls for the test).
+  share = possession_s / (possession_s + defense_s), `time_ok` games only (others skipped, not imputed).
+- **Feature (fixed now):** for each team-game row, `top_share` = the team's mean share over its earlier `time_ok` games
+  this season (regular and postseason, kicked off before this game), shrunk toward last season's mean share with
+  **k = 3 games of prior**: (n × this season's mean + 3 × last season's mean) / (n + 3). No last season (new to FBS, or
+  no `time_ok` games) → 0.5. Columns: `top_share` (own) and `opp_top_share` (the opponent's, from its own row). Only the
+  game's own kickoff decides "earlier", so no lookahead.
+- **Candidate:** v5 + `top_share` + `opp_top_share` (2 columns). Everything else unchanged: LinearRegression points model,
+  walk-forward training on earlier seasons (rows 2017–25, predictions 2018–25), baseline replay check (mean |diff| vs
+  stored v5 < 0.01) before judging.
+- **Rule (the accuracy adoption rule as it stands since 2026-11-18, section "Adoption policy"):**
+  1. Spread MAE better pooled (2021–25, all games with a closing line) and in at least 4 of 5 seasons.
+  2. No harm to betting, at the Bovada reference open, season-week paired bootstrap (2,000): Δ result slope ≥ −1 paired SE;
+     Δ line-move slope (Bovada open → median close) ≥ −1 paired SE; CLV points not down by more than 2 paired SE.
+  - Pass = 1 and 2. A pass is labelled "accuracy", never edge evidence. What it earns is decided by the user afterwards
+    (candidate for the frozen 2027 model under the plan's no-harm check, as with T-OCDC, or nothing).
+  - One test, own plan; not part of the 2027 college family (it is a backtest test, not a 2027 hypothesis).
+- **Reported, not judged:** total MAE pooled and by season (fewer possessions should mostly move totals); the two
+  coefficients (points per SD); weeks 0–4 MAE; ATS 3+ at the open and CLV % (both definitions); share of judged games with
+  `time_ok` by season (2021–22 are the weakest, about 93–95%).
+- **Expected size, stated now:** ~1 pt per SD on one team's score → an MAE change of a few hundredths at most. Round 4's
+  field-position metrics gave a similar small accuracy gain and no betting gain; a fail here goes on the don't-retry list.
+- **No variants after results** (other windows, k, three-and-out rate, rated-metric version).
+- **Live use, if ever adopted:** data already arrives daily (worker job `drives`, 1 CFBD call).
+- **When:** once, on or after 2026-12-07, after H-AVAIL. Separate plan.
+- **Early-season rule decided by the user (2026-12-01, before any run):** k = 3 shrink toward last season's share (kept
+  over a linear 4-week fade).
+
 ### C-CENS: Arscott's censoring rule for college totals (pre-registered 2026-11-27, approved by the user; NOT run)
 - **Source:** Arscott (2023), *Journal of Sports Economics* 24(5), read in full as SSRN 4197428 (`docs/literature.md`
   C3).

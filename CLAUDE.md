@@ -729,7 +729,8 @@ Store times in UTC; display in the user's local time zone (`TZ` in `.env`).
     per-season records, PASS/FAIL per condition; record both in model-tests.md, pass or fail. Then **H-LATE-OVER** (v5 total
     3+ above the Bovada open → over at the open, all regular-season weeks, 698 games; same rules as H-OVER), frozen
     2026-12-01. Then **H-AVAIL** (college availability reports, DiD: T1 |Bovada close − open|, T2 slope at the close, 1.96
-    each; 269 treated games), frozen 2026-12-01. Then the P4 Pass-lean candidate.
+    each; 269 treated games), frozen 2026-12-01. Then **T-TOP** (possession share, accuracy rule, approved 2026-12-01).
+    Then the P4 Pass-lean candidate.
     **2027 season plan: `docs/plan-2027.md`** (DRAFT 2026-11-18): frozen `v6` = v5 + T1 + T-OCDC (+ coach career if 5A
     Confirmed), one no-harm check in August, paper models v6-ht4 / v6-ht2b / v5, betting rules, judged items, open decisions.
     Amended 2026-11-16, before any 2026 result: graded at the **Bovada open**, mixed open reported beside it.
@@ -940,8 +941,9 @@ Store times in UTC; display in the user's local time zone (`TZ` in `.env`).
   spot checks vs ESPN within 0–2 min per team, slightly low). View `team_game_drives`: per team-game possession /
   defense time, three-and-outs (punt after ≤ 3 plays), giveaways / takeaways, start field position (no OT), opponent
   short fields (start at/inside our 50), points off giveaways (defensive return + opponent's next drive); whole game,
-  ~0.5–0.9 s. Not a model input: any test (e.g. defensive fatigue) is registered after the Dec 7 queue; Round 4 drive
-  metrics were already rejected.
+  ~0.5–0.9 s. Not a model input. 2017–20 look (2026-12-01): no per-play fatigue (EPA allowed z 0.5), but the defending
+  team's prior possession share predicts points allowed (−0.96 pts per SD, z −3.8, all 4 seasons) → **T-TOP pre-registered**
+  (model-tests.md; approved 2026-12-01 with k = 3 shrink; NOT run; Dec 7 queue after H-AVAIL).
 - Schema changes: new numbered files in `db/init/` (runs only on a fresh volume), applied by
   hand to the live DB with `docker compose exec -T db psql -U fb-user -d football < file`.
   Never suggest `down -v` once real data is loaded. DB user is `fb-user`, DB is `football`.
