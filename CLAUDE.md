@@ -420,6 +420,14 @@ Store times in UTC; display in the user's local time zone (`TZ` in `.env`).
   T-LOOK still needs timed lookahead lines (The Odds API history, paid, ask first).
   T-QB2 rejected 2026-11-16 (QB value from full careers, faded, draft-slot prior): miss 10.268 → 10.268 on
   2011–25, n=3,827. The simple QB adjustment already captures it; don't retry without new information.
+- **NFL availability beyond QB (2026-12-01; docs/nfl-player-availability-2026-12-01.md; Claude keyed it at the user's
+  request, rule unchanged):** table `nfl_availability` (040) written by job `nfl_availability` (after `nfl_injuries` in the
+  NFL update; nflverse snap counts + weekly rosters + nfl_injuries): flagged non-QB starters (50%+ snaps in 2 of the last
+  3 games), Out/Doubtful/IR weight 1, Questionable = chance he sits (position × final practice status), × shrunk
+  position cost, effects add up. Overrides game cards show it ("too small to enter" under ±0.5); the QB suggestion shows
+  the Questionable expected value, an untested-backup flag and the "~1 pt larger, don't add it" note. Shadow
+  `nfl-v3-auto-avail` (§12.9). Walk-forward 2018–25: full rule spread MAE 10.2994 vs QB-only 10.3259. Constants refit
+  each August.
 - **NFL QBs tab on Overrides (2026-12-01; Claude keyed all of it, Python included, at the user's request, rule
   unchanged):** `/overrides?league=nfl&view=qbs`. `nfl_qbs.depth_chart(season, week)`: each team's model starter (week's
   `nfl_starters`) and other QBs who threw for it this season and are still with it (5+ dropbacks this season or 20+ in

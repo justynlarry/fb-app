@@ -2010,3 +2010,16 @@ OLS with intercept, paired bootstrap of games (2,000); calibration = margin on o
 N-WX compares the bet-time → last pre-kickoff total move in weather-tagged vs untagged open-air games; no alternative
 model line is judged against nfl-v3, so it is a market test and uses no challenger slot. Its registration and its place
 in the 2027 NFL family (bar 2.24) are unchanged.
+
+### 12.9 Shadow: nfl-v3-auto-avail (user, 2026-12-01; paper only, reported only)
+- **Rule:** nfl-v3 plus the full availability rule applied automatically: the Overrides QB suggestion in full when the
+  model's starting QB is listed Out or Doubtful, × the chance he sits when Questionable (by final practice status), plus
+  every flagged non-QB starter's points from `nfl_availability` (snap-rule starters; Out/Doubtful/IR in full,
+  Questionable × chance he sits; position costs; effects add up). Graded at the latest daily save before kickoff.
+- **Why:** the logged picks reflect the overrides entered by hand; this shadow measures the rule itself (as
+  nfl-v3-auto-override does for the QB part).
+- **Timing:** the paper run (05:31) reads the availability rows the worker wrote the previous morning (the availability
+  job runs after the injury job, after the paper run), and the week's report loads Thursday, so at the Monday bet time
+  it equals nfl-v3 except for starters already on IR.
+- **Backtest that cleared it:** docs/nfl-player-availability-2026-12-01.md A4 (spread MAE 10.2994 vs QB-only 10.3259,
+  2018–25, walk-forward).

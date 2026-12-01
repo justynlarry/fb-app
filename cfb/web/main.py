@@ -29,6 +29,7 @@ from cfb.auth import (
 from cfb.db import connect
 from cfb.model import MODEL_VERSION
 from cfb.nfl_model import MODEL_VERSION as NFL_MODEL_VERSION
+from cfb.nfl_availability import PRACTICE as NFL_PRACTICE, p_sit as nfl_p_sit
 from cfb.nfl_qbs import depth_chart as nfl_depth_chart
 from cfb.nfl_qbs import qb_out_suggestion as nfl_qb_out_suggestion
 from cfb.picks import make_pick, recorded_pick
@@ -660,6 +661,15 @@ WHERE model_version = %(version)s
   AND abs(total_diff) >= %(total_gap)s
 GROUP BY 1
 """
+
+# Flagged non-QB starters for these games (040, written each morning by the worker; cfb/nfl_availability.py)
+NFL_AVAILABILITY_SQL = """
+SELECT game_id, team_id, player, position_group, status, practice, weight, points, applies_to, loaded_at
+FROM nfl_availability
+WHERE game_id = ANY(%(game_ids)s)
+ORDER BY game_id, team_id, abs(points) DESC, player
+"""
+
 
 NFL_CURRENT_WEEK_SQL = """
 SELECT season, week, season_type
@@ -2008,7 +2018,7 @@ def overrides_page(request: Request, game_id: int | None = None, league: str = "
             {"active": "overrides", "league": league, "view": "qbs", "chart": chart, "qb_week": current,
              "games": [], "overrides": [], "selected_game": None, "injury_games": [], "injuries": []},
         )
-    injury_games, injuries = [], []                                     # new
+    injury_games, injuries, availability = [], [], []
     with connect() as conn:
         conn.row_factory = dict_row
         games = conn.execute(OVERRIDE_GAMES_SQL, {"league": league}).fetchall()
@@ -2020,9 +2030,10 @@ def overrides_page(request: Request, game_id: int | None = None, league: str = "
             injuries = conn.execute(
                 NFL_INJURIES_SQL, {"game_ids": [g["game_id"] for g in injury_games]}
             ).fetchall()
-            # Suggested points when the model's starting QB is listed Out or Doubtful (rare: ~1 s each)
+            # Suggested points when the model's starting QB is listed Out, Doubtful or Questionable (rare: ~1 s each);
+            # for Questionable also the expected value: chance he sits (position x final practice status) x points
             for p in injuries:
-                if p["is_model_starter"] and p["report_status"] in ("Out", "Doubtful"):
+                if p["is_model_starter"] and p["report_status"] in ("Out", "Doubtful", "Questionable"):
                     game = next(g for g in injury_games if g["game_id"] == p["game_id"])
                     s = nfl_qb_out_suggestion(p["game_id"], p["team_id"],
                                               game["view_season"], game["view_week"])
@@ -2030,7 +2041,18 @@ def overrides_page(request: Request, game_id: int | None = None, league: str = "
                         row = conn.execute("SELECT qb_name FROM nfl_starters WHERE qb_id = %s LIMIT 1",
                                            (s["backup_id"],)).fetchone()
                         s["backup_name"] = row["qb_name"] if row else "his backup"
+                    if s and p["report_status"] == "Questionable":
+                        s["sit_chance"] = nfl_p_sit("QB", NFL_PRACTICE.get(p["practice_status"]))
+                        s["expected"] = round(s["sit_chance"] * s["points"] * 2) / 2
                     p["suggestion"] = s
+    if injury_games:                    # own connection: the page still works before 040 is applied
+        try:
+            with connect() as conn:
+                conn.row_factory = dict_row
+                availability = conn.execute(
+                    NFL_AVAILABILITY_SQL, {"game_ids": [g["game_id"] for g in injury_games]}).fetchall()
+        except Exception as err:
+            print(f"NFL availability not shown: {err!r}")
     for row in games + overrides + injury_games:                       # changed: + injury_games
         row["local_start"] = row["start_time"].astimezone(LOCAL_TZ)
     return templates.TemplateResponse(
@@ -2038,7 +2060,7 @@ def overrides_page(request: Request, game_id: int | None = None, league: str = "
         "overrides.html",
         {"games": games, "overrides": overrides, "selected_game": game_id,
          "active": "overrides", "league": league, "view": "games",
-         "injury_games": injury_games, "injuries": injuries},          # new
+         "injury_games": injury_games, "injuries": injuries, "availability": availability},
     )
 
 

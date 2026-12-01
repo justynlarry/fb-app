@@ -41,7 +41,8 @@
     2016 on any team, shrunk toward replacement until he has a few hundred dropbacks. <strong>Pts</strong> = value × 26
     (the model's weight) = points per game against a replacement QB, so the gap between two QBs is about the points
     swing if one replaces the other. <strong>If the starter sits</strong> is the same suggestion the injury panel makes
-    (next QB by dropbacks this season, half points).</p>
+    (next QB by dropbacks this season, half points). Historically the needed override ran ~1 pt larger than suggested;
+    correcting for this did not improve accuracy in walk-forward testing. Do not add it manually.</p>
   {%- set out = [] %}{% for t in chart if 'starter_out' in t.flags %}{% set _ = out.append(t) %}{% endfor %}
   {%- if out %}
   <p class="note"><strong>Starter on the injury report as Out or Doubtful:</strong>
@@ -84,6 +85,7 @@
           <td class="num" data-label="If the starter sits">
             {%- if t.swing is not none %}<strong class="{{ 'neg' if t.swing < 0 else ('pos' if t.swing > 0) }}">{{ '%+g'|format(t.swing) }}</strong>
               <div class="muted small">{{ 'to ' ~ qb_label(t.next_up) if t.next_up else 'to replacement' }}</div>
+              {%- if not t.next_up %}<div class="qb-note-untested small" title="Past cases with a backup who had no NFL dropbacks did worse than replacement level (n = 18).">untested backup</div>{% endif %}
             {%- else %}<span class="muted">–</span>{% endif %}
           </td>
         </tr>
@@ -135,11 +137,23 @@
         Suggested <strong>{{ '%+.1f'|format(sg.points) }}</strong> to this team's score if {{ backup }} starts
         ({{ '%+.2f'|format(sg.backup_value) }} vs {{ '%+.2f'|format(sg.starter_value) }} EPA/dropback above replacement,
         at 26 points per 1.0).
-        {%- if is_admin and sg.points != 0 %}
+        {%- if sg.sit_chance is defined %}
+        <div>Listed <strong>Questionable</strong>: starting QBs with his final practice status sat about
+          {{ '%.0f'|format(100 * sg.sit_chance) }}% of the time (2017–25), so the expected adjustment is
+          <strong>{{ '%+.1f'|format(sg.expected) }}</strong>.</div>
+        {%- endif %}
+        {%- set use_points = sg.expected if sg.sit_chance is defined else sg.points %}
+        {%- if is_admin and use_points != 0 %}
         <button type="button" class="link-button inj-use" data-game="{{ game_id }}" data-team="{{ team }}"
-                data-points="{{ '%.1f'|format(sg.points) }}"
+                data-points="{{ '%.1f'|format(use_points) }}"
                 data-reason="QB {{ p.full_name }} {{ p.report_status|lower }}; {{ backup if sg.backup_id else 'backup' }} starts">Use this</button>
         {%- endif %}
+        {%- if not sg.backup_id %}
+        <div class="qb-note-untested"><strong>Untested backup:</strong> past cases with a backup who had no NFL dropbacks
+          did worse than replacement level (n = 18).</div>
+        {%- endif %}
+        <div class="muted">Historically the needed override ran ~1 pt larger than suggested; correcting for this did not
+          improve accuracy in walk-forward testing. Do not add it manually.</div>
         <div class="muted">The model adjusts for its own projected starter only. Check who actually starts; the opponent also
           tends to score a little more against a weaker QB (not included).</div>
       </div>
@@ -209,6 +223,54 @@
         {{ injury_list(og.home_id, g.game_id) }}
       </div>
     </div>
+    {#- Other starters (not QBs): suggested adjustment from position averages (cfb/nfl_availability.py, table 040) #}
+    {%- set av = (availability if availability is defined else []) | selectattr('game_id', 'equalto', g.game_id) | list %}
+    {%- if av %}
+    {%- set status_short = {'DNP': 'DNP', 'Limited': 'ltd', 'Full': 'full'} %}
+    <div class="avail-block">
+      <h4 class="avail-title">Other starters (not QBs): suggested adjustment</h4>
+      <div class="inj-teams">
+      {%- for team, name, other, other_name in [(og.away_id, g.away, og.home_id, g.home), (og.home_id, g.home, og.away_id, g.away)] %}
+        {%- set mine = av | selectattr('team_id', 'equalto', team) | selectattr('applies_to', 'equalto', 'own') | list %}
+        {%- set theirs = av | selectattr('team_id', 'equalto', other) | selectattr('applies_to', 'equalto', 'opponent') | list %}
+        {%- set ns_av = namespace(total=0.0, names=[]) %}
+        {%- for a in mine + theirs %}{% set ns_av.total = ns_av.total + a.points|float %}{% set ns_av.names = ns_av.names + [a.player] %}{% endfor %}
+        {%- set rounded = (ns_av.total * 2) | round / 2 %}
+        <div>
+          <h5 class="avail-team">{{ name }}</h5>
+          {%- if mine or theirs %}
+          <ul class="avail-list small">
+            {%- for a in mine %}
+            <li>{{ a.position_group }} {{ a.player }} <span class="muted">({{ a.status }}{% if a.status == 'Questionable' %}{% if a.practice %} / {{ status_short.get(a.practice, a.practice) }}{% endif %}, sits ~{{ '%.0f'|format(100 * a.weight|float) }}%{% endif %})</span>
+              <strong>{{ '%+.1f'|format(a.points|float) }}</strong></li>
+            {%- endfor %}
+            {%- for a in theirs %}
+            <li>{{ other_name }} {{ a.position_group }} {{ a.player }} <span class="muted">({{ a.status }}{% if a.status == 'Questionable' %}{% if a.practice %} / {{ status_short.get(a.practice, a.practice) }}{% endif %}, sits ~{{ '%.0f'|format(100 * a.weight|float) }}%{% endif %})</span>
+              <strong>{{ '%+.1f'|format(a.points|float) }}</strong></li>
+            {%- endfor %}
+          </ul>
+          {%- if ns_av.total|abs >= 0.5 %}
+          <p class="small">Suggested: <strong>{{ '%+.1f'|format(rounded) }}</strong> to {{ name }}
+            {%- if is_admin %}
+            <button type="button" class="link-button inj-use" data-game="{{ g.game_id }}" data-team="{{ team }}"
+                    data-points="{{ '%.1f'|format(rounded) }}"
+                    data-reason="Starters out: {{ ns_av.names | join(', ') }}">Use this</button>
+            {%- endif %}</p>
+          {%- else %}
+          <p class="muted small">Total {{ '%+.1f'|format(ns_av.total) }}: too small to enter.</p>
+          {%- endif %}
+          {%- else %}
+          <p class="muted small">No starters flagged.</p>
+          {%- endif %}
+        </div>
+      {%- endfor %}
+      </div>
+      <p class="muted small">Starters = 50%+ of snaps in 2 of the last 3 games. Out, Doubtful or IR count in full; Questionable
+        by the chance he sits (position and final practice status, 2017–25). Points per starter are position averages
+        (shrunk, 2017–25; ±0.4–0.9 each) and add up; a star at any position can be worth more. QBs are in the list above.
+        Walk-forward 2018–25: QB + Questionable + these was slightly more accurate than the QB suggestion alone.</p>
+    </div>
+    {%- endif %}
     {%- if is_admin %}
     <button type="button" class="link-button inj-adjust" data-game="{{ g.game_id }}">Add an adjustment for this game</button>
     {%- endif %}

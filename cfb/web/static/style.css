@@ -1101,3 +1101,14 @@ a.team-link:hover, a.team-link:focus-visible { text-decoration: underline; }
   table.qb-depth.cardify tbody tr { grid-template-columns: minmax(0, 1fr) auto; }
   .qb-depth .qb-line { white-space: normal; }
 }
+
+/* Untested-backup flag on the QB suggestion (2026-12-01) */
+.qb-note-untested { color: var(--caution); }
+.inj-suggest .qb-note-untested { margin-top: 0.2rem; }
+
+/* Overrides: other starters' availability block in each NFL game card (2026-12-01) */
+.avail-block { margin: 0.6rem 0 0.4rem; padding-top: 0.5rem; border-top: 1px dashed var(--border); }
+.avail-title { margin: 0 0 0.3rem; font-size: 0.85rem; }
+.avail-team { margin: 0.2rem 0; font-size: 0.8rem; color: var(--muted); }
+.avail-list { margin: 0 0 0.3rem; padding-left: 1.1rem; }
+.avail-list strong { font-variant-numeric: tabular-nums; }

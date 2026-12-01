@@ -9,16 +9,22 @@ live line, the logged picks and the hand-entered overrides are untouched.
                         for that game's week, as loaded before this morning's save.  The week's first
                         report loads Thursday, so at the Monday 6 AM bet time it is identical to nfl-v3: it is
                         informative only for a later bet time (the last save before kickoff).
+  nfl-v3-auto-avail     nfl-v3 plus the full availability rule (2026-12-01, docs/nfl-player-availability-2026-12-01.md
+                        addendum): the QB suggestion for a model starter listed Out or Doubtful, the QB suggestion x
+                        the chance he sits if Questionable, and the non-QB starters' points from nfl_availability
+                        (written by the worker the previous morning).  Graded at the latest daily save before kickoff.
   nfl-v3-blend          nfl-v3's spread and total pulled toward the open (the Monday 6:00 AM MT save, books'
                         median): blend = w * v3 + (1 - w) * open, with w fitted on completed earlier seasons only.
 """
 
 import pandas as pd
 
+from cfb import nfl_availability
 from cfb.db import connect
 from cfb.nfl_qbs import qb_out_suggestion
 
 AUTO_VERSION = "nfl-v3-auto-override"
+AVAIL_VERSION = "nfl-v3-auto-avail"
 BLEND_VERSION = "nfl-v3-blend"
 
 # Blend weights by season: least squares of (result - Monday line) on (v3 - Monday line), through the origin,
@@ -59,6 +65,41 @@ def auto_override(v3, season):
             continue
         side = "home_pred" if is_home else "away_pred"
         games.loc[game_id, side] += suggestion["points"]
+    return games[["home_pred", "away_pred", "weeks_played"]]
+
+
+# The model's projected starter with any status on that week's report, and his final practice status
+STARTERS_LISTED_SQL = """
+SELECT g.id AS game_id, g.season, g.week, s.team_id, g.home_id = s.team_id AS is_home,
+       i.report_status, i.practice_status
+FROM games g
+JOIN nfl_starters s ON s.game_id = g.id
+JOIN nfl_injuries i ON i.season = g.season AND i.week = g.week
+                   AND i.team_id = s.team_id AND i.gsis_id = s.qb_id
+WHERE g.id = ANY(%(ids)s)
+  AND i.report_status IN ('Out', 'Doubtful', 'Questionable')
+"""
+
+
+def auto_avail(v3, season):
+    """nfl-v3 plus the full availability rule: QB (Out/Doubtful in full, Questionable x chance he sits) and the
+    non-QB starters in nfl_availability.  Each team's score changes; nothing else does."""
+    games = v3.copy()
+    ids = [int(g) for g in games.index]
+    with connect() as conn:
+        listed = conn.execute(STARTERS_LISTED_SQL, {"ids": ids}).fetchall()
+        sides = {g: (h, a) for g, h, a in conn.execute(
+            "SELECT id, home_id, away_id FROM games WHERE id = ANY(%s)", (ids,)).fetchall()}
+    for game_id, game_season, week, team_id, is_home, status, practice in listed:
+        suggestion = qb_out_suggestion(game_id, team_id, game_season, week)
+        if suggestion is None:
+            continue
+        weight = 1.0 if status in ("Out", "Doubtful") else nfl_availability.p_sit(
+            "QB", nfl_availability.PRACTICE.get(practice))
+        games.loc[game_id, "home_pred" if is_home else "away_pred"] += weight * suggestion["points"]
+    for (game_id, team_id), points in nfl_availability.adjustments(ids).items():
+        home_id, away_id = sides[game_id]
+        games.loc[game_id, "home_pred" if team_id == home_id else "away_pred"] += points
     return games[["home_pred", "away_pred", "weeks_played"]]
 
 
@@ -116,7 +157,7 @@ def blend(v3, season):
     return to_points(games, spread, total)
 
 
-SHADOWS = {AUTO_VERSION: auto_override, BLEND_VERSION: blend}
+SHADOWS = {AUTO_VERSION: auto_override, AVAIL_VERSION: auto_avail, BLEND_VERSION: blend}
 
 
 def expected_rows(version, game_ids):

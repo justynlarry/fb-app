@@ -19,7 +19,7 @@ from zoneinfo import ZoneInfo
 
 from apscheduler.schedulers.background import BackgroundScheduler
 
-from cfb import alerts, coach_watch, coordinators, espn, nfl_injuries, nfl_model, nfl_venues, nflverse, schedule
+from cfb import alerts, coach_watch, coordinators, espn, nfl_availability, nfl_injuries, nfl_model, nfl_venues, nflverse, schedule
 from cfb import settings as app_settings
 from cfb.backfill import refresh_recent_qbs
 from cfb.db import connect
@@ -201,7 +201,20 @@ def nfl_daily_update():
     if rows is not None:
         nfl_paper_models(season, rows)
     nfl_injuries_job(season)            # each on its own: a failure here never touches the predictions
+    nfl_availability_job(season)        # after the injury report: non-QB starters' availability (Overrides, shadow)
     nfl_weather_job()
+
+
+def nfl_availability_job(season):
+    """Flagged non-QB starters for the next 10 days' NFL games (cfb/nfl_availability.py, table nfl_availability):
+    display on Overrides and input of the nfl-v3-auto-avail shadow, never the model (job 'nfl_availability')."""
+    with job_run("nfl_availability") as run:
+        try:
+            saved, games = nfl_availability.run(season)
+            run.message = f"{saved} flagged starters in {games} games"
+        except Exception as err:
+            print(f"NFL availability FAILED: {err!r}")
+            run.fail(repr(err))
 
 
 def nfl_retry():

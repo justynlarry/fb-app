@@ -341,3 +341,36 @@ Arizona Cardinals vs Philadelphia Eagles   Beck Out → QB panel (snap rule alre
 display notes; Questionable handling by final practice status is the most useful new number; non-QB suggestions are
 mostly under half a point, so the panel would mainly say "too small to enter" except for a missing CB, OL or several
 starters at once.
+
+### A4. Decisions and the walk-forward backtest (user, 2026-12-01)
+
+- **QB panel:** the untested-backup flag is added as written; the shortfall note reads "Historically the needed override
+  ran ~1 pt larger than suggested; correcting for this did not improve accuracy in walk-forward testing. Do not add it
+  manually." The suggestion formula is unchanged.
+- **Questionable weighting and the non-QB panel:** approved on condition of a walk-forward accuracy backtest (sit rates
+  and position costs fitted only on earlier seasons, availability as known at the Friday report), built only if the
+  full rule is no worse than QB-only on spread accuracy.
+
+**Backtest (scratch `shadows/avail_bt.py`, read-only, 152 s, 0 calls).** nfl-v3 with the bet-time starter rule; each
+season 2018–25 uses sit rates (by position × final practice status, 50+ cases, else by practice status) and shrunk
+position costs refitted on 2017 … S−1 (2018's costs come out 0: one season of data shrinks everything to zero). QB:
+the current suggestion in full for Out/Doubtful/IR, × the chance he sits for Questionable. Non-QB: snap-rule starters,
+Out/Doubtful/IR = 1, Questionable = chance he sits, effects added.
+
+| Rule (all 2,227 games 2018–25) | Spread MAE | Team-points MAE | Spread vs QB-only |
+|---|---|---|---|
+| nfl-v3, bet-time starter, nothing | 10.3492 | 7.5656 | – |
+| QB-only (current suggestion) | 10.3259 | 7.5515 | (vs nothing −0.0232 ± 0.0166) |
+| QB + Questionable | 10.3187 | 7.5454 | −0.0073 ± 0.0055 |
+| **QB + Questionable + non-QB** | **10.2994** | **7.5406** | **−0.0265 ± 0.0222** |
+
+On the 1,625 games where the full rule changes something: full − QB-only −0.036 ± 0.030 (spread), −0.015 ± 0.015 (team
+points). By season (full − QB-only, spread): 2018 +0.002, 2019 −0.010, 2020 −0.062, 2021 −0.121, 2022 +0.071, 2023
+−0.062, 2024 −0.103, 2025 +0.074 (5 of 8 better). **The condition (no worse than QB-only on spread) is met**; the gain
+is small and not statistically clear (1.2 SE). Live constants (fitted on 2017–25) are in `cfb/nfl_availability.py`.
+
+**Built (2026-12-01; Claude keyed it at the user's request):** `040_nfl_availability.sql`; `cfb/nfl_availability.py`
+(snap-rule starters, flags, weights, costs; job `nfl_availability` after the injury job in the NFL daily update);
+Overrides → NFL → each game card: "Other starters (not QBs): suggested adjustment" (each player, team totals, "too
+small to enter" under ±0.5, Use this); the QB suggestion shows the expected value when the model's QB is Questionable;
+shadow `nfl-v3-auto-avail` (model-tests §12.9).
