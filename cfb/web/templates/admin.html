@@ -43,7 +43,7 @@
 
   <h3 class="sub-title">Scheduled jobs <span class="muted small">(times Mountain)</span></h3>
   <div class="table-wrap">
-    <table class="stats status-jobs">
+    <table class="stats status-jobs cardify">
       <thead><tr><th>Job</th><th>Schedule</th><th>Last run</th><th>Result</th></tr></thead>
       <tbody>
         {%- set all_times = dict(st.settings.job_schedule, **st.settings.odds_schedule) %}
@@ -56,7 +56,7 @@
         {%- set r = st.jobs.get(job) %}
         <tr>
           <td class="label">{{ paper_jobs[job] if job in paper_jobs else st.job_labels[job] }}</td>
-          <td class="muted small">
+          <td class="muted small full" data-label="Schedule">
             {%- if job in ('nfl_injuries', 'nfl_weather') %}at the end of the NFL update
             {%- elif job == 'cfbd_fetch' %}inside the college update
             {%- elif job in paper_jobs %}after the {{ 'NFL' if job.endswith('_nfl') else 'college' }} update
@@ -64,8 +64,8 @@
             {%- if job == 'daily_update' %}<br>retries: {{ schedule_text(all_times['daily_retry']) }}{% endif %}
             {%- if job == 'nfl_daily_update' and all_times.get('nfl_retry') %}<br>retries: {{ schedule_text(all_times['nfl_retry']) }}{% endif %}
             {%- if job == 'odds_snapshot' %}<br>missed ones caught up within 6 h{% endif %}</td>
-          <td>{{ when(r.started_at if r else none) }}</td>
-          <td class="job-result">
+          <td data-label="Last run">{{ when(r.started_at if r else none) }}</td>
+          <td class="job-result" data-label="Result">
             {%- if not r -%}<span class="muted">not recorded yet</span>
             {%- elif r.finished_at is none -%}<span class="outcome push">…</span> running, or stopped by a worker restart
             {%- elif r.ok -%}<span class="outcome win">OK</span> <span class="muted small">{{ r.message or '' }}</span>
@@ -80,7 +80,7 @@
 
   <h3 class="sub-title">Latest data</h3>
   <div class="table-wrap">
-    <table class="stats status-data">
+    <table class="stats status-data cardify">
       <tbody>
         {%- for key, label in [('live_scores', 'Live scores (ESPN poller)'), ('odds_snapshot', 'Odds snapshot'),
                                ('picks', 'Picks recorded'), ('predictions', 'Live predictions'),
@@ -267,7 +267,7 @@
   </div>
 
   <div class="table-wrap">
-    <table class="stats accounts">
+    <table class="stats accounts cardify">
       <thead>
         <tr><th>User</th><th>Role</th><th>Status</th><th>Last login</th><th>Actions</th></tr>
       </thead>
@@ -276,13 +276,13 @@
         {%- set is_me = u.username|lower == me.username|lower %}
         <tr class="{{ 'disabled-row' if not u.active }}">
           <td class="label">{{ u.username }}{% if is_me %} <span class="muted small">(you)</span>{% endif %}</td>
-          <td>{{ 'Admin' if u.is_admin else 'Viewer' }}</td>
-          <td>
+          <td data-label="Role">{{ 'Admin' if u.is_admin else 'Viewer' }}</td>
+          <td data-label="Status">
             {{- 'Active' if u.active else 'Disabled' -}}
             {%- if u.must_change_password %} <span class="late-tag" title="Hasn't chosen their own password yet">temporary password</span>{% endif -%}
           </td>
-          <td class="muted small">{{ u.last_login_at.strftime('%b %-d, %-I:%M %p') if u.last_login_at else 'never' }}</td>
-          <td class="actions">
+          <td class="muted small full" data-label="Last login">{{ u.last_login_at.strftime('%b %-d, %-I:%M %p') if u.last_login_at else 'never' }}</td>
+          <td class="actions full">
             {%- if is_me %}
               <a href="/account/password" class="small">Change password</a>
             {%- else %}

@@ -244,7 +244,8 @@ tbody tr:last-child td { border-bottom: none; }
   --pitch-filter: brightness(0.55) saturate(0.6) blur(2px);
   --pitch-under: #28472e;            /* ≈ the darkened pitch: fills blur edges and scrolled-off areas */
   --row-rgb: 255 255 255;            /* --surface */
-  --day-rgb: 238 240 243;            /* --day-bg */
+  --day-rgb: 30 58 110;              /* navy day bars (2026-12-01); white text: 11:1 */
+  --day-text: #ffffff;
   --live-rgb: 251 234 234;           /* --accent-soft */
   --row-a: 0.92;
   --row-hover-a: 0.80;
@@ -258,7 +259,8 @@ tbody tr:last-child td { border-bottom: none; }
 @media (prefers-color-scheme: dark) {
   .scores-wrap {
     --row-rgb: 26 29 35;
-    --day-rgb: 34 38 45;
+    --day-rgb: 36 59 99;             /* navy, a little lighter than the dark rows; text 9:1 */
+    --day-text: #e7e9ee;
     --live-rgb: 42 23 22;
     --muted: #9aa1ad;                /* unchanged: 5.6:1 at worst */
   }
@@ -277,7 +279,7 @@ tbody tr:last-child td { border-bottom: none; }
 .scores-wrap .scores thead th { background: rgb(var(--row-rgb) / var(--head-a)); }
 .scores-wrap .scores tbody tr:not(.day-break) { background: rgb(var(--row-rgb) / var(--row-a)); }
 .scores-wrap .scores tbody tr.state-in { background: rgb(var(--live-rgb) / var(--row-a)); }
-.scores-wrap .scores tr.day-break th { background: rgb(var(--day-rgb) / var(--day-a)); }
+.scores-wrap .scores tr.day-break th { background: rgb(var(--day-rgb) / var(--day-a)); color: var(--day-text); border-top-color: transparent; }
 @media (hover: hover) {
   .scores-wrap .scores tbody tr[class^="state-"]:hover { background: rgb(var(--row-rgb) / var(--row-hover-a)); }
   .scores-wrap .scores tbody tr.state-in:hover { background: rgb(var(--live-rgb) / var(--row-hover-a)); }
@@ -961,4 +963,128 @@ a.team-link:hover, a.team-link:focus-visible { text-decoration: underline; }
   text-transform: uppercase;
   vertical-align: 0.15em;
   cursor: help;
+}
+
+/* ---------- Predictions: green day bars (2026-12-01) ----------
+   White on #137a3e = 5.4:1; dark theme #e7f6ee on #1f5c3a = 7:1. */
+.predictions { --day-green: #137a3e; --day-green-text: #ffffff; }
+@media (prefers-color-scheme: dark) {
+  .predictions { --day-green: #1f5c3a; --day-green-text: #e7f6ee; }
+}
+.predictions tr.day-break th { background: var(--day-green); color: var(--day-green-text); border-top-color: transparent; }
+
+/* ---------- Phone cards for plain tables (2026-12-01): Admin and Results ----------
+   A table with class "cardify" turns into one card per row at 900px and below. Each cell shows its
+   data-label above the value; td.full and td.label (the row's name) take the whole card width.
+   .cardify is doubled in the cell rule so it beats the column-border rules of .stats/.results-summary. */
+@media (max-width: 900px) {
+  .table-wrap:has(> table.cardify) { overflow: visible; background: none; border: none; border-radius: 0; }
+  table.cardify, table.cardify tbody { display: block; }
+  table.cardify thead { display: none; }
+  table.cardify tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.45rem 0.75rem;
+    margin-bottom: 0.6rem;
+    padding: 0.65rem 0.8rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+  }
+  .cardify.cardify tbody tr > td {
+    display: block;
+    padding: 0;
+    border: none !important;
+    white-space: normal;
+    min-width: 0;
+    max-width: none;
+    text-align: left;
+  }
+  .cardify.cardify tbody tr > td.full,
+  .cardify.cardify tbody tr > td.label,
+  .cardify.cardify tbody tr > td.empty { grid-column: 1 / -1; }
+  .cardify.cardify td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    font-size: 0.68rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  table.cardify td.label { font-size: 1.02em; }
+
+  /* Results "By tier" and "At the books you can bet": one row per column group (Early / Late / True open) */
+  table.results-summary.cardify tbody tr { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  table.results-summary.five-col.cardify tbody tr { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  /* Bets placed, Bets (My bets), Line shopping: three values a line */
+  table.bettors.cardify tbody tr,
+  table.results-bets.cardify tbody tr,
+  table.my-bets-table.cardify tbody tr,
+  table.shopping.cardify tbody tr { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+  /* Admin: Latest data = a grid of small cards; accounts' buttons wrap */
+  table.status-data.cardify { width: 100%; }
+  table.status-data.cardify tbody { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem; }
+  table.status-data.cardify tbody tr { display: block; margin: 0; }
+  table.status-data.cardify td.label { margin-bottom: 0.2rem; font-size: 0.85rem; }
+  table.accounts.cardify td.actions .link-button { margin: 0.2rem 0.9rem 0.2rem 0; }
+  /* My bets: no empty note line, and the Remove button only takes space when it's shown */
+  table.my-bets-table.cardify td.note-cell:empty,
+  table.my-bets-table.cardify td:has(> .remove-bet[hidden]) { display: none; }
+
+  /* Results "Picks": kickoff | teams side by side | pick | our line, final | result.
+     The table also has .scores, whose phone rules (above) place td.kickoff for the scores page. */
+  table.results-picks.cardify td.kickoff { grid-column: 1 / -1; grid-row: auto; font-size: 0.85rem; color: var(--muted); }
+  table.results-picks.cardify td.kickoff > div { display: inline; margin-left: 0.4em; }
+  table.results-picks.cardify td.team { grid-column: auto; grid-row: auto; }
+  table.results-picks.cardify tr.pick-play { background: var(--pick-bg); box-shadow: inset 4px 0 0 var(--pick); }
+  table.results-picks.cardify tr.pick-play > td:first-child { box-shadow: none; }
+}
+
+/* ---------- Predictions: Power 4 chip and filter (2026-12-01) ---------- */
+.p4-chip {
+  display: inline-block;
+  margin-left: 0.35em;
+  padding: 0 0.3em;
+  border: 1px solid currentColor;
+  border-radius: 3px;
+  font-size: 0.62rem;
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: 0.03em;
+  color: var(--muted);
+  vertical-align: 0.15em;
+}
+.matchup-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin: 0 0 0.6rem; }
+.matchup-filter .p4-chip { margin-left: 0; color: inherit; }
+.matchup-filter .count { margin-left: 0.2em; opacity: 0.7; font-variant-numeric: tabular-nums; }
+/* A filtered-out game or an emptied day heading: beats the phone card rule (display: grid) */
+.predictions tr[hidden] { display: none !important; }
+
+/* ---------- Scores: the viewer's own bets under each game (2026-12-01) ---------- */
+.scores tr.my-bets td { padding: 0.35rem 0.75rem 0.5rem; white-space: normal; font-size: 0.85rem; }
+.scores tr:has(+ tr.my-bets) > td { border-bottom-color: transparent; }
+.my-bet { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.15rem 0.45rem; }
+.my-bet + .my-bet { margin-top: 0.2rem; }
+.my-bet-tag {
+  font-size: 0.66rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase;
+  color: var(--pick); border: 1px solid currentColor; border-radius: 3px; padding: 0 0.3em;
+}
+.my-bet-result { margin-left: auto; }
+/* Phones: the strip hangs under its game card */
+@media (max-width: 900px) {
+  .scores:not(.predictions) tr[class^="state-"]:has(+ tr.my-bets) {
+    margin-bottom: 0; border-bottom-left-radius: 0; border-bottom-right-radius: 0;
+  }
+  .scores:not(.predictions) tr.my-bets {
+    display: block;
+    margin-bottom: 0.6rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-top: 1px dashed var(--border);
+    border-radius: 0 0 8px 8px;
+  }
+  .scores:not(.predictions) tr.my-bets td { display: block; padding: 0.45rem 0.8rem; border: none; }
+  .my-bet-result { margin-left: 0; }
 }

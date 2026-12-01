@@ -164,7 +164,8 @@ WITH current_week AS (
     ORDER BY start_time
     LIMIT 1
 )
-SELECT a.school AS away,
+SELECT g.id AS game_id,
+    a.school AS away,
     h.school AS home,
     g.start_time,
     g.start_time_tbd,
@@ -273,6 +274,8 @@ SELECT g.id AS game_id,
        h.school AS home,
        a.espn_id AS away_espn_id,
        h.espn_id AS home_espn_id,
+       a.conference AS away_conference,
+       h.conference AS home_conference,
        g.start_time,
        g.start_time_tbd,
        p.spread AS model_spread,
@@ -701,6 +704,31 @@ WHERE g.league = %(league)s
 """
 
 
+# Power 4 = SEC, Big Ten, Big 12, ACC, plus Notre Dame.
+# Uses each team's conference in 'teams' today, so a team that changes
+# conference counts under its current one.
+P4_CONFERENCES = ["SEC", "Big Ten", "Big 12", "ACC"]
+P4_INDEPENDENTS = ["Notre Dame"]
+
+
+def is_p4(conference, school):
+    """True for a Power 4 team: one of the four conferences, or Notre Dame."""
+    return conference in P4_CONFERENCES or school in P4_INDEPENDENTS
+
+
+# How many Power 4 teams play in each college game with a saved pick: 2, 1, or 0.
+MATCHUP_GAME_IDS_SQL = """
+SELECT DISTINCT p.game_id,
+       (COALESCE(h.conference = ANY(%(p4)s), false) OR h.school = ANY(%(p4_independents)s))::int
+     + (COALESCE(a.conference = ANY(%(p4)s), false) OR a.school = ANY(%(p4_independents)s))::int AS p4_teams
+FROM pick_log p
+JOIN games g ON g.id = p.game_id
+JOIN teams h ON h.id = g.home_id
+JOIN teams a ON a.id = g.away_id
+WHERE g.league = 'cfb'
+"""
+
+
 RESULTS_SUMMARY_SQL = """
 SELECT taken,
        tier,
@@ -922,8 +950,36 @@ JOIN games g ON g.id = r.game_id
 JOIN teams h ON h.id = g.home_id
 JOIN teams a ON a.id = g.away_id
 WHERE r.user_id = %(user_id)s
+  AND (%(game_ids)s::int[] IS NULL OR r.game_id = ANY(%(game_ids)s::int[]))
 ORDER BY r.start_time DESC, r.id DESC
 """
+
+
+# Weeks with at least one bet by this user, for the My bets week picker
+BET_WEEKS_SQL = """
+SELECT r.league, g.season, g.week, g.season_type, min(r.start_time) AS first_kickoff
+FROM bet_results r
+JOIN games g ON g.id = r.game_id
+WHERE r.user_id = %(user_id)s
+GROUP BY r.league, g.season, g.week, g.season_type
+ORDER BY min(r.start_time) DESC
+"""
+
+
+# The viewer's own bets on the games shown on the scores page
+SCORE_BETS_SQL = """
+SELECT r.game_id, r.bet_type, r.side, r.line, r.price, r.book, r.stake,
+       r.outcome, r.profit, r.league,
+       h.school AS home, a.school AS away
+FROM bet_results r
+JOIN games g ON g.id = r.game_id
+JOIN teams h ON h.id = g.home_id
+JOIN teams a ON a.id = g.away_id
+WHERE r.user_id = %(user_id)s
+  AND r.game_id = ANY(%(game_ids)s::int[])
+ORDER BY r.created_at
+"""
+
 
 # One user's record by bet type, plus an "all bets" row (bet_type NULL) from ROLLUP
 BET_SUMMARY_SQL = """
@@ -936,9 +992,11 @@ SELECT bet_type,
        coalesce(sum(profit), 0) AS profit
 FROM bet_results
 WHERE user_id = %(user_id)s
+  AND (%(game_ids)s::int[] IS NULL OR game_id = ANY(%(game_ids)s::int[]))
 GROUP BY ROLLUP (bet_type)
 ORDER BY bet_type NULLS LAST
 """
+
 
 # Bets on the Results page, for one league: the viewer's own and those of users who share their record
 RESULTS_BETTORS_SQL = """
@@ -1444,6 +1502,17 @@ def score_games(league, season=None, week=None, season_type="regular"):
     return games
 
 
+def add_my_bets(games, user_id):
+    """Attach the viewer's own bets to each game as g["bets"] (a list, often empty)."""
+    game_ids = [g["game_id"] for g in games]
+    with connect() as conn:
+        conn.row_factory = dict_row
+        rows = conn.execute(SCORE_BETS_SQL, {"user_id": user_id, "game_ids": game_ids}).fetchall()
+    for g in games:
+        g["bets"] = [b for b in rows if b["game_id"] == g["game_id"]]
+
+
+
 @app.get("/login")
 def login_page(request: Request, next_url: str = "/"):
     """The login form."""
@@ -1540,6 +1609,7 @@ def scores_page(request: Request, league: str = "cfb", season: int | None = None
     if season is None or week is None or season_type not in ("regular", "postseason"):
         season, week, season_type = None, None, "regular"      # anything incomplete: this week
     games = score_games(league, season, week, season_type)
+    add_my_bets(games, request.state.user["id"])
     with connect() as conn:
         conn.row_factory = dict_row
         weeks = conn.execute(SCORE_WEEKS_SQL, {"league": league}).fetchall()
@@ -1555,8 +1625,10 @@ def scores_page(request: Request, league: str = "cfb", season: int | None = None
 def scores_rows(request: Request, league: str = "cfb"):
     """Just the table rows; HTMX swaps these in every 30 seconds."""
     league = pick_league(league)
+    games = score_games(league)
+    add_my_bets(games, request.state.user["id"])
     return templates.TemplateResponse(
-        request, "_score_rows.html", {"games": score_games(league), "league": league}
+        request, "_score_rows.html", {"games": games, "league": league}
     )
 
 
@@ -1602,6 +1674,8 @@ def predictions_page(request: Request, season: int | None = None, week: int | No
     pick_rates = {r["tier"]: r for r in rates}      # e.g. {"play": {...}, "pass": {...}}
     for g in games:
         g["local_start"] = g["start_time"].astimezone(LOCAL_TZ)
+        g["away_p4"] = is_p4(g["away_conference"], g["away"])
+        g["home_p4"] = is_p4(g["home_conference"], g["home"])
         if g["started"] and g["rec_tier"] is not None:
             g["pick"] = recorded_pick(g)    # what we actually picked before kickoff
         else:
@@ -1813,6 +1887,22 @@ def results_page(request: Request, league: str = "cfb", season: int | None = Non
             bowls = conn.execute(RESULTS_SUMMARY_SQL, bowl_picks).fetchall()
             bowls += conn.execute(OPEN_RESULTS_SQL, bowl_picks).fetchall()
             bowls_bettable = conn.execute(BETTABLE_SUMMARY_SQL, bowl_picks).fetchall()
+        # College: the same record for each Power 4 matchup group
+        matchups = []
+        if league == "cfb":
+            on_screen = set(record_picks["game_ids"] or [])
+            groups = {2: [], 1: [], 0: []}
+            rows = conn.execute(MATCHUP_GAME_IDS_SQL,
+                                {"p4": P4_CONFERENCES, "p4_independents": P4_INDEPENDENTS}).fetchall()
+            for row in rows:
+                if row["game_id"] in on_screen:
+                    groups[row["p4_teams"]].append(row["game_id"])
+            for count, label in [(2, "Power 4 vs Power 4"), (1, "Power 4 vs non-Power 4"),
+                                 (0, "Non-Power 4 vs non-Power 4")]:
+                group_picks = {"version": version, "game_ids": groups[count]}
+                group_rows = conn.execute(RESULTS_SUMMARY_SQL, group_picks).fetchall()
+                group_rows += conn.execute(OPEN_RESULTS_SQL, group_picks).fetchall()
+                matchups.append({"label": label, "summary": group_rows})
         recent = conn.execute(RECENT_PICKS_SQL, picks).fetchall()
         shopping = conn.execute(SHOPPING_SQL, picks).fetchall()
         rule_changes = conn.execute(RULE_CHANGES_SQL,
@@ -1832,12 +1922,14 @@ def results_page(request: Request, league: str = "cfb", season: int | None = Non
          "rules": app_settings.get_all(), "rule_changes": rule_changes,
          "bettors": bettors, "bets": bets, "bettable": bettable,
          "bowls": bowls, "bowls_bettable": bowls_bettable,
-         "weeks": weeks, "chosen": chosen},
+         "weeks": weeks, "chosen": chosen,
+         "matchups": matchups},
     )
 
 
 @app.get("/bets")
-def bets_page(request: Request, user: str | None = None):
+def bets_page(request: Request, user: str | None = None, league: str | None = None,
+              season: int | None = None, week: int | None = None, season_type: str = "regular"):
     """Your bets and record.  ?user=name shows another user's record, if they share it."""
     me = request.state.user
     with connect() as conn:
@@ -1868,8 +1960,20 @@ def bets_page(request: Request, user: str | None = None):
             if owner is None:
                 raise HTTPException(status_code=404, detail="No shared record for that user.")
 
-        summary = conn.execute(BET_SUMMARY_SQL, {"user_id": owner["id"]}).fetchall()
-        bets = conn.execute(BETS_SQL, {"user_id": owner["id"]}).fetchall()
+        weeks = conn.execute(BET_WEEKS_SQL, {"user_id": owner["id"]}).fetchall()
+        chosen = None
+        game_ids = None                     # None = every week
+        if league is not None and season is not None and week is not None:
+            league = pick_league(league)
+            if season_type not in ("regular", "postseason"):
+                season_type = "regular"
+            chosen = (league, season, week, season_type)
+            week_params = {"league": league, "season": season, "week": week,
+                           "season_type": season_type}
+            game_ids = [r["id"] for r in conn.execute(WEEK_GAME_IDS_SQL, week_params).fetchall()]
+        params = {"user_id": owner["id"], "game_ids": game_ids}
+        summary = conn.execute(BET_SUMMARY_SQL, params).fetchall()
+        bets = conn.execute(BETS_SQL, params).fetchall()
 
     for b in bets:
         b["local_start"] = b["start_time"].astimezone(LOCAL_TZ)
@@ -1877,7 +1981,8 @@ def bets_page(request: Request, user: str | None = None):
         request,
         "bets.html",
         {"owner": owner, "is_me": owner["id"] == me["id"], "settings": settings,
-         "sharing": sharing, "summary": summary, "bets": bets, "active": "bets"},
+         "sharing": sharing, "summary": summary, "bets": bets, "active": "bets",
+         "weeks": weeks, "chosen": chosen},
     )
 
 

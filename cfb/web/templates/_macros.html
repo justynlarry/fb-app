@@ -25,7 +25,8 @@
   {%- if n is none -%}–{%- elif n|abs < 0.05 -%}PK{%- else -%}{{ '%+.1f'|format(n) }}{%- endif -%}
 {%- endmacro -%}
 
-{%- macro team_cell(name, espn_id, rank, record, conf_record, has_ball=false, won=false, league='cfb') -%}
+{#- p4 = show a "P4" chip after the name (college predictions page) -#}
+{%- macro team_cell(name, espn_id, rank, record, conf_record, has_ball=false, won=false, league='cfb', p4=false) -%}
   <td class="team {{ 'winner' if won }}"{% if league == 'nfl' %} title="{{ name }}"{% endif %}>
     <div class="team-cell">
       {%- if espn_id %}
@@ -37,6 +38,7 @@
         <div class="team-name">
           {%- if rank %}<span class="rank">{{ rank }}</span>{% endif -%}
           <a class="team-link" href="{{ team_href(name, league) }}">{{ team_name(name, league) }}</a>
+          {%- if p4 %} <span class="p4-chip" title="Power 4: SEC, Big Ten, Big 12, ACC or Notre Dame">P4</span>{% endif -%}
           {%- if has_ball %} <span class="ball" title="Has the ball">🏈</span>{% endif -%}
         </div>
         {%- if record %}

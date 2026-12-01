@@ -13,7 +13,7 @@
   {%- endif -%}
 {%- endmacro -%}
 
-{%- from "_macros.html" import team_cell, team_name -%}
+{%- from "_macros.html" import team_cell, team_name, bet_text, money -%}
 
 {%- set ns = namespace(day=None) -%}
 {%- for g in games %}
@@ -64,6 +64,29 @@
     {%- endif -%}
   </td>
 </tr>
+{#- The viewer's own bets on this game (g.bets from add_my_bets in main.py; each user sees only their own) -#}
+{%- set my_bets = g.bets if g.bets is defined else [] %}
+{%- if my_bets %}
+<tr class="my-bets">
+  <td colspan="{{ COLS }}">
+    {%- for b in my_bets %}
+    {%- set stake = b.stake|float %}
+    {%- set to_win = stake * 100 / (-b.price) if b.price < 0 else stake * b.price / 100 %}
+    <div class="my-bet">
+      <span class="my-bet-tag">Your bet</span>
+      <strong>{{ bet_text(b) }}</strong> <span class="price">{{ '%+d'|format(b.price) }}</span>
+      <span class="muted">· {{ b.book }} · {{ money(stake) }}</span>
+      <span class="my-bet-result">
+        {%- if b.outcome == 'win' %}<span class="outcome win">W</span> <span class="money pos">won {{ money(b.profit) }}</span>
+        {%- elif b.outcome == 'loss' %}<span class="outcome loss">L</span> <span class="money neg">lost {{ money(stake) }}</span>
+        {%- elif b.outcome == 'push' %}<span class="outcome push">P</span> push, stake back
+        {%- else %}to win {{ money(to_win) }}{% endif -%}
+      </span>
+    </div>
+    {%- endfor %}
+  </td>
+</tr>
+{%- endif %}
 {%- else %}
 <tr><td colspan="{{ COLS }}" class="empty">No {{ 'NFL' if league == 'nfl' else 'FBS' }} games this week.</td></tr>
 {%- endfor %}

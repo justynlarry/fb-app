@@ -129,6 +129,16 @@ Store times in UTC; display in the user's local time zone (`TZ` in `.env`).
    **Scores card background (2026-11-30):** `lokis-pitch-landscape.webp` (pitch only, rotated; `scripts/make-pitch-bg.sh`,
    ImageMagick) as `.scores-wrap::before`, darkened/blurred, rows rgba; tune the custom properties at the top of that CSS
    block. Inside the card light-mode `--muted` is `#454b59` (contrast 4.5:1+ over the see-through rows).
+10. **Cosmetics + Power 4 (2026-12-01; user typed the Python/SQL, Claude fixed it when checking and typed the
+   `tier_table` removal and bets `TemplateResponse` keys at the user's request, rule unchanged):** day bars green on
+   predictions (`.predictions` vars), navy on scores (`.scores-wrap --day-rgb/--day-text`). Phone cards (≤900 px):
+   `table.cardify` + `data-label` (td.full / td.label span the card) on Admin jobs / latest data / accounts, every
+   Results table, My bets. **Power 4 = `main.py` `P4_CONFERENCES` + `P4_INDEPENDENTS` (Notre Dame), `is_p4()`**, using
+   `teams.conference` as it is now. Results (college): `MATCHUP_GAME_IDS_SQL` → boxes + By tier for P4 vs P4 / P4 vs
+   non-P4 / non-P4 vs non-P4 (display only, not a test; macros `summary_cards`, `tier_table`). Predictions: P4 chip
+   (`team_cell(p4=)`) and filter bar (`static/predictions-filter.js`, rows `data-p4` = 0/1/2). My bets week picker
+   (`BET_WEEKS_SQL`, `?league=&season=&week=`, college and NFL weeks listed apart; cards follow the week). Scores: the
+   viewer's own bets under each game (`SCORE_BETS_SQL`, `add_my_bets` in both `scores_page` and `scores_rows`).
 7. **Team history page (2026-11-26, Claude typed the Python/SQL at the user's request, rule unchanged):** `/team?league=&name=
    [&season=]` (`TEAM_GAMES_SQL`, `TEAM_SEASONS_SQL`, `add_team_side`, `team_summary`, `team.html`); every `team_cell`
    name links there (`team_href`). Our line = live prediction if any, else the current version's backtest replay (tagged

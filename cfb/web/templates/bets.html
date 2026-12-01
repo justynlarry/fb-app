@@ -11,6 +11,15 @@
   {%- endif -%}
 {%- endmacro -%}
 
+{#- Week picker: key = (league, season, week, season_type); keeps ?user= when viewing a shared record -#}
+{%- macro week_label(key) -%}{{ 'NFL' if key[0] == 'nfl' else 'College' }} · {{ 'Bowls' if key[3] == 'postseason' else 'Week ' ~ key[2] }}, {{ key[1] }}{%- endmacro -%}
+{%- macro bets_href(key=none) -%}
+  {%- set parts = [] %}
+  {%- if not is_me %}{% set _ = parts.append('user=' ~ owner.username|urlencode) %}{% endif %}
+  {%- if key %}{% set _ = parts.append('league=' ~ key[0] ~ '&season=' ~ key[1] ~ '&week=' ~ key[2] ~ ('&season_type=' ~ key[3] if key[3] != 'regular' else '')) %}{% endif -%}
+  /bets{{ '?' ~ parts|join('&') if parts }}
+{%- endmacro -%}
+
 {% block content %}
 {%- set by = {} %}
 {%- for r in summary %}{% set _ = by.update({r.bet_type or 'all': r}) %}{% endfor %}
@@ -18,9 +27,23 @@
 <div class="page-head page-head-row">
   <div>
     <h1>{{ 'My bets' if is_me else owner.username ~ "'s bets" }}</h1>
-    <p class="muted">Bets {{ 'you' if is_me else 'they' }} actually placed, graded from the final score
+    <p class="muted">{% if chosen is defined and chosen %}<strong>{{ week_label(chosen) }}</strong> · {% endif %}Bets {{ 'you' if is_me else 'they' }} actually placed, graded from the final score
       {%- if owner.unit_size %} · 1 unit = {{ money(owner.unit_size) }}{% endif %} · times in Mountain</p>
   </div>
+  <div class="head-actions">
+  {%- set weeks = weeks if weeks is defined else [] %}
+  {%- set chosen = chosen if chosen is defined else none %}
+  {%- if weeks %}
+  <nav class="week-nav" aria-label="Choose a week">
+    <select id="bets-week" aria-label="Show bets for">
+      <option value="{{ bets_href() }}" {{ 'selected' if not chosen }}>All weeks</option>
+      {%- for w in weeks %}
+      {%- set key = (w.league, w.season, w.week, w.season_type) %}
+      <option value="{{ bets_href(key) }}" {{ 'selected' if key == chosen }}>{{ week_label(key) }} · {{ w.first_kickoff.strftime('%b %-d') }}</option>
+      {%- endfor %}
+    </select>
+  </nav>
+  {%- endif %}
   {%- if not is_me or sharing %}
   <nav class="shared-list small" aria-label="Shared records">
     {%- if not is_me %}<a href="/bets">← My bets</a>{% endif %}
@@ -29,6 +52,7 @@
     {%- endif %}
   </nav>
   {%- endif %}
+  </div>
 </div>
 
 <section class="cards" aria-label="Record">
@@ -57,7 +81,7 @@
 
 <h2>Bets</h2>
 <div class="table-wrap">
-  <table class="stats bets">
+  <table class="stats bets my-bets-table cardify">
     <thead>
       <tr>
         <th>Game</th><th>Bet</th><th>Book</th><th class="num">Stake</th><th>Result</th>
@@ -67,17 +91,17 @@
     <tbody>
       {%- for b in bets %}
       <tr>
-        <td>
+        <td class="full">
           {{ team_name(b.away, b.league) }} at {{ team_name(b.home, b.league) }}
           <div class="muted small">{{ 'NFL · ' if b.league == 'nfl' }}{{ b.local_start.strftime('%a %b %-d, %-I:%M %p') }}</div>
         </td>
-        <td class="bet-what">
+        <td class="bet-what full" data-label="Bet">
           {{ bet_text(b) }} <span class="price">{{ '%+d'|format(b.price) }}</span>
           {%- if b.logged_after_kickoff %} <span class="late-tag" title="Saved after the game had started">logged after kickoff</span>{% endif %}
         </td>
-        <td>{{ b.book }}</td>
-        <td class="num">{{ money(b.stake) }}{% if owner.unit_size %}<div class="muted small">{{ units(b.stake) }}</div>{% endif %}</td>
-        <td>
+        <td data-label="Book">{{ b.book }}</td>
+        <td class="num" data-label="Stake">{{ money(b.stake) }}{% if owner.unit_size %}<div class="muted small">{{ units(b.stake) }}</div>{% endif %}</td>
+        <td data-label="Result">
           {%- if b.outcome %}
             <span class="outcome {{ b.outcome }}">{{ b.outcome[0]|upper }}</span>
             <span class="money {{ 'pos' if b.profit|float > 0 else ('neg' if b.profit|float < 0) }}">{{ money(b.profit, true) }}</span>
@@ -87,8 +111,8 @@
           {%- endif %}
         </td>
         {%- if is_me %}
-        <td class="muted small">{{ b.note or '' }}</td>
-        <td>
+        <td class="muted small full note-cell"{% if b.note %} data-label="Note"{% endif %}>{{ b.note or '' }}</td>
+        <td class="full">
           <button type="button" class="link-button remove-bet" data-id="{{ b.id }}"
                   data-kickoff="{{ b.start_time.isoformat() }}" hidden>Remove</button>
         </td>
@@ -126,6 +150,12 @@
   </form>
 </section>
 
+<script>
+  (function () {
+    var weekSelect = document.getElementById("bets-week");
+    if (weekSelect) weekSelect.addEventListener("change", function () { window.location = weekSelect.value; });
+  })();
+</script>
 <script>
 (function () {
   // Remove: only before kickoff (the server checks too); first click asks to confirm
