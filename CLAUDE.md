@@ -427,7 +427,8 @@ Store times in UTC; display in the user's local time zone (`TZ` in `.env`).
   (w × v3 + (1 − w) × Monday open, w walk-forward; 2026 spread −0.017, total 0.155) in `cfb/nfl_shadows.py`, saved by
   `paper.run_nfl`, checked by the 05:31 paper check (blend: only games with a Monday open). Live line, pick_log and
   overrides untouched. nfl-v3-ss's judged stage moved to 2028–29 (cap; §12.7); N-WX = market test, no slot
-  (§12.8); auto-override = nfl-v3 at the Monday bet time. Starter audit (§12.6): bet-time re-reports pending, reported only.
+  (§12.8); auto-override = nfl-v3 at the Monday bet time. Starter audit (§12.6), re-reported at bet time (reported only): T-QB's gain vanishes with the previous-game
+  starter (spread worse, 1 of 5 seasons); T-MATCH's survives; T-WEEK / T-CAL fail either way; 1999+ items pending.
 - **NFL injury panel (built 2026-11-23; user typed 032, `cfb/nfl_injuries.py`, the worker job and the main.py part):**
   `032_nfl_injuries.sql` (one row per season, week, team, gsis_id; upserted, history kept); nflverse
   `injuries_{season}.csv` (free, nflverse refreshes it ~00:00 MT; no timestamps in the file). Worker job

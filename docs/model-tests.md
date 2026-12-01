@@ -1956,21 +1956,48 @@ starter by kickoff; NFL audit 2026-11-16 §2.4); the re-report shows how much su
 | Item (date) | Type / outcome | Starter in grading | Bet-time re-report |
 |---|---|---|---|
 | nfl-v1 settings (11-16) | settings adoption | none (no QB feature) | not needed |
-| T-QB (11-16) | passed → nfl-v2 adopted | actual (nflverse schedule) | pending (2017–25) |
-| T-skill (11-16) | rejected | actual | pending (2017–25) |
-| T-CAL (11-16) | rejected | actual | pending (2017–25) |
-| T-MATCH 2021–25 (11-16) | rejected (season count) | actual | pending (2017–25) |
-| T-WEEK (11-16) | rejected | actual | pending (2017–25) |
+| T-QB (11-16) | passed → nfl-v2 adopted | actual (nflverse schedule) | done, below: fails at bet time |
+| T-skill (11-16) | rejected | actual | not re-run: its player-data pipeline (scratch) no longer exists; needs a rebuild |
+| T-CAL (11-16) | rejected | actual | done, below: fails either way |
+| T-MATCH 2021–25 (11-16) | rejected (season count) | actual | done, below: gain survives |
+| T-WEEK (11-16) | rejected | actual | done, below: fails either way |
 | T-HIST 2006–16 (11-16) | replication | actual | pending (1999+ rebuild) |
 | T-MATCH clean 2006–16 (11-16) | passed → nfl-v3 adopted | actual | pending (1999+ rebuild) |
 | nfl-v3 adoption (11-16) | adoption | actual | pending (with the two above) |
-| T-QB2 (11-16) | rejected | actual | pending (2017–25) |
+| T-QB2 (11-16) | rejected | actual | pending (1999+ rebuild: careers from 1999, judged 2011–25; listed as 2017–25 by mistake, corrected) |
 | T-OPEN, T-OPEN-B (11-17) | supported | bet-time rule (previous starter, IR exception) | not needed |
 | H-STAKES (11-23) | failed | none (no model line) | not needed |
 | nfl-v3-wk, nfl-v3-ss Stage 1 | not run | rebuild rows = actual starter | flag before running |
 | N-WX, N-TOT-B1 (2027) | registered | market test / live projected starter | not needed |
 
 The 1999+ rebuild waits for nflverse to republish 1999–2000 on the new EPA model (as nfl-v3-wk / nfl-v3-ss Stage 1).
+
+**Bet-time re-reports, run 2026-12-01 (scratch `shadows/rereport.py`, read-only, 117 s, 0 calls). Reported only;
+original decisions unchanged.** Both starter versions are graded on today's data (after the 2026-11-25 nflverse EPA
+reload), 2021–25 incl. playoffs, 2020 out, n = 1,424, vs the nflverse close; the original figures (old data) are in
+each test's own section. Bet-time starter = the QB who started the team's previous game; the points model is trained
+on actual-starter rows of earlier seasons and only the predicted games use the rule (as T-OPEN). Slope at the close =
+OLS with intercept, paired bootstrap of games (2,000); calibration = margin on our spread through the origin.
+
+| Test (decision) | Spread MAE, actual | Spread MAE, bet-time | Seasons better (actual / bet-time) | Δ slope at close (actual / bet-time) | Total MAE (actual / bet-time) | 2026 wk 1–10, paired (actual / bet-time) |
+|---|---|---|---|---|---|---|
+| T-QB (passed → nfl-v2) | 10.217 → 10.140 | 10.217 → 10.324 | 4 / 1 | +0.020 ± 0.064 / −0.030 ± 0.049 | 10.646 → 10.575 / 10.646 → 10.640 | – |
+| T-MATCH 2021–25 (rejected, 3 of 5) | 10.140 → 10.083 | 10.324 → 10.269 | 4 / 4 | +0.075 ± 0.057 / +0.057 ± 0.042 | 10.575 → 10.540 / 10.640 → 10.608 | +0.028 ± 0.136 / +0.007 ± 0.136 |
+| T-WEEK (rejected) | 10.140 → 10.183 | 10.324 → 10.357 | 1 / 1 | −0.023 ± 0.027 / −0.015 ± 0.020 | 10.575 → 10.627 / 10.640 → 10.673 | +0.119 ± 0.054 / +0.118 ± 0.053 |
+| T-CAL (rejected) | 10.140 → 10.143 | 10.324 → 10.328 | 1 / 2 | +0.005 ± 0.009 / +0.009 ± 0.019 | unchanged | −0.005 ± 0.013 / +0.021 ± 0.032 |
+
+- Per season, spread MAE change (2021–25): T-QB actual −0.21 +0.17 −0.03 −0.13 −0.19, bet-time +0.02 +0.24 +0.27 +0.06
+  −0.06; T-MATCH actual −0.17 +0.08 −0.01 −0.14 −0.04, bet-time −0.16 +0.10 −0.04 −0.12 −0.05. T-CAL's k by season
+  (2021–26): actual 0.90 0.95 0.93 0.97 1.02 1.03; bet-time 0.77 0.84 0.84 0.86 0.90 0.92. Calibration: T-QB 1.25 → 1.13
+  (actual) / 1.25 → 1.03 (bet-time); T-MATCH 1.13 → 0.95 / 1.03 → 0.88. Line SD: v1 4.01, v2 4.74, v3 5.96–5.97.
+- **Reading:** T-QB's gain is entirely knowing who actually started; with the previous-game starter the QB adjustment
+  makes the spread worse (it would fail its own rule). T-MATCH's gain doesn't depend on the starter. T-WEEK and T-CAL
+  fail either way.
+- **Limits:** the bet-time rule is cruder than live (nflverse's projected starter, updated during the week), so live sits
+  between the two columns; and a coefficient learned on actual starters (26 pts per EPA) applied to the rule's noisier
+  input likely exaggerates the harm. A version trained on bet-time rows would be a new variant (not run).
+- **Info:** on today's data with the actual starter, T-MATCH 2021–25 is better in 4 of 5 seasons (2023 −0.01; the
+  original, on old data, found +0.02 and 3 of 5). Nothing changes: nfl-v3 was adopted on 2006–16.
 
 ### 12.7 nfl-v3-ss moved to 2028–29 (user, 2026-12-01, before any 2027 data exists)
 - **Change:** nfl-v3-ss's judged stage (Stage 2) runs over 2028–29 instead of 2027–28. Its Stage 1 (2006–16, bar 2.24,
