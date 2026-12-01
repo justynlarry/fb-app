@@ -29,6 +29,7 @@ from cfb.auth import (
 from cfb.db import connect
 from cfb.model import MODEL_VERSION
 from cfb.nfl_model import MODEL_VERSION as NFL_MODEL_VERSION
+from cfb.nfl_qbs import depth_chart as nfl_depth_chart
 from cfb.nfl_qbs import qb_out_suggestion as nfl_qb_out_suggestion
 from cfb.picks import make_pick, recorded_pick
 from cfb.qbs import qb_out_suggestion
@@ -1987,9 +1988,26 @@ def bets_page(request: Request, user: str | None = None, league: str | None = No
 
 
 @app.get("/overrides")
-def overrides_page(request: Request, game_id: int | None = None, league: str = "cfb"):
-    """Add or remove manual adjustments for this week's games (?league=nfl for the NFL)."""
+def overrides_page(request: Request, game_id: int | None = None, league: str = "cfb", view: str = "games"):
+    """Add or remove manual adjustments for this week's games (?league=nfl for the NFL).
+    &view=qbs (NFL): every team's QBs with the model's QB values (cfb/nfl_qbs.py depth_chart)."""
     league = pick_league(league)
+    if league == "nfl" and view == "qbs":
+        with connect() as conn:
+            conn.row_factory = dict_row
+            current = conn.execute(NFL_CURRENT_WEEK_SQL).fetchone()
+        chart = []
+        if current:
+            chart = nfl_depth_chart(current["season"], current["week"], current["season_type"])
+            for team in chart:
+                if team["game"]:
+                    team["game"]["local_start"] = team["game"]["start_time"].astimezone(LOCAL_TZ)
+        return templates.TemplateResponse(
+            request,
+            "overrides.html",
+            {"active": "overrides", "league": league, "view": "qbs", "chart": chart, "qb_week": current,
+             "games": [], "overrides": [], "selected_game": None, "injury_games": [], "injuries": []},
+        )
     injury_games, injuries = [], []                                     # new
     with connect() as conn:
         conn.row_factory = dict_row
@@ -2019,7 +2037,7 @@ def overrides_page(request: Request, game_id: int | None = None, league: str = "
         request,
         "overrides.html",
         {"games": games, "overrides": overrides, "selected_game": game_id,
-         "active": "overrides", "league": league,
+         "active": "overrides", "league": league, "view": "games",
          "injury_games": injury_games, "injuries": injuries},          # new
     )
 

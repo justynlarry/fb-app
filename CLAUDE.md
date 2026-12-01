@@ -420,6 +420,13 @@ Store times in UTC; display in the user's local time zone (`TZ` in `.env`).
   T-LOOK still needs timed lookahead lines (The Odds API history, paid, ask first).
   T-QB2 rejected 2026-11-16 (QB value from full careers, faded, draft-slot prior): miss 10.268 → 10.268 on
   2011–25, n=3,827. The simple QB adjustment already captures it; don't retry without new information.
+- **NFL QBs tab on Overrides (2026-12-01; Claude keyed all of it, Python included, at the user's request, rule
+  unchanged):** `/overrides?league=nfl&view=qbs`. `nfl_qbs.depth_chart(season, week)`: each team's model starter (week's
+  `nfl_starters`) and other QBs who threw for it this season and are still with it (5+ dropbacks this season or 20+ in
+  all, or listed as QB on a report), model QB value × 26 = points vs replacement, injury status (this or last week),
+  "if the starter sits" = the injury panel's suggestion rule; flags starter out / backup rated higher / no known backup.
+  Names = each source's most common spelling (nflverse has typo rows). Only QBs with NFL dropbacks since 2016 are known;
+  IR players aren't on the weekly report.
 - **NFL challenger tiers + two shadows (2026-12-01; model-tests.md §12; Claude typed the code at the user's request,
   rule unchanged):** shadow tier (paper, reported only, unlimited; can only nominate) and judged tier (≤ 2 per judging
   season, frozen registration before week 0; nomination needs a 2016–25 backtest + one full shadow season). Shadows

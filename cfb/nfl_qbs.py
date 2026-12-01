@@ -165,3 +165,135 @@ def qb_out_suggestion(game_id, team_id, season, week):
         "backup_value": round(backup_value, 3),
         "points": round(points * 2) / 2,
     }
+
+
+# ------ ------ QBs tab on the Overrides page (2026-12-01) ------ ------
+
+# A non-starter is listed with 5+ dropbacks this season or 20+ in all, or if an injury report lists him as a QB
+# (drops trick-play passers such as running backs)
+MIN_SEASON_DROPBACKS = 5
+MIN_TOTAL_DROPBACKS = 20
+
+DEPTH_GAMES_SQL = """
+SELECT g.id AS game_id, g.start_time, t.id AS team_id,
+       CASE WHEN g.home_id = t.id THEN g.away_id ELSE g.home_id END AS opponent_id,
+       g.home_id = t.id AS is_home,
+       s.qb_id AS starter_id
+FROM games g
+JOIN teams t ON t.id IN (g.home_id, g.away_id)
+LEFT JOIN nfl_starters s ON s.game_id = g.id AND s.team_id = t.id
+WHERE g.league = 'nfl' AND g.season = %(season)s AND g.week = %(week)s AND g.season_type = %(season_type)s
+"""
+
+# Names: nflverse starters and injury reports are the only places a QB's name is stored.  Each source's most common
+# spelling (one typo'd row mustn't win), starters first.
+QB_NAMES_SQL = """
+SELECT qb_id, name FROM (
+    SELECT qb_id, mode() WITHIN GROUP (ORDER BY qb_name) AS name, 1 AS source
+    FROM nfl_starters WHERE qb_name IS NOT NULL GROUP BY qb_id
+    UNION ALL
+    SELECT gsis_id, mode() WITHIN GROUP (ORDER BY full_name), 2
+    FROM nfl_injuries GROUP BY gsis_id
+) n
+ORDER BY source
+"""
+
+# Each player's newest injury-report row this season up to this week (shown only if from this week or last week)
+QB_STATUS_SQL = """
+SELECT DISTINCT ON (team_id, gsis_id) team_id, gsis_id, week, position, report_status, practice_status, injury
+FROM nfl_injuries
+WHERE season = %(season)s AND week <= %(week)s
+ORDER BY team_id, gsis_id, week DESC
+"""
+
+
+def depth_chart(season, week, season_type="regular"):
+    """Every NFL team's QBs for the QBs tab on Overrides, sorted by team name:
+    [{team_id, school, game (or None on a bye), starter, backups, next_up, swing, flags}].
+
+    starter = the model's projected starter for this week's game (nfl_starters).  backups = the team's other QBs
+    who threw for it this season and are still with it (their last game was for this team), most dropbacks first.
+    Each QB: name, value (the model's QB value), points (value x POINTS_PER_EPA = points vs a replacement QB),
+    dropbacks this season and in all, and the injury-report status from this week or last week.
+    swing = the Overrides suggestion if the starter sits: points x (next-up backup - starter), half points.
+    Only QBs with NFL dropbacks since 2016 are known: a backup who hasn't thrown a pass doesn't appear."""
+    qbs = QBs()
+    order = season * 100 + week
+    params = {"season": season, "week": week, "season_type": season_type}
+    with connect() as conn:
+        conn.row_factory = dict_row
+        teams = conn.execute("SELECT id, school, abbreviation FROM teams WHERE league = 'nfl'").fetchall()
+        games = {g["team_id"]: g for g in conn.execute(DEPTH_GAMES_SQL, params).fetchall()}
+        names = {}
+        for row in conn.execute(QB_NAMES_SQL).fetchall():
+            names.setdefault(row["qb_id"], row["name"])
+        status = {(r["team_id"], r["gsis_id"]): r for r in conn.execute(QB_STATUS_SQL, params).fetchall()}
+    schools = {t["id"]: t["school"] for t in teams}
+
+    def entry(qb_id, team_id):
+        games_before = qbs.by_qb.get(qb_id)
+        before = games_before[games_before["order"] < order] if games_before is not None else None
+        season_rows = before[before["season"] == season] if before is not None else None
+        value = qbs.value(qb_id, order, season)
+        report = status.get((team_id, qb_id))
+        if report is not None and report["week"] < week - 1:
+            report = None                       # older reports are stale
+        return {
+            "qb_id": qb_id,
+            "name": names.get(qb_id),
+            "value": value,
+            "points": POINTS_PER_EPA * value,
+            "dropbacks_season": int(season_rows["dropbacks"].sum()) if season_rows is not None else 0,
+            "dropbacks_total": int(before["dropbacks"].sum()) if before is not None else 0,
+            "report": report,
+        }
+
+    chart = []
+    for team in sorted(teams, key=lambda t: t["school"]):
+        team_id = team["id"]
+        game = games.get(team_id)
+        starter_id = game["starter_id"] if game else None
+        season_games = qbs.by_team.get((team_id, season))
+        candidates = set() if season_games is None else set(season_games[season_games["order"] < order]["qb_id"])
+        backups = []
+        for qb_id in candidates - {starter_id}:
+            if last_team(qbs, qb_id, order) != team_id:
+                continue                        # threw for them earlier, now with another team
+            e = entry(qb_id, team_id)
+            listed_qb = e["report"] is not None and e["report"]["position"] == "QB"
+            if (e["dropbacks_season"] < MIN_SEASON_DROPBACKS and e["dropbacks_total"] < MIN_TOTAL_DROPBACKS
+                    and not listed_qb):
+                continue                        # a trick-play pass by a non-QB
+            backups.append(e)
+        backups.sort(key=lambda e: (-e["dropbacks_season"], -e["value"]))
+        starter = entry(starter_id, team_id) if starter_id else None
+
+        next_up = backups[0] if backups else None
+        swing = None
+        if starter:
+            backup_value = next_up["value"] if next_up else 0.0     # none known: replacement level
+            swing = round(POINTS_PER_EPA * (backup_value - starter["value"]) * 2) / 2
+        flags = []
+        if starter and starter["report"] and starter["report"]["report_status"] in ("Out", "Doubtful"):
+            flags.append("starter_out")
+        if starter and any(b["value"] > starter["value"] for b in backups):
+            flags.append("backup_rated_higher")
+        if starter and not backups:
+            flags.append("no_known_backup")
+        if game is None:
+            flags.append("bye")
+        chart.append({
+            "team_id": team_id,
+            "school": team["school"],
+            "abbreviation": team["abbreviation"],
+            "game": None if game is None else {
+                "start_time": game["start_time"], "is_home": game["is_home"],
+                "opponent": schools.get(game["opponent_id"]),
+            },
+            "starter": starter,
+            "backups": backups,
+            "next_up": next_up,
+            "swing": swing,
+            "flags": flags,
+        })
+    return chart

@@ -12,6 +12,92 @@
   </div>
   {{ league_tabs('/overrides', league) }}
 </div>
+{%- set view = view | default('games') %}
+{%- if is_nfl %}
+<nav class="league-tabs view-tabs" aria-label="View">
+  <a href="/overrides?league=nfl" class="{{ 'active' if view != 'qbs' }}" {{ 'aria-current="page"' if view != 'qbs' }}>Games &amp; injuries</a>
+  <a href="/overrides?league=nfl&amp;view=qbs" class="{{ 'active' if view == 'qbs' }}" {{ 'aria-current="page"' if view == 'qbs' }}>QBs</a>
+</nav>
+{%- endif %}
+
+{%- if is_nfl and view == 'qbs' %}
+{#- ---- QBs tab: every team's QBs with the model's QB values (cfb/nfl_qbs.py depth_chart) ---- #}
+{%- macro qb_label(e) -%}{{ e.name or ('unnamed ' ~ e.qb_id) }}{%- endmacro -%}
+{%- macro qb_report(e) -%}
+  {%- if e.report -%}
+    {%- set st = e.report.report_status -%}
+    {%- set when = 'week ' ~ e.report.week -%}
+    {%- if st in ('Out', 'Doubtful') %} <span class="qb-alert qb-alert-red" title="Listed {{ st }} on the {{ when }} injury report{{ ': ' ~ e.report.injury if e.report.injury }}">{{ st }}</span>
+    {%- elif st == 'Questionable' %} <span class="qb-alert qb-alert-amber" title="Listed Questionable on the {{ when }} injury report">Q</span>
+    {%- elif e.report.practice_status %} <span class="muted small" title="{{ e.report.practice_status }} ({{ when }})">{{ {'Did Not Participate In Practice': 'DNP', 'Limited Participation in Practice': 'limited', 'Full Participation in Practice': 'full practice'}.get(e.report.practice_status, e.report.practice_status|lower) }}</span>
+    {%- endif -%}
+  {%- endif -%}
+{%- endmacro -%}
+{%- set chart = chart if chart is defined else [] %}
+{%- set wk = qb_week if qb_week is defined else none %}
+<section class="panel" aria-labelledby="qbs-title">
+  <h2 id="qbs-title">Quarterbacks{% if wk %} <span class="muted small">· week {{ wk.week }}, {{ wk.season }}</span>{% endif %}</h2>
+  <p class="muted small">The model's QB value: EPA per dropback above a replacement-level QB, from every NFL dropback since
+    2016 on any team, shrunk toward replacement until he has a few hundred dropbacks. <strong>Pts</strong> = value × 26
+    (the model's weight) = points per game against a replacement QB, so the gap between two QBs is about the points
+    swing if one replaces the other. <strong>If the starter sits</strong> is the same suggestion the injury panel makes
+    (next QB by dropbacks this season, half points).</p>
+  {%- set out = [] %}{% for t in chart if 'starter_out' in t.flags %}{% set _ = out.append(t) %}{% endfor %}
+  {%- if out %}
+  <p class="note"><strong>Starter on the injury report as Out or Doubtful:</strong>
+    {% for t in out %}{{ t.school }} ({{ qb_label(t.starter) }}, {{ '%+g'|format(t.swing) }}){{ ', ' if not loop.last }}{% endfor %}.
+    The model's line still assumes he starts until nflverse changes its projected starter; the Games &amp; injuries
+    tab has the "Use this" button.</p>
+  {%- endif %}
+  <div class="table-wrap">
+    <table class="stats qb-depth cardify">
+      <thead>
+        <tr><th>Team</th><th>Game</th><th>Model's starter</th><th>Other QBs (with NFL dropbacks)</th><th class="num">If the starter sits</th></tr>
+      </thead>
+      <tbody>
+        {%- for t in chart %}
+        <tr class="{{ 'qb-row-out' if 'starter_out' in t.flags }}">
+          <td class="label">{{ t.school }}
+            {%- if 'starter_out' in t.flags %} <span class="qb-alert qb-alert-red">starter out</span>{% endif %}
+            {%- if 'backup_rated_higher' in t.flags %} <span class="qb-alert qb-alert-amber" title="A backup rates higher than the projected starter: usually the starter is hurt or it's a coaching choice. Players on injured reserve aren't on the weekly injury report, so check the news.">backup rated higher</span>{% endif %}
+          </td>
+          <td data-label="Game">
+            {%- if t.game %}{{ 'vs' if t.game.is_home else 'at' }} {{ t.game.opponent }}
+              <div class="muted small">{{ t.game.local_start.strftime('%a %b %-d, %-I:%M %p') }}</div>
+            {%- else %}<span class="muted">bye</span>{% endif %}
+          </td>
+          <td data-label="Model's starter">
+            {%- if t.starter %}
+            <span class="qb-line"><strong>{{ qb_label(t.starter) }}</strong> <span class="qb-pts">{{ '%+.1f'|format(t.starter.points) }}</span>{{ qb_report(t.starter) }}</span>
+            <span class="muted small">{{ t.starter.dropbacks_season }} dropbacks this season · {{ '{:,}'.format(t.starter.dropbacks_total) }} in all</span>
+            {%- elif t.game %}<span class="muted">not projected yet</span>
+            {%- else %}<span class="muted">–</span>{% endif %}
+          </td>
+          <td data-label="Other QBs" class="qb-backups">
+            {%- for b in t.backups %}
+            <span class="qb-line">{{ qb_label(b) }} <span class="qb-pts">{{ '%+.1f'|format(b.points) }}</span>
+              <span class="muted small">({{ b.dropbacks_season }} this season)</span>{{ qb_report(b) }}</span>
+            {%- else %}
+            <span class="muted small">none with NFL dropbacks (an untested backup counts as replacement, 0)</span>
+            {%- endfor %}
+          </td>
+          <td class="num" data-label="If the starter sits">
+            {%- if t.swing is not none %}<strong class="{{ 'neg' if t.swing < 0 else ('pos' if t.swing > 0) }}">{{ '%+g'|format(t.swing) }}</strong>
+              <div class="muted small">{{ 'to ' ~ qb_label(t.next_up) if t.next_up else 'to replacement' }}</div>
+            {%- else %}<span class="muted">–</span>{% endif %}
+          </td>
+        </tr>
+        {%- endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="muted small"><strong>Limits.</strong> Only QBs who have thrown a pass in the NFL since 2016 are known (we don't
+    load rosters or depth charts), so a backup who hasn't played doesn't appear. Players on injured reserve drop off the
+    weekly injury report, so a starter on IR shows no status. Values count every dropback since 2016 equally, so a
+    veteran in a bad season still rates on his career. "Other QBs" = QBs who threw for the team this season and whose
+    last game was for it. Injury status: this week's report, or last week's until this week's is out.</p>
+</section>
+{%- else %}
 {%- if is_nfl %}
 <p class="note">The NFL model already adjusts for each team's projected starting QB (from nflverse), so don't enter a
   QB change here unless the listed starter is wrong. Use overrides for other news: key injuries late in the week,
@@ -358,4 +444,5 @@
   });
 })();
 </script>
+{%- endif %}
 {% endblock %}

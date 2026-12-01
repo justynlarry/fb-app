@@ -1088,3 +1088,16 @@ a.team-link:hover, a.team-link:focus-visible { text-decoration: underline; }
   .scores:not(.predictions) tr.my-bets td { display: block; padding: 0.45rem 0.8rem; border: none; }
   .my-bet-result { margin-left: 0; }
 }
+
+/* ---------- Overrides: NFL QBs tab (2026-12-01) ---------- */
+.view-tabs { margin-top: -0.25rem; }
+.qb-depth .qb-line { display: block; white-space: nowrap; }
+.qb-depth .qb-backups .qb-line + .qb-line { margin-top: 0.15rem; }
+.qb-depth td { vertical-align: top; white-space: normal; }
+.qb-depth .qb-pts { font-variant-numeric: tabular-nums; font-weight: 600; }
+.qb-depth tr.qb-row-out { background: var(--against-bg); }
+.qb-depth td.label .qb-alert { margin-left: 0.3em; font-size: 0.7rem; }
+@media (max-width: 900px) {
+  table.qb-depth.cardify tbody tr { grid-template-columns: minmax(0, 1fr) auto; }
+  .qb-depth .qb-line { white-space: normal; }
+}
