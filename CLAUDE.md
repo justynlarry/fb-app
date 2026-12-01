@@ -126,6 +126,9 @@ Store times in UTC; display in the user's local time zone (`TZ` in `.env`).
    no rebuild). Header/tab icon `lokis-toboggan-icon.webp` = 128×128 crop of `lokis_toboggan_play_card.webp` (`cwebp -q 85
    -crop 470 700 520 520 -resize 128 128`). **Every static URL carries `?v=`; bump it when the file changes:** Cloudflare
    caches `/static/` for 4 h, including a 404 (the logo showed as a broken image until `?v=` was added).
+   **Scores card background (2026-11-30):** `lokis-pitch-landscape.webp` (pitch only, rotated; `scripts/make-pitch-bg.sh`,
+   ImageMagick) as `.scores-wrap::before`, darkened/blurred, rows rgba; tune the custom properties at the top of that CSS
+   block. Inside the card light-mode `--muted` is `#454b59` (contrast 4.5:1+ over the see-through rows).
 7. **Team history page (2026-11-26, Claude typed the Python/SQL at the user's request, rule unchanged):** `/team?league=&name=
    [&season=]` (`TEAM_GAMES_SQL`, `TEAM_SEASONS_SQL`, `add_team_side`, `team_summary`, `team.html`); every `team_cell`
    name links there (`team_href`). Our line = live prediction if any, else the current version's backtest replay (tagged

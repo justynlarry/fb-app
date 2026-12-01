@@ -235,6 +235,66 @@ tbody tr:last-child td { border-bottom: none; }
   .scores:not(.predictions) .empty { display: block; }
 }
 
+/* ---------- Scores page: pitch graphic behind the scores card ----------
+   Scores page only (.scores-wrap is on no other page). The picture is the ::before layer,
+   darkened and blurred; rows sit on top with see-through rgba backgrounds, so text and logos
+   stay crisp. No opacity on the table, rows or card. Image: scripts/make-pitch-bg.sh.
+   Tune here: --pitch-filter and the *-a alphas. The *-rgb values are this theme's row colours. */
+.scores-wrap {
+  --pitch-filter: brightness(0.35) saturate(0.6) blur(2px);
+  --pitch-under: #1a2d1d;            /* ≈ the darkened pitch: fills blur edges and scrolled-off areas */
+  --row-rgb: 255 255 255;            /* --surface */
+  --day-rgb: 238 240 243;            /* --day-bg */
+  --live-rgb: 251 234 234;           /* --accent-soft */
+  --row-a: 0.92;
+  --row-hover-a: 0.80;
+  --day-a: 0.95;
+  --head-a: 0.97;
+  --muted: #454b59;                  /* 4.5:1+ over the see-through rows (#6b7280 drops to 3.1) */
+  position: relative;
+  isolation: isolate;
+  background-color: var(--pitch-under);
+}
+@media (prefers-color-scheme: dark) {
+  .scores-wrap {
+    --row-rgb: 26 29 35;
+    --day-rgb: 34 38 45;
+    --live-rgb: 42 23 22;
+    --muted: #9aa1ad;                /* unchanged: 5.6:1 at worst */
+  }
+}
+/* inset 0, not a bleed: on desktop the card scrolls sideways when the table is wider than the
+   window, and a bleed would add a scrollbar. --pitch-under hides the soft blur edge instead. */
+.scores-wrap::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: url("/static/img/lokis-pitch-landscape.webp?v=2026-11-30a") center / cover no-repeat;
+  filter: var(--pitch-filter);
+  pointer-events: none;
+}
+.scores-wrap .scores thead th { background: rgb(var(--row-rgb) / var(--head-a)); }
+.scores-wrap .scores tbody tr:not(.day-break) { background: rgb(var(--row-rgb) / var(--row-a)); }
+.scores-wrap .scores tbody tr.state-in { background: rgb(var(--live-rgb) / var(--row-a)); }
+.scores-wrap .scores tr.day-break th { background: rgb(var(--day-rgb) / var(--day-a)); }
+@media (hover: hover) {
+  .scores-wrap .scores tbody tr[class^="state-"]:hover { background: rgb(var(--row-rgb) / var(--row-hover-a)); }
+  .scores-wrap .scores tbody tr.state-in:hover { background: rgb(var(--live-rgb) / var(--row-hover-a)); }
+}
+.scores-wrap .record span { opacity: 1; }   /* "(7-1 conf)" at 0.85 was under 4.5:1 even before */
+/* Phones / portrait tablets: games are separate cards, so the card keeps its box and the pitch
+   shows between the game cards; nothing scrolls sideways here, so the blur gets its bleed. */
+@media (max-width: 900px) {
+  .table-wrap.scores-wrap {
+    overflow: hidden;
+    padding: 0.5rem;
+    background-color: var(--pitch-under);
+    border: 1px solid var(--border);
+  }
+  .scores-wrap::before { inset: -10px; }
+}
+
 /* ---------- Predictions ---------- */
 .page-head-row {
   display: flex;
