@@ -1833,3 +1833,114 @@ section; where the two differ, this section wins.
   "Playoff" / "National Championship" and counted the 2018–23 semifinals ("CFP Semifinal at the …") as bowls
   (bowls 266 / +0.94 / 46.3%, CFP 27). The rule above is unchanged by the correction.
 - Thresholds unchanged. The timeline's "after the bowls (Jan 2028)" stays: 5C is decided once the CFP is over.
+
+## 12. NFL challenger tiers and shadow challengers (user, 2026-12-01; docs and paper only)
+
+Nothing in this section touches nfl-v3's live line, `pick_log` or the overrides. Shadows write only to
+`paper_predictions`. Claude typed the code (`cfb/nfl_shadows.py`, `cfb/paper.py`) at the user's request; rule unchanged.
+
+### 12.1 Tiers
+- **Shadow tier:** exploratory, paper only, **reported only**, any number of challengers. A shadow result never promotes
+  a model directly; it can only nominate one for the judged tier.
+- **Judged tier:** at most **2 challengers per judging season**. Each has a frozen registration (rule, bar, seasons)
+  committed before week 0 of the season it is judged on. Bars follow CLAUDE.md "Pass bar per plan" (one-sided
+  Bonferroni, 5% family; the 2027 NFL family's 2.24 / t(G − 1) stays as registered).
+- **Nomination (shadow → judged):** needs (1) a backtest on 2016–25 (in practice from 2017: 2016 has no earlier season to
+  train on) and (2) at least one full season of shadow paper results (2026's partial weeks don't count, so 2027 is the
+  first). The nomination is written down here with its reason before the registration.
+- **Who counts as a challenger:** a model version or derived line compared with nfl-v3. Tests of a market effect
+  (N-WX) are not challengers and don't use a slot (to confirm with the user).
+- **A challenger that uses market lines** (nfl-v3-blend) can be a benchmark at most: CLAUDE.md's model goal keeps
+  market lines out of our predictions, so it can't replace nfl-v3's line unless the user changes that rule.
+
+### 12.2 Classification of the existing NFL challengers
+| Challenger | Tier | Notes |
+|---|---|---|
+| nfl-v3 raw (no overrides) | baseline | the champion's own line, saved daily in `paper_predictions` |
+| nfl-v2 | shadow | reported only |
+| nfl-v3-wk | judged, 2027–28 | Stage 2 as registered (§9) |
+| N-TOT-B1 | judged, 2027 | as registered (plan-2027 §8.3) |
+| nfl-v3-ss | registered; judged once built | not built (Stage 1 waits for the 1999–2000 nflverse re-release) |
+| nfl-v3-auto-override | shadow (new) | §12.3 |
+| nfl-v3-blend | shadow (new) | §12.4 |
+
+**Open for the user (cap vs the existing registrations):** 2027 already has two judged challengers (nfl-v3-wk,
+N-TOT-B1). nfl-v3-ss's Stage 2 is registered for 2027–28; if it is built in time it would be a third in 2027. Not
+amended here (registrations are frozen); options: move nfl-v3-ss Stage 2 to 2028–29 before 2027 week 0 (2028 would then
+hold nfl-v3-wk and nfl-v3-ss), or make an explicit exception.
+
+### 12.3 Shadow: nfl-v3-auto-override
+- **Rule:** nfl-v3 plus the Overrides page's suggested QB override (26 × (backup value − starter value), half points;
+  backup = the team's other QB with the most dropbacks this season still with it), applied automatically whenever the
+  model's starting QB is listed Out or Doubtful in the injury report for that game's week, as loaded before that day's
+  save. Live: the paper run (05:31) starts before that morning's `nfl_injuries` job, so it uses the previous morning's
+  load. The week's first report comes out Wednesday (loaded Thursday), so **at the Monday 6 AM bet time the shadow
+  equals nfl-v3**; it differs only in later saves. Grade it at the last save before kickoff.
+- **Question:** does the suggestion rule help, independent of the overrides entered by hand?
+- **Backtest (2026-12-01, scratch `shadows/backtest.py`, read-only, 84 s, 0 calls):**
+  - Injury data: nflverse `injuries_{season}.csv`, which holds **only each week's final (Friday) report**, ~2 days
+    before kickoff. Coverage 2017–2025 complete (17/18 regular weeks every season; 2020 and 2025 downloaded on a retry
+    after an expired-link error). A Monday-bet-time injury report does not exist historically, so the backtest is graded
+    at the **close**; CLV and ATS at the Monday line use Friday information and are lookahead (flagged).
+  - Starter: the stored backtest uses the QB who actually started (hindsight). Here the model's starter at bet time is
+    **the QB who started the team's previous game** (differs from the actual starter in 660 team-games); the points
+    model is still trained on actual-starter rows of earlier seasons.
+  - Fired on 130 team-games 2017–25 (mean −1.34 pts); the actual starter differed in 96% of them.
+
+### 12.4 Shadow: nfl-v3-blend
+- **Rule:** blend = w × v3 + (1 − w) × open, for the spread and the total. Open = the Monday 6:00 AM MT save (books'
+  median, first snapshot with 4+ books; the NFL Early pick's line). w = least squares of (result − open) on
+  (v3 − open) through the origin, fitted on completed earlier seasons only (2020 left out), never the current one; no
+  grid. Live w for 2026 (fitted on 2018–25): **spread −0.017, total 0.155** (`nfl_shadows.BLEND_W`; add each August).
+  The paper run (05:31) comes before the Monday 6 AM save, so the week's blend rows appear from Tuesday; graded at bet
+  time, the blend is the same formula applied to nfl-v3's bet-time row and the Monday open.
+- **Backtest open:** the Monday line, TeamRankings `line_history` 2018–22 (last quote at/before Monday 6 AM MT of game
+  week, at most 7 days old; 1,299 games) and picksfootball `mon` 2023–25. No NFL open exists before 2018, so the first
+  blended season is 2019. v3 input = the bet-time starter rule (§12.3).
+- **Fitted w by season:**
+
+  | Season | w spread (n) | w total (n) |
+  |---|---|---|
+  | 2019 | −0.001 (239) | −0.259 (226) |
+  | 2021 | −0.225 (485) | −0.106 (463) |
+  | 2022 | −0.172 (751) | +0.096 (729) |
+  | 2023 | −0.088 (1,017) | +0.093 (994) |
+  | 2024 | −0.063 (1,276) | +0.128 (1,252) |
+  | 2025 | −0.051 (1,519) | +0.078 (1,495) |
+  | 2026 (live) | −0.017 (1,784) | +0.155 (1,760) |
+
+  **Reading:** next to the Monday line, v3's spread has earned no weight (w ≤ 0 every season); its total a little
+  (+0.08 to +0.16 since 2022). Matches T-OPEN's slope at the Monday line (+0.04 ± 0.10).
+
+### 12.5 Backtest results (shadow, exploratory; nothing decided by them)
+**A. Monday-line window** (2019, 2021–25 regular season with a Monday line, n = 1,545; CLV = Monday → nflverse close,
+on 3+ gaps; slope at the nflverse close through the origin, simple SE):
+
+| Version | ATS 3+ at Monday | CLV pts (3+) | moved our way | Slope at close |
+|---|---|---|---|---|
+| nfl-v3, actual starter (hindsight) | 249–236–12 (51.3% ± 4.4) | +0.667 ± 0.089 | 49.7% (n = 497) | +0.042 ± 0.098 |
+| nfl-v3, bet-time starter rule | 249–257–12 (49.2% ± 4.4) | +0.289 ± 0.078 | 42.5% (n = 518) | −0.065 ± 0.086 |
+| nfl-v3-auto-override (lookahead here) | 248–254–12 (49.4% ± 4.4) | +0.352 ± 0.081 | 43.8% (n = 514) | −0.072 ± 0.089 |
+| nfl-v3-blend | 1–0 (one 3+ gap) | – | – | −0.035 ± 0.180 |
+
+Accuracy in the same window (MAE vs the final score): Monday line spread 9.936 / total 10.540; nfl-v3 (bet-time rule)
+10.348 / 10.722; blend 9.947 / 10.543. Totals O/U 3+ at Monday: nfl-v3 223–199–5 (52.8% ± 4.8); blend has no 3+ gaps.
+
+**B. Close window** (2017–19, 2021–25 regular season, n = 2,127, graded at the nflverse close):
+
+| Version | ATS 3+ at close | Slope at close | Spread MAE |
+|---|---|---|---|
+| nfl-v3, actual starter (hindsight) | 393–368–15 (51.6% ± 3.6) | +0.080 ± 0.078 | 10.218 |
+| nfl-v3, bet-time starter rule | 410–404–16 (50.4% ± 3.4) | −0.064 ± 0.071 | 10.419 |
+| nfl-v3-auto-override | 403–398–16 (50.3% ± 3.5) | −0.071 ± 0.072 | 10.403 |
+
+On the 110 regular-season team-games where the auto-override fired (2020 out): spread MAE 12.052 (bet-time rule) →
+11.742 (auto-override) vs 11.582 with the actual starter: the suggestion closes ~2/3 of the gap to knowing the starter.
+ATS 3+ at the close on those games 34–28 / 27–22 / 29–24 (n too small to read).
+
+Per-season ATS 3+ at Monday: v3 actual 39–38, 35–37, 53–47, 32–36, 32–35, 58–43; v3 bet-time 34–41, 34–45, 55–46, 30–44,
+36–37, 60–44; auto-override 33–40, 34–44, 55–45, 29–44, 37–38, 60–43 (2019, 2021–25).
+
+**Reading (exploratory):** the auto-override is an accuracy fix where it fires (−0.31 MAE on those games, −0.016
+overall) with no betting signal; the blend shows v3's spread adds nothing to the Monday line and its total a little.
+Neither is nominated; both keep running as shadows.

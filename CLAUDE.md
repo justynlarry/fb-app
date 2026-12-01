@@ -420,6 +420,13 @@ Store times in UTC; display in the user's local time zone (`TZ` in `.env`).
   T-LOOK still needs timed lookahead lines (The Odds API history, paid, ask first).
   T-QB2 rejected 2026-11-16 (QB value from full careers, faded, draft-slot prior): miss 10.268 → 10.268 on
   2011–25, n=3,827. The simple QB adjustment already captures it; don't retry without new information.
+- **NFL challenger tiers + two shadows (2026-12-01; model-tests.md §12; Claude typed the code at the user's request,
+  rule unchanged):** shadow tier (paper, reported only, unlimited; can only nominate) and judged tier (≤ 2 per judging
+  season, frozen registration before week 0; nomination needs a 2016–25 backtest + one full shadow season). Shadows
+  `nfl-v3-auto-override` (suggested QB override when the model's starter is listed Out/Doubtful) and `nfl-v3-blend`
+  (w × v3 + (1 − w) × Monday open, w walk-forward; 2026 spread −0.017, total 0.155) in `cfb/nfl_shadows.py`, saved by
+  `paper.run_nfl`, checked by the 05:31 paper check (blend: only games with a Monday open). Live line, pick_log and
+  overrides untouched. Cap conflict with nfl-v3-ss (2027) is open for the user.
 - **NFL injury panel (built 2026-11-23; user typed 032, `cfb/nfl_injuries.py`, the worker job and the main.py part):**
   `032_nfl_injuries.sql` (one row per season, week, team, gsis_id; upserted, history kept); nflverse
   `injuries_{season}.csv` (free, nflverse refreshes it ~00:00 MT; no timestamps in the file). Worker job

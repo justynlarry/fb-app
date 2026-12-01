@@ -18,6 +18,7 @@ import pandas as pd
 from cfb import benchmark
 from cfb import model
 from cfb import nfl_model
+from cfb import nfl_shadows
 from cfb import paper_features
 from cfb.db import connect
 from cfb.status import job_run
@@ -47,8 +48,11 @@ def all_versions():
     return points_versions() + [benchmark.VERSION]
 
 
-# NFL (plan-2027 section 8.3): the champion's raw line (nfl-v3), nfl-v2 (reported) and nfl-v3-wk (judged 2027-28).
+# NFL (plan-2027 section 8.3; tiers in model-tests.md section 12): the champion's raw line (nfl-v3, the baseline),
+# nfl-v2 (shadow) and nfl-v3-wk (judged 2027-28).  These are point models with their own features.
 NFL_VERSIONS = ["nfl-v3", "nfl-v2", "nfl-v3-wk"]
+# Shadows built from nfl-v3's raw prediction each morning (cfb/nfl_shadows.py): saved and checked like the others.
+NFL_SHADOWS = list(nfl_shadows.SHADOWS)
 
 
 def nfl_versions():
@@ -57,7 +61,7 @@ def nfl_versions():
 
 
 def versions_for(league):
-    return nfl_versions() if league == "nfl" else all_versions()
+    return nfl_versions() + NFL_SHADOWS if league == "nfl" else all_versions()
 
 
 def save(games, version):
@@ -114,11 +118,22 @@ def nfl_frame(games):
 def run_nfl(season, rows=None):
     """Predict every NFL paper version for the season's upcoming games.  Returns ({version: games saved}, [errors])."""
     saved, errors = {}, []
+    v3 = None           # nfl-v3's raw prediction, the input of every shadow
     for version in nfl_versions():
         try:
             if rows is None:
                 rows = nfl_model.season_rows_through(season)
-            saved[version] = save(nfl_frame(nfl_model.upcoming_predictions(rows, season, version)), version)
+            games = nfl_model.upcoming_predictions(rows, season, version)
+            if version == nfl_model.MODEL_VERSION:
+                v3 = games
+            saved[version] = save(nfl_frame(games), version)
+        except Exception as err:
+            errors.append(f"{version}: {err!r}")
+    for version, make in nfl_shadows.SHADOWS.items():
+        try:
+            if v3 is None:
+                raise RuntimeError(f"no {nfl_model.MODEL_VERSION} prediction to build on")
+            saved[version] = save(nfl_frame(make(v3, season)), version)
         except Exception as err:
             errors.append(f"{version}: {err!r}")
     print(f"NFL paper models: {saved}" + (f", errors: {errors}" if errors else ""))
@@ -154,9 +169,17 @@ def health(season, league="cfb"):
     with connect() as conn:
         rows = conn.execute(HEALTH_SQL, {"season": season, "league": league, "live": live, "tz": TZ,
                                          "versions": versions_for(league)}).fetchall()
+        upcoming = [r[0] for r in conn.execute(
+            "SELECT id FROM games WHERE league = %s AND season = %s AND start_time > now()", (league, season)
+        ).fetchall()] if league == "nfl" else []
     out = []
     for version, rows_today, age, live in rows:
-        ok = rows_today > 0 and rows_today >= 0.9 * (live or 0)
+        expected = nfl_shadows.expected_rows(version, upcoming) if version in NFL_SHADOWS else None
+        if expected is None:
+            ok = rows_today > 0 and rows_today >= 0.9 * (live or 0)
+        else:           # the blend covers only games whose Monday open is saved (none at all is fine then)
+            ok = rows_today >= 0.9 * expected
+            live = expected
         out.append({"version": version, "rows_today": rows_today, "newest_age_seconds": age,
                     "live_upcoming": live, "ok": ok, "league": league})
     return out
