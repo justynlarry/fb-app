@@ -289,10 +289,13 @@
 {#- Bets people actually placed: the viewer's own and those of users who share their record (bets log) -#}
 {%- set bettors = bettors if bettors is defined else [] %}
 {%- set bets = bets if bets is defined else [] %}
+{%- set parlay_bettors = parlay_bettors if parlay_bettors is defined else [] %}
+{%- set parlays = parlays if parlays is defined else [] %}
 <details class="fold" open data-phone="closed">
 <summary><h2 class="section-title">Bets placed{{ ' (NFL)' if is_nfl }}{% if chosen %} · {{ week_label(chosen) }}{% endif %}</h2></summary>
 <p class="muted small">Real bets from the Bet button, at the price each person actually got. Shown: yours, and those of
   users who share their record (My bets → Settings). Notes stay private.</p>
+{%- if bettors or parlay_bettors %}
 {%- if bettors %}
 <div class="table-wrap">
   <table class="stats bettors cardify">
@@ -316,8 +319,22 @@
 <div class="table-wrap">
   <table class="stats bets results-bets cardify">
     <thead><tr><th>Game</th><th>Who</th><th>Bet</th><th>Book</th><th class="num">Stake</th><th>Result</th></tr></thead>
+    {#- Two groups under status bars (like the date bars on Scores / Predictions): Pending (soonest game first),
+         then Final (newest first, as the query returns them). -#}
+    {%- set pending_bets = bets|selectattr('outcome', 'none')|sort(attribute='start_time')|list %}
+    {%- set final_bets = bets|rejectattr('outcome', 'none')|list %}
     <tbody>
-      {%- for b in bets %}
+      {%- for group, label, rows in [('pending', 'Pending', pending_bets), ('final', 'Final', final_bets)] if rows %}
+      {%- set at_stake = rows|sum(attribute='stake') %}
+      {%- set net = rows|sum(attribute='profit') if group == 'final' else 0 %}
+      <tr class="status-break status-{{ group }}">
+        <th colspan="6" scope="colgroup">{{ label }}
+          <span class="status-count">· {{ rows|length }} {{ 'bet' if rows|length == 1 else 'bets' }}
+          {%- if group == 'pending' %} · {{ money(at_stake) }} at stake
+          {%- else %} · {{ money(net, true) }}{% endif %}</span>
+        </th>
+      </tr>
+      {%- for b in rows %}
       <tr>
         <td class="full">{{ team_name(b.away, b.league) }} at {{ team_name(b.home, b.league) }}
           <div class="muted small">{{ b.local_start.strftime('%a %b %-d, %-I:%M %p') }}</div></td>
@@ -334,9 +351,81 @@
         </td>
       </tr>
       {%- endfor %}
+      {%- endfor %}
     </tbody>
   </table>
 </div>
+{%- endif %}
+{%- endif %}
+
+{#- Parlays (2026-12-02): record per user, then the list under Pending / Final bars. A parlay shows on every league
+    tab that has one of its legs ("mixed" when it has both). main.py RESULTS_PARLAY_BETTORS_SQL / RESULTS_PARLAYS_SQL. -#}
+{%- if parlay_bettors %}
+<h3 class="sub-title" id="results-parlays">Parlays</h3>
+<div class="table-wrap">
+  <table class="stats bettors cardify">
+    <thead><tr><th>Who</th><th class="num">W–L–P</th><th class="num">Win %</th><th class="num">Profit</th><th class="num">ROI</th><th class="num">Pending</th></tr></thead>
+    <tbody>
+      {%- for u in parlay_bettors %}
+      {%- set decided = u.wins + u.losses %}
+      <tr>
+        <td class="label">{% if u.is_me %}<a href="/bets#parlays">{{ u.username }}</a> <span class="muted small">(you)</span>{% else %}<a href="/bets?user={{ u.username|urlencode }}#parlays">{{ u.username }}</a>{% endif %}</td>
+        <td class="num" data-label="W–L–P">{{ u.wins }}–{{ u.losses }}{% if u.pushes %}–{{ u.pushes }}{% endif %}</td>
+        <td class="num" data-label="Win %">{{ '%.1f%%'|format(100 * u.wins / decided) if decided else '–' }}</td>
+        <td class="num money {{ 'pos' if u.profit|float > 0 else ('neg' if u.profit|float < 0) }}" data-label="Profit">{{ money(u.profit, true) if (decided or u.pushes) else '–' }}</td>
+        <td class="num" data-label="ROI">{{ '%+.1f%%'|format(100 * u.profit|float / u.risked|float) if u.risked|float > 0 else '–' }}</td>
+        <td class="num" data-label="Pending">{{ u.pending or '' }}</td>
+      </tr>
+      {%- endfor %}
+    </tbody>
+  </table>
+</div>
+{%- if parlays %}
+{%- set pp_pending = parlays|selectattr('outcome', 'none')|sort(attribute='first_kickoff')|list %}
+{%- set pp_final = parlays|rejectattr('outcome', 'none')|list %}
+<div class="table-wrap">
+  <table class="stats bets results-bets results-parlays cardify">
+    <thead><tr><th>Parlay</th><th>Who</th><th>Legs</th><th>Book</th><th class="num">Stake</th><th>Result</th></tr></thead>
+    <tbody>
+      {%- for group, label, rows in [('pending', 'Pending', pp_pending), ('final', 'Final', pp_final)] if rows %}
+      <tr class="status-break status-{{ group }}">
+        <th colspan="6" scope="colgroup">{{ label }}
+          <span class="status-count">· {{ rows|length }} {{ 'parlay' if rows|length == 1 else 'parlays' }}
+          {%- if group == 'pending' %} · {{ money(rows|sum(attribute='stake')) }} at stake
+          {%- else %} · {{ money(rows|sum(attribute='profit'), true) }}{% endif %}</span>
+        </th>
+      </tr>
+      {%- for p in rows %}
+      {%- set dec = (p.price / 100.0) if p.price > 0 else (100.0 / -p.price) %}
+      <tr>
+        <td class="full"><strong>{{ p.leg_count }}-leg</strong> <span class="price">{{ '%+d'|format(p.price) }}</span>
+          {%- if p.same_game %} <span class="chip chip-neutral" title="Two or more legs from one game">SGP</span>{% endif %}
+          {%- if p.leagues|length > 1 %} <span class="chip chip-neutral" title="Has college and NFL legs: shown on both tabs">mixed</span>{% endif %}
+          {%- if p.logged_after_kickoff %} <span class="late-tag" title="Saved after its first game had started">logged after kickoff</span>{% endif %}
+          <div class="muted small">{{ p.local_start.strftime('%a %b %-d, %-I:%M %p') }}</div></td>
+        <td data-label="Who">{{ p.username }}</td>
+        <td class="full parlay-legs-cell" data-label="Legs">
+          {%- for leg in p.legs %}
+          <div class="leg-{{ leg.outcome or 'pending' }}"><span class="leg-mark" title="{{ leg.outcome|capitalize if leg.outcome else 'Not played yet' }}">{{ {'win': '✓', 'loss': '✗', 'push': '–'}.get(leg.outcome, '•') }}</span>
+            {{ bet_text(leg) }} <span class="muted small">{{ '%+d'|format(leg.price) }}{{ ' · NFL' if leg.league == 'nfl' and p.leagues|length > 1 }}</span></div>
+          {%- endfor %}
+        </td>
+        <td data-label="Book">{{ p.book }}</td>
+        <td class="num" data-label="Stake">{{ money(p.stake) }}</td>
+        <td class="full" data-label="Result">
+          {%- if p.outcome %}<span class="outcome {{ p.outcome }}">{{ p.outcome[0]|upper }}</span>
+            <span class="money {{ 'pos' if p.profit|float > 0 else ('neg' if p.profit|float < 0) }}"
+                  {%- if p.profit_estimated %} title="Same-game parlay with a pushed leg: the book reprices these its own way, so this is our estimate"{% endif %}>
+              {{- '≈ ' if p.profit_estimated }}{{ money(p.profit, true) }}</span>
+          {%- else %}<span class="muted">{{ p.legs_won }} of {{ p.leg_count }} won · to win {{ money(p.stake|float * dec) }}</span>{% endif -%}
+        </td>
+      </tr>
+      {%- endfor %}
+      {%- endfor %}
+    </tbody>
+  </table>
+</div>
+{%- endif %}
 {%- endif %}
 {%- else %}
 <p class="muted small">No {{ 'NFL ' if is_nfl }}bets to show yet{{ '' if is_nfl else '' }}. Log one with the Bet button on the

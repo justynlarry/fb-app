@@ -1250,14 +1250,51 @@ ORDER BY r.start_time DESC, r.id DESC
 """
 
 
-# Weeks with at least one bet by this user, for the My bets week picker
+# Weeks with at least one bet or parlay leg by this user, for the My bets week picker
 BET_WEEKS_SQL = """
-SELECT r.league, g.season, g.week, g.season_type, min(r.start_time) AS first_kickoff
-FROM bet_results r
+SELECT g.league, g.season, g.week, g.season_type, min(g.start_time) AS first_kickoff
+FROM games g
+WHERE g.id IN (
+    SELECT game_id FROM bet_results WHERE user_id = %(user_id)s
+    UNION
+    SELECT l.game_id
+    FROM parlay_legs l
+    JOIN parlays p ON p.id = l.parlay_id
+    WHERE p.user_id = %(user_id)s
+      AND p.removed_at IS NULL
+)
+GROUP BY g.league, g.season, g.week, g.season_type
+ORDER BY min(g.start_time) DESC
+"""
+
+
+# One user's parlays, graded (parlay_results view, 048); with a week chosen, parlays with any leg in that week
+PARLAYS_SQL = """
+SELECT id, price, book, stake, note, created_at, logged_after_kickoff,
+       leg_count, legs_won, legs_lost, legs_pushed, legs_pending, same_game,
+       first_kickoff, last_kickoff, outcome, profit, profit_estimated
+FROM parlay_results
+WHERE user_id = %(user_id)s
+  AND (%(game_ids)s::int[] IS NULL
+       OR EXISTS (SELECT 1
+                  FROM parlay_legs l
+                  WHERE l.parlay_id = parlay_results.id
+                    AND l.game_id = ANY(%(game_ids)s::int[])))
+ORDER BY first_kickoff DESC, id DESC
+"""
+
+
+# The legs of those parlays, with team names, in kickoff order
+PARLAY_LEGS_SQL = """
+SELECT r.parlay_id, r.bet_type, r.side, r.line, r.price, r.outcome,
+       r.league, r.start_time, r.home_points, r.away_points,
+       h.school AS home, a.school AS away
+FROM parlay_leg_results r
 JOIN games g ON g.id = r.game_id
-WHERE r.user_id = %(user_id)s
-GROUP BY r.league, g.season, g.week, g.season_type
-ORDER BY min(r.start_time) DESC
+JOIN teams h ON h.id = g.home_id
+JOIN teams a ON a.id = g.away_id
+WHERE r.parlay_id = ANY(%(parlay_ids)s)
+ORDER BY r.parlay_id, r.start_time, r.id
 """
 
 
@@ -1273,6 +1310,27 @@ JOIN teams a ON a.id = g.away_id
 WHERE r.user_id = %(user_id)s
   AND r.game_id = ANY(%(game_ids)s::int[])
 ORDER BY r.created_at
+"""
+
+# The viewer's parlay legs on the games shown (scores page, game page), numbered in kickoff order within each
+# parlay ("leg 2 of 3"), with the whole parlay's standing
+SCORE_PARLAY_LEGS_SQL = """
+SELECT l.game_id, l.parlay_id, l.leg_number, l.bet_type, l.side, l.line, l.price, l.outcome, l.league,
+       p.leg_count, p.legs_won, p.price AS parlay_price, p.stake, p.book,
+       p.outcome AS parlay_outcome, p.profit,
+       h.school AS home, a.school AS away
+FROM (
+    SELECT r.*,
+           row_number() OVER (PARTITION BY r.parlay_id ORDER BY r.start_time, r.id) AS leg_number
+    FROM parlay_leg_results r
+) l
+JOIN parlay_results p ON p.id = l.parlay_id
+JOIN games g ON g.id = l.game_id
+JOIN teams h ON h.id = g.home_id
+JOIN teams a ON a.id = g.away_id
+WHERE p.user_id = %(user_id)s
+  AND l.game_id = ANY(%(game_ids)s::int[])
+ORDER BY p.id, l.leg_number
 """
 
 
@@ -1328,6 +1386,48 @@ WHERE r.league = %(league)s
            ELSE r.game_id = ANY(%(game_ids)s::int[]) END
 ORDER BY r.start_time DESC, lower(u.username)
 """
+
+# Parlay record per user on the Results page: the viewer's own and those of users who share their record.
+# A parlay counts on every league tab that has one of its legs; with a week chosen, if any leg is in that week.
+RESULTS_PARLAY_BETTORS_SQL = """
+SELECT u.username,
+       u.id = %(me)s AS is_me,
+       count(*) FILTER (WHERE r.outcome = 'win')  AS wins,
+       count(*) FILTER (WHERE r.outcome = 'loss') AS losses,
+       count(*) FILTER (WHERE r.outcome = 'push') AS pushes,
+       count(*) FILTER (WHERE r.outcome IS NULL)  AS pending,
+       coalesce(sum(r.stake) FILTER (WHERE r.outcome IS NOT NULL), 0) AS risked,
+       coalesce(sum(r.profit), 0) AS profit
+FROM parlay_results r
+JOIN users u ON u.id = r.user_id
+WHERE %(league)s = ANY(r.leagues)
+  AND (u.id = %(me)s OR (u.share_bets AND u.active))
+  AND (%(game_ids)s::int[] IS NULL
+       OR EXISTS (SELECT 1
+                  FROM parlay_legs l
+                  WHERE l.parlay_id = r.id
+                    AND l.game_id = ANY(%(game_ids)s::int[])))
+GROUP BY u.id, u.username
+ORDER BY u.id <> %(me)s, lower(u.username)
+"""
+
+
+# The same users' parlays: last 3 weeks (by last leg) or, with a week chosen, any leg in that week; newest first
+RESULTS_PARLAYS_SQL = """
+SELECT r.id, u.username, r.price, r.book, r.stake, r.leg_count, r.legs_won, r.same_game, r.leagues,
+       r.first_kickoff, r.logged_after_kickoff, r.outcome, r.profit, r.profit_estimated
+FROM parlay_results r
+JOIN users u ON u.id = r.user_id
+WHERE %(league)s = ANY(r.leagues)
+  AND (u.id = %(me)s OR (u.share_bets AND u.active))
+  AND CASE WHEN %(game_ids)s::int[] IS NULL THEN r.last_kickoff > now() - interval '21 days'
+           ELSE EXISTS (SELECT 1
+                        FROM parlay_legs l
+                        WHERE l.parlay_id = r.id
+                          AND l.game_id = ANY(%(game_ids)s::int[])) END
+ORDER BY r.first_kickoff DESC, lower(u.username)
+"""
+
 
 # Every pick-rule change (settings_log), newest first, for the Results page.  %(keys)s = settings.RULE_KEYS.
 RULE_CHANGES_SQL = """
@@ -1601,6 +1701,34 @@ BET_SIDES = {
     "total": ("over", "under"),
     "moneyline": ("home", "away"),
 }
+
+
+class ParlayLegIn(BaseModel):
+    """One leg of a parlay: like a straight bet, but book and stake belong to the whole ticket."""
+    game_id: int
+    bet_type: Literal["spread", "total", "moneyline"]
+    side: Literal["home", "away", "over", "under"]
+    line: float | None = Field(default=None, ge=-100, le=200)
+    price: int = Field(ge=-10000, le=10000)
+
+
+class ParlayIn(BaseModel):
+    """What the parlay slip sends: 2 to 12 legs, plus the ticket's price, book and stake."""
+    legs: list[ParlayLegIn] = Field(min_length=2, max_length=12)
+    price: int = Field(ge=-10000, le=100000)
+    book: str = Field(min_length=1, max_length=40)
+    stake: Decimal = Field(gt=0, max_digits=10, decimal_places=2)
+    note: str = Field(default="", max_length=200)
+
+
+def check_bet(bet_type: str, side: str, line: float | None, price: int) -> None:
+    """Refuse a bet (or parlay leg) whose side, line or price doesn't fit its bet type."""
+    if side not in BET_SIDES[bet_type]:
+        raise HTTPException(status_code=400, detail="That side doesn't go with that bet type.")
+    if (line is None) != (bet_type == "moneyline"):
+        raise HTTPException(status_code=400, detail="Spreads and totals need a line; moneylines don't.")
+    if -100 < price < 100:
+        raise HTTPException(status_code=400, detail="Price must be American odds, like -110 or +150.")
 
 
 class BetSettingsIn(BaseModel):
@@ -1932,14 +2060,27 @@ def score_games(league, season=None, week=None, season_type="regular", tz=LOCAL_
 
 
 def add_my_bets(games, user_id):
-    """Attach the viewer's own bets to each game as g["bets"] (a list, often empty)."""
+    """Attach the viewer's own bets and parlay legs to each game as g["bets"] and g["parlay_legs"] (lists, often empty)."""
     game_ids = [g["game_id"] for g in games]
+    params = {"user_id": user_id, "game_ids": game_ids}
     with connect() as conn:
         conn.row_factory = dict_row
-        rows = conn.execute(SCORE_BETS_SQL, {"user_id": user_id, "game_ids": game_ids}).fetchall()
+        rows = conn.execute(SCORE_BETS_SQL, params).fetchall()
+        legs = conn.execute(SCORE_PARLAY_LEGS_SQL, params).fetchall()
     for g in games:
         g["bets"] = [b for b in rows if b["game_id"] == g["game_id"]]
+        g["parlay_legs"] = [l for l in legs if l["game_id"] == g["game_id"]]
 
+
+def attach_parlay_legs(parlays, legs, tz):
+    """Give each parlay its own list of legs (p["legs"], kickoff order) and its first kickoff in local time."""
+    by_id = {p["id"]: p for p in parlays}
+    for p in parlays:
+        p["legs"] = []
+        p["local_start"] = p["first_kickoff"].astimezone(tz)
+    for leg in legs:
+        leg["local_start"] = leg["start_time"].astimezone(tz)
+        by_id[leg["parlay_id"]]["legs"].append(leg)
 
 
 @app.get("/login")
@@ -2638,10 +2779,16 @@ def results_page(request: Request, league: str = "cfb", season: int | None = Non
         params = {"league": league, "me": request.state.user["id"], "game_ids": game_ids}
         bettors = conn.execute(RESULTS_BETTORS_SQL, params).fetchall()
         bets = conn.execute(RESULTS_BETS_SQL, params).fetchall()
+        parlay_bettors = conn.execute(RESULTS_PARLAY_BETTORS_SQL, params).fetchall()
+        parlays = conn.execute(RESULTS_PARLAYS_SQL, params).fetchall()
+        legs = conn.execute(
+            PARLAY_LEGS_SQL, {"parlay_ids": [p["id"] for p in parlays]}
+        ).fetchall()
     for r in recent:
         r["local_start"] = r["start_time"].astimezone(viewer_tz(request))
     for b in bets:
         b["local_start"] = b["start_time"].astimezone(viewer_tz(request))
+    attach_parlay_legs(parlays, legs, viewer_tz(request))
     return templates.TemplateResponse(
         request,
         "results.html",
@@ -2649,6 +2796,7 @@ def results_page(request: Request, league: str = "cfb", season: int | None = Non
          "active": "results", "league": league,
          "rules": app_settings.get_all(), "rule_changes": rule_changes,
          "bettors": bettors, "bets": bets, "bettable": bettable,
+         "parlay_bettors": parlay_bettors, "parlays": parlays,
          "bowls": bowls, "bowls_bettable": bowls_bettable,
          "weeks": weeks, "chosen": chosen,
          "matchups": matchups},
@@ -2702,15 +2850,20 @@ def bets_page(request: Request, user: str | None = None, league: str | None = No
         params = {"user_id": owner["id"], "game_ids": game_ids}
         summary = conn.execute(BET_SUMMARY_SQL, params).fetchall()
         bets = conn.execute(BETS_SQL, params).fetchall()
+        parlays = conn.execute(PARLAYS_SQL, params).fetchall()
+        legs = conn.execute(
+            PARLAY_LEGS_SQL, {"parlay_ids": [p["id"] for p in parlays]}
+        ).fetchall()
 
     for b in bets:
         b["local_start"] = b["start_time"].astimezone(viewer_tz(request))
+    attach_parlay_legs(parlays, legs, viewer_tz(request))
     return templates.TemplateResponse(
         request,
         "bets.html",
         {"owner": owner, "is_me": owner["id"] == me["id"], "settings": settings,
          "sharing": sharing, "summary": summary, "bets": bets, "active": "bets",
-         "weeks": weeks, "chosen": chosen},
+         "weeks": weeks, "chosen": chosen, "parlays": parlays},
     )
 
 
@@ -2841,6 +2994,72 @@ def remove_bet(request: Request, bet_id: int):
     if removed == 0:
         raise HTTPException(status_code=404, detail="No bet of yours that can still be removed.")
     return {"removed": bet_id}
+
+
+@app.post("/api/parlays")
+def add_parlay(request: Request, parlay: ParlayIn):
+    """Save one parlay (the ticket and its legs) for the logged-in user."""
+    for leg in parlay.legs:
+        check_bet(leg.bet_type, leg.side, leg.line, leg.price)
+    if -100 < parlay.price < 100:
+        raise HTTPException(status_code=400, detail="Price must be American odds, like +264.")
+    keys = [(leg.game_id, leg.bet_type) for leg in parlay.legs]
+    if len(set(keys)) < len(keys):
+        raise HTTPException(status_code=400, detail="The same game and bet type is on the slip twice.")
+
+    game_ids = list({leg.game_id for leg in parlay.legs})
+    with connect() as conn:
+        found = conn.execute(
+            "SELECT count(*) FROM games WHERE id = ANY(%(ids)s)", {"ids": game_ids}
+        ).fetchone()[0]
+        if found != len(game_ids):
+            raise HTTPException(status_code=404, detail="One of those games doesn't exist.")
+
+        parlay_id = conn.execute(
+            """
+            INSERT INTO parlays (user_id, price, book, stake, note)
+            VALUES (%(user_id)s, %(price)s, %(book)s, %(stake)s, %(note)s)
+            RETURNING id
+            """,
+            {"user_id": request.state.user["id"], "price": parlay.price, "book": parlay.book.strip(),
+             "stake": parlay.stake, "note": parlay.note.strip() or None},
+        ).fetchone()[0]
+
+        for leg in parlay.legs:
+            conn.execute(
+                """
+                INSERT INTO parlay_legs (parlay_id, game_id, bet_type, side, line, price)
+                VALUES (%(parlay_id)s, %(game_id)s, %(bet_type)s, %(side)s, %(line)s, %(price)s)
+                """,
+                {"parlay_id": parlay_id, **leg.model_dump()},
+            )
+    return {"id": parlay_id}
+
+
+@app.post("/api/parlays/{parlay_id}/remove")
+def remove_parlay(request: Request, parlay_id: int):
+    """Remove one of your own parlays before its first leg kicks off (the rows are kept for history)."""
+    with connect() as conn:
+        removed = conn.execute(
+            """
+            UPDATE parlays p
+            SET removed_at = now()
+            WHERE p.id = %(parlay_id)s
+              AND p.user_id = %(user_id)s
+              AND p.removed_at IS NULL
+              AND NOT EXISTS (
+                  SELECT 1
+                  FROM parlay_legs l
+                  JOIN games g ON g.id = l.game_id
+                  WHERE l.parlay_id = p.id
+                    AND g.start_time <= now()
+              )
+            """,
+            {"parlay_id": parlay_id, "user_id": request.state.user["id"]},
+        ).rowcount
+    if removed == 0:
+        raise HTTPException(status_code=404, detail="No parlay of yours that can still be removed.")
+    return {"removed": parlay_id}
 
 
 @app.post("/api/bets/settings")

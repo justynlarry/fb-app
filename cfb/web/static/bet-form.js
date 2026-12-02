@@ -1,6 +1,7 @@
 // The "Bet" form on the predictions pages.  A row's Bet button opens the dialog prefilled with
 // that game's line, our side and the best price we saw; the user edits and saves to /api/bets.
 // Lines are typed for the side bet on (+3.5); spreads are saved as the HOME team's number.
+// "Add to parlay" sends the leg to the parlay slip (static/parlay-slip.js) instead of saving it.
 (function () {
   var dialog = document.getElementById("bet-dialog");
   if (!dialog || typeof dialog.showModal !== "function") return;
@@ -77,6 +78,28 @@
     });
   });
   el("bet-cancel").addEventListener("click", function () { dialog.close(); });
+
+  // "Add to parlay": checks side / line / price only (book and stake go on the parlay slip), then hands the leg
+  // to static/parlay-slip.js through a "parlay:add" event.  Same convention as straight bets: spreads are sent
+  // as the HOME team's number.
+  el("bet-to-parlay").addEventListener("click", function () {
+    var t = betType(), s = side(), l = num(line.value), p = num(price.value);
+    if (!s) return show("Pick a side.", true);
+    if (t !== "moneyline" && l === null) return show(t === "total" ? "Enter the total." : "Enter the line, like +3.5.", true);
+    if (p === null || Math.abs(p) < 100 || p !== Math.round(p)) return show("Price must be American odds, like -110 or +150.", true);
+    var team = s === "home" ? game.home : game.away;
+    var label = t === "total" ? (s === "over" ? "Over " : "Under ") + l
+              : t === "spread" ? team + " " + (l === 0 ? "PK" : signed(l))
+              : team + " ML";
+    var leg = { game_id: parseInt(game.game, 10), league: game.league, away: game.away, home: game.home,
+                bet_type: t, side: s, line: t === "moneyline" ? null : (t === "spread" && s === "away" ? -l : l),
+                price: p, label: label };
+    var detail = { leg: leg, error: null };
+    document.dispatchEvent(new CustomEvent("parlay:add", { detail: detail }));
+    if (detail.error) return show(detail.error, true);
+    show("Added to the parlay slip.");
+    setTimeout(function () { dialog.close(); }, 700);
+  });
 
   form.addEventListener("submit", function (e) {
     e.preventDefault();

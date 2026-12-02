@@ -568,10 +568,33 @@ body.full main { max-width: none; padding: 1rem 1.5rem; }
 .tier-info { background: transparent; color: var(--muted); border: 1px solid var(--border); }
 .pick-main { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.15rem 0.5rem; }
 .pick-total { margin-top: 0.3rem; color: var(--muted); }
-/* O/U 3+ off the market: green bubble so it stands out from the grey leans */
-.pick-total.bet { display: inline-block; padding: 0.15rem 0.5rem; border-radius: 999px;
-  background: var(--toward-bg); color: var(--toward); border: 1px solid var(--toward); }
+/* O/U 3+ off the market: green text so it stands out from the grey leans (was a bubble that wrapped; 2026-12-02) */
+.pick-total.bet { color: var(--toward); }
 .pick-total.bet .tier-info { color: var(--toward); border-color: var(--toward); }
+.pick-total.bet .rate { font-weight: 400; }
+
+/* Pick cell lines (2026-12-02): main line, the numbers behind it, then flags */
+.predictions td.pick { min-width: 19.5rem; }
+.predictions .rate, .predictions .pick .book { white-space: nowrap; }
+.predictions td.team .record { white-space: nowrap; }
+.pick-meta { margin-top: 0.15rem; }
+.pick-meta .rate { font-size: 1em; }
+.pick-flags { display: flex; flex-wrap: wrap; gap: 0.3rem; margin-top: 0.3rem; }
+a.news-flag { text-decoration: none; cursor: pointer; }
+a.news-flag:hover { background: var(--caution); color: var(--surface); }
+
+/* Kickoff cell: Details / Adjust / Bet on their own quiet line under the time */
+.predictions td.kickoff .row-actions { margin-top: 0.15rem; white-space: nowrap; }
+.predictions td.kickoff .row-actions .adjust-link:first-child { margin-left: 0; }
+
+/* Weather: ordinary forecasts stay quiet so the ⚠ ones stand out */
+.predictions td.weather.calm { color: var(--muted); }
+
+/* "How to read this page" (the legend, folded) */
+.legend-fold { margin-top: 0.75rem; }
+.legend-fold > summary { cursor: pointer; color: var(--muted); font-size: 0.85rem; width: fit-content; }
+.legend-fold > summary:hover { color: var(--text); }
+.legend-fold[open] > summary { margin-bottom: 0.25rem; }
 /* One-off reminder banner (predictions page) */
 .reminder { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.75rem; margin: 0 0 0.75rem;
   padding: 0.6rem 0.9rem; border: 1px solid var(--caution); border-radius: 6px;
@@ -902,6 +925,50 @@ body.full main { max-width: none; padding: 1rem 1.5rem; }
 .bet-form [hidden] { display: none; }
 .field input[type="number"]#bet-stake { width: 100%; }
 @media (max-width: 480px) { .bet-form { grid-template-columns: 1fr; } }
+
+/* Parlay slip (static/parlay-slip.js, 2026-12-02): a bar pinned to the bottom right; opens upward */
+.parlay-slip {
+  position: fixed;
+  right: 1rem;
+  bottom: 1rem;
+  z-index: 50;
+  width: min(24rem, calc(100% - 2rem));
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.25);
+}
+.parlay-slip[hidden] { display: none; }
+.parlay-bar {
+  display: flex; align-items: center; gap: 0.6rem; width: 100%;
+  padding: 0.6rem 0.9rem; border: 0; border-radius: 10px;
+  background: var(--pick); color: var(--surface); font: inherit; font-weight: 600; cursor: pointer; text-align: left;
+}
+.parlay-slip.open .parlay-bar { border-radius: 10px 10px 0 0; }
+.parlay-bar-title { text-transform: uppercase; letter-spacing: 0.04em; font-size: 0.8rem; }
+.parlay-caret { margin-left: auto; transition: transform 0.15s; }
+.parlay-slip.open .parlay-caret { transform: rotate(180deg); }
+.parlay-body { padding: 0.75rem 0.9rem 0.9rem; max-height: min(70vh, 34rem); overflow: auto; }
+.parlay-body[hidden] { display: none; }
+.parlay-legs { list-style: none; margin: 0 0 0.6rem; padding: 0; }
+.parlay-legs li {
+  display: grid; grid-template-columns: 1fr 4.5rem auto; align-items: center; gap: 0.5rem;
+  padding: 0.4rem 0; border-bottom: 1px solid var(--border);
+}
+.parlay-leg-price { width: 100%; font: inherit; font-variant-numeric: tabular-nums; padding: 0.2rem 0.35rem;
+  border: 1px solid var(--border); border-radius: 4px; background: var(--surface); color: var(--text); }
+.parlay-remove { text-decoration: none; font-size: 1rem; padding: 0 0.2rem; }
+.parlay-sgp { margin: 0 0 0.6rem; }
+.parlay-fields { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0.6rem; }
+.parlay-fields .parlay-wide { grid-column: 1 / -1; }
+.parlay-fields input { width: 100%; }
+#parlay-payout { margin: 0.5rem 0; font-variant-numeric: tabular-nums; }
+#parlay-payout:empty { display: none; }
+@media (max-width: 480px) {
+  .parlay-slip { right: 0.5rem; bottom: 0.5rem; width: calc(100% - 1rem); }
+  .parlay-fields { grid-template-columns: 1fr 1fr; }
+}
 .late-tag {
   display: inline-block;
   padding: 0 0.35em;
@@ -1099,6 +1166,68 @@ a.team-link:hover, a.team-link:focus-visible { text-decoration: underline; }
 :root[data-theme="dark"] .predictions { --day-green: #1f5c3a; --day-green-text: #e7f6ee; }
 .predictions tr.day-break th { background: var(--day-green); color: var(--day-green-text); border-top-color: transparent; }
 
+/* ---------- Results "Bets placed": Pending / Final bars (2026-12-02), styled like the date bars ----------
+   Final = the predictions page's green day bar; Pending = amber (the caution colours, text 4.5:1+ both themes). */
+.results-bets { --day-green: #137a3e; --day-green-text: #ffffff; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .results-bets { --day-green: #1f5c3a; --day-green-text: #e7f6ee; }
+}
+:root[data-theme="dark"] .results-bets { --day-green: #1f5c3a; --day-green-text: #e7f6ee; }
+.results-bets tr.status-break th {
+  padding: 0.5rem 0.75rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-transform: none;
+  letter-spacing: 0.01em;
+  text-align: left;
+  border-top: 1px solid var(--border);
+}
+.results-bets tr.status-final th { background: var(--day-green); color: var(--day-green-text); border-top-color: transparent; }
+.results-bets tr.status-pending th { background: var(--caution-bg); color: var(--caution); border-top: 1px solid var(--caution); }
+.results-bets .status-count { font-weight: 400; font-variant-numeric: tabular-nums; }
+.results-parlays .parlay-legs-cell { white-space: normal; }
+.results-parlays .parlay-legs-cell .leg-mark { display: inline-block; width: 1.1em; }
+@media (max-width: 900px) {
+  table.results-bets.cardify tbody tr.status-break { display: block; padding: 0; margin: 0.9rem 0 0.45rem; border: 0; background: none; }
+  table.results-bets.cardify tbody tr.status-break:first-child { margin-top: 0; }
+  table.results-bets.cardify tr.status-break th { display: block; border-radius: 6px; }
+}
+
+/* ---------- My bets: parlay cards (2026-12-02) ----------
+   Pending / Final bars use the same colours as Results "Bets placed". */
+.parlay-list { --day-green: #137a3e; --day-green-text: #ffffff; display: grid; gap: 0.6rem; margin-bottom: 0.75rem; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .parlay-list { --day-green: #1f5c3a; --day-green-text: #e7f6ee; }
+}
+:root[data-theme="dark"] .parlay-list { --day-green: #1f5c3a; --day-green-text: #e7f6ee; }
+.status-bar { padding: 0.5rem 0.75rem; border-radius: 6px; font-size: 0.8rem; font-weight: 700; margin-top: 0.4rem; }
+.status-bar.status-final { background: var(--day-green); color: var(--day-green-text); }
+.status-bar.status-pending { background: var(--caution-bg); color: var(--caution); border: 1px solid var(--caution); }
+.status-bar .status-count { font-weight: 400; }
+.parlay-card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 0.7rem 0.9rem;
+  border-left: 4px solid var(--border); }
+.parlay-card.win { border-left-color: var(--toward); }
+.parlay-card.loss { border-left-color: var(--against); }
+.parlay-card.pending { border-left-color: var(--caution); }
+.parlay-card-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0.3rem 1rem; }
+.parlay-card-head .price { font-weight: 600; font-variant-numeric: tabular-nums; margin-left: 0.25rem; }
+.parlay-result { text-align: right; font-variant-numeric: tabular-nums; }
+.parlay-leg-list { list-style: none; margin: 0.5rem 0 0; padding: 0; }
+.parlay-leg-list li { display: grid; grid-template-columns: 1.4rem minmax(0, 14rem) 1fr; gap: 0 0.6rem; align-items: baseline;
+  padding: 0.3rem 0; border-top: 1px solid var(--border); }
+.leg-mark { font-weight: 700; text-align: center; }
+.leg-win .leg-mark { color: var(--toward); }
+.leg-loss .leg-mark { color: var(--against); }
+.leg-push .leg-mark, .leg-pending .leg-mark { color: var(--muted); }
+.leg-bet .price { font-size: 0.85em; font-variant-numeric: tabular-nums; }
+.parlay-card-foot { display: flex; justify-content: space-between; gap: 1rem; margin-top: 0.4rem; }
+.parlay-card-foot .remove-bet { margin-left: auto; }
+@media (max-width: 560px) {
+  .parlay-leg-list li { grid-template-columns: 1.4rem 1fr; }
+  .parlay-leg-list .leg-game { grid-column: 2; }
+  .parlay-result { text-align: left; }
+}
+
 /* ---------- Phone cards for plain tables (2026-12-01): Admin and Results ----------
    A table with class "cardify" turns into one card per row at 900px and below. Each cell shows its
    data-label above the value; td.full and td.label (the row's name) take the whole card width.
@@ -1198,6 +1327,11 @@ a.team-link:hover, a.team-link:focus-visible { text-decoration: underline; }
   color: var(--pick); border: 1px solid currentColor; border-radius: 3px; padding: 0 0.3em;
 }
 .my-bet-result { margin-left: auto; }
+.my-bet-tag.parlay-tag { color: var(--caution); }      /* parlay legs: amber tag, straight bets keep blue */
+.leg-mark.leg-win { color: var(--toward); }
+.leg-mark.leg-loss { color: var(--against); }
+.leg-mark.leg-push { color: var(--muted); }
+.my-leg a { color: inherit; }
 /* Phones: the strip hangs under its game card */
 @media (max-width: 900px) {
   .scores:not(.predictions) tr[class^="state-"]:has(+ tr.my-bets) {
@@ -1558,32 +1692,34 @@ body.login-page { background: #1d3a27; }
    Header = the login page's #1d3a27 (light) / a deeper #132a1b (dark).  On #1d3a27: header text 11.6:1, gold 7.0:1,
    nav-green underline 5.9:1.  Dark mode's charcoal greys become very dark greens; every dark-mode text colour keeps
    4.9:1+ on the new day bars and 5.4:1+ on cards (muted 6.4:1 on cards, 7.0:1 on the page).  Light mode's page and cards
-   are unchanged.  To revert: delete this block and the two theme-color metas' new values in base.html. */
+   are unchanged.  To revert: delete this block and the two theme-color metas' new values in base.html.
+   2026-12-02 (user): dark-mode page, cards and rows taken darker, toward black-green (was bg #0f1712, surface #16211a,
+   border #26352b, day #1d2a21, rows 22 33 26); the header stays #132a1b. */
 :root { --header-bg: #1d3a27; }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --header-bg: #132a1b;
-    --bg: #0f1712;
-    --surface: #16211a;
-    --border: #26352b;
-    --day-bg: #1d2a21;
-    --neutral-bg: #233229;
-    --pip-off: #34443a;
-    --rank-text: #0f1712;
+    --bg: #080c09;
+    --surface: #0f1611;
+    --border: #1f2b23;
+    --day-bg: #152018;
+    --neutral-bg: #1b271f;
+    --pip-off: #2e3d33;
+    --rank-text: #080c09;
   }
-  :root:not([data-theme="light"]) .scores-wrap { --row-rgb: 22 33 26; }
+  :root:not([data-theme="light"]) .scores-wrap { --row-rgb: 15 22 17; }
 }
 :root[data-theme="dark"] {
   --header-bg: #132a1b;
-  --bg: #0f1712;
-  --surface: #16211a;
-  --border: #26352b;
-  --day-bg: #1d2a21;
-  --neutral-bg: #233229;
-  --pip-off: #34443a;
-  --rank-text: #0f1712;
+  --bg: #080c09;
+  --surface: #0f1611;
+  --border: #1f2b23;
+  --day-bg: #152018;
+  --neutral-bg: #1b271f;
+  --pip-off: #2e3d33;
+  --rank-text: #080c09;
 }
-:root[data-theme="dark"] .scores-wrap { --row-rgb: 22 33 26; }
+:root[data-theme="dark"] .scores-wrap { --row-rgb: 15 22 17; }
 
 /* ---------- Bowls & Playoff page (2026-12-02): bowls.html ----------
    CFP rounds as columns (cards spread out vertically so later rounds sit between the games that feed them), bowls as a

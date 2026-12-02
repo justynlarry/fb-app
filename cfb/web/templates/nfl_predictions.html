@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import tz_label %}
+{% from "_macros.html" import tz_label, rate_text %}
 {% from "_macros.html" import team_cell, line_text, bet_dialog, qb_status_badge,
     market_line_cell, market_total_cell, weather_cell, kickoff_cell, pick_cell %}
 {% block title %}NFL Predictions{% endblock %}
@@ -156,11 +156,14 @@
   </table>
 </div>
 
+<details class="legend-fold" id="legend-fold">
+<summary>How to read this page</summary>
 <div class="legend market show-market">
   <p class="muted small">
     <span class="tier tier-play">Play</span> our line is {{ '%g'|format(rules.play_gap) }}+ points off the market line (rows in blue, darker at 5+).
     <span class="news-flag">Check news</span> 5+ apart: usually a QB or injury change the model doesn't have.
-    <span class="tier tier-pass">Pass</span> under {{ '%g'|format(rules.play_gap) }} points.
+    <span class="tier tier-pass">Pass</span> under {{ '%g'|format(rules.play_gap) }} points
+    {%- if pick_rates is defined and pick_rates.get('pass') %} (our side in Pass games: {{ rate_text(pick_rates.get('pass')) }}){% endif %}.
     <span class="tier tier-info">Info</span> totals {{ '%g'|format(rules.total_gap) }}+ apart, for display only.
     There's no <span class="tier tier-caution">Caution</span> tier for the NFL: it needs the line's movement since it
     opened, and the NFL backtest has no opening lines to measure it on (the open shown here starts Nov 17, 2026).
@@ -182,10 +185,12 @@
     Neither our model nor this flag has been tested on NFL weather yet: the forecasts are being logged for a 2027 test.
   </p>
 </div>
+</details>
 
 {{ bet_dialog(bettable_books) }}
 <script src="/static/predictions-sort.js?v=2026-11-18" defer></script>
-<script src="/static/bet-form.js?v=2026-11-18b" defer></script>
+<script src="/static/bet-form.js?v=2026-12-02a" defer></script>
+<script src="/static/parlay-slip.js?v=2026-12-02a" defer></script>
 <script src="/static/my-teams.js?v=2026-12-02a" defer></script>
 <script>
   // Market columns and picks are shown by default; "Hide" is remembered in this browser (shared with the college page).
@@ -215,5 +220,16 @@
       weekSelect.addEventListener("change", function () { window.location.href = weekSelect.value; });
     }
   })();
+
+  // "How to read this page": open or closed, remembered in this browser
+  (function () {
+    var d = document.getElementById("legend-fold");
+    if (!d) return;
+    try { d.open = localStorage.getItem("legendOpen") === "1"; } catch (e) {}
+    d.addEventListener("toggle", function () {
+      try { localStorage.setItem("legendOpen", d.open ? "1" : "0"); } catch (e) {}
+    });
+  })();
+
 </script>
 {% endblock %}

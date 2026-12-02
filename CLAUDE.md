@@ -259,6 +259,21 @@ Store times in UTC; display in the user's local time zone (`TZ` in `.env`).
    **Results fold-up sections:** `<details class="fold" open data-phone=…>`; at ≤900 px only the summary boxes and
    "By tier" start open (Picks too when one week is chosen). Phone page 54,800 → 2,500 px. Desktop unchanged.
 
+22. **Parlays + predictions readability (2026-12-02; user typed 048 and the main.py parts, Claude fixed them when
+   checking):** `048_parlays.sql`: `parlays` (ticket: price as placed, book, stake, note, `removed_at`) + `parlay_legs` (game,
+   bet_type, side, line = home number like `bets`, own price; UNIQUE (parlay, game, bet_type)); functions `decimal_odds`,
+   `grade_bet` (bet_results' rules); views `parlay_leg_results`, `parlay_results` (any lost leg = loss at once; pushed legs
+   drop out and pay at the winning legs' prices multiplied; all pushed = push; `same_game` = SGP, `profit_estimated` when
+   an SGP has a push; `leagues` array). Straight bets and every pick record are untouched; parlays have their own record.
+   `POST /api/parlays` (2–12 legs, `check_bet()` shared), `POST /api/parlays/{id}/remove` (before the first leg kicks
+   off). UI: bet form "Add to parlay" → `static/parlay-slip.js` (slip in localStorage, spans college + NFL pages; price
+   computed from the legs unless typed; SGP must type the book's price). Shown on My bets (`PARLAYS_SQL`,
+   `PARLAY_LEGS_SQL`, `attach_parlay_legs()`; week picker includes parlay weeks), Scores + game page
+   (`SCORE_PARLAY_LEGS_SQL` in `add_my_bets`, "Parlay leg 2 of 3"), Results "Bets placed" (`RESULTS_PARLAY_BETTORS_SQL`,
+   `RESULTS_PARLAYS_SQL`; a parlay shows on every league tab with a leg, tagged "mixed"). Results bets and parlays sit
+   under Pending (amber) / Final (green) bars. Predictions Pick column trimmed to 3 lines (explanations in tooltips, the
+   legend folded under "How to read this page"); dark mode darker black-green (header unchanged).
+
 ## Model
 
 - **Goal: our own independent line, not a copy of the market.** Market lines (CFBD `lines`,

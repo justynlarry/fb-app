@@ -67,9 +67,11 @@
     {%- endif -%}
   </td>
 </tr>
-{#- The viewer's own bets on this game (g.bets from add_my_bets in main.py; each user sees only their own) -#}
+{#- The viewer's own bets on this game (g.bets from add_my_bets in main.py; each user sees only their own),
+    then their parlay legs on it (g.parlay_legs, SCORE_PARLAY_LEGS_SQL): the leg, and how the whole parlay stands -#}
 {%- set my_bets = g.bets if g.bets is defined else [] %}
-{%- if my_bets %}
+{%- set my_legs = g.parlay_legs if g.parlay_legs is defined else [] %}
+{%- if my_bets or my_legs %}
 <tr class="my-bets">
   <td colspan="{{ COLS }}">
     {%- for b in my_bets %}
@@ -84,6 +86,21 @@
         {%- elif b.outcome == 'loss' %}<span class="outcome loss">L</span> <span class="money neg">lost {{ money(stake) }}</span>
         {%- elif b.outcome == 'push' %}<span class="outcome push">P</span> push, stake back
         {%- else %}to win {{ money(to_win) }}{% endif -%}
+      </span>
+    </div>
+    {%- endfor %}
+    {%- for l in my_legs %}
+    {%- set dec = (l.parlay_price / 100.0) if l.parlay_price > 0 else (100.0 / -l.parlay_price) %}
+    <div class="my-bet my-leg">
+      <span class="my-bet-tag parlay-tag">Parlay leg {{ l.leg_number }} of {{ l.leg_count }}</span>
+      <strong>{{ bet_text(l) }}</strong> <span class="price">{{ '%+d'|format(l.price) }}</span>
+      {%- if l.outcome %} <span class="leg-mark leg-{{ l.outcome }}" title="This leg: {{ l.outcome }}">{{ {'win': '✓', 'loss': '✗', 'push': '– push'}[l.outcome] }}</span>{% endif %}
+      <span class="muted">· <a href="/bets#parlays">{{ l.leg_count }}-leg {{ '%+d'|format(l.parlay_price) }}</a> · {{ money(l.stake) }}</span>
+      <span class="my-bet-result">
+        {%- if l.parlay_outcome == 'win' %}<span class="outcome win">W</span> <span class="money pos">parlay won {{ money(l.profit) }}</span>
+        {%- elif l.parlay_outcome == 'loss' %}<span class="outcome loss">L</span> <span class="money neg">parlay lost</span>
+        {%- elif l.parlay_outcome == 'push' %}<span class="outcome push">P</span> parlay push
+        {%- else %}{{ l.legs_won }} of {{ l.leg_count }} won · to win {{ money(l.stake|float * dec) }}{% endif -%}
       </span>
     </div>
     {%- endfor %}

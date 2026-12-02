@@ -168,12 +168,21 @@
 {%- endif %}
 
 {#- ---------- The viewer's own bets ---------- #}
-{%- if g.bets %}
+{%- set my_legs = g.parlay_legs if g.parlay_legs is defined else [] %}
+{%- if g.bets or my_legs %}
 <h2 class="section-title">Your bets</h2>
 <ul class="game-bets">
   {%- for b in g.bets %}
   <li><strong>{{ bet_text(b) }}</strong> {{ price_text(b.price) }} · {{ book_name(b.book) }} · {{ money(b.stake) }}
     {%- if b.outcome %} · <span class="outcome {{ b.outcome }}">{{ b.outcome|upper }}</span> {{ money(b.profit, signed=true) }}{% endif %}</li>
+  {%- endfor %}
+  {%- for l in my_legs %}
+  <li><span class="my-bet-tag parlay-tag">Parlay leg {{ l.leg_number }} of {{ l.leg_count }}</span>
+    <strong>{{ bet_text(l) }}</strong> {{ price_text(l.price) }}
+    {%- if l.outcome %} <span class="leg-mark leg-{{ l.outcome }}">{{ {'win': '✓', 'loss': '✗', 'push': '– push'}[l.outcome] }}</span>{% endif %}
+    · <a href="/bets#parlays">{{ l.leg_count }}-leg {{ price_text(l.parlay_price) }}</a> · {{ book_name(l.book) }} · {{ money(l.stake) }}
+    {%- if l.parlay_outcome %} · parlay <span class="outcome {{ l.parlay_outcome }}">{{ l.parlay_outcome|upper }}</span> {{ money(l.profit, signed=true) }}
+    {%- else %} · {{ l.legs_won }} of {{ l.leg_count }} legs won so far{% endif %}</li>
   {%- endfor %}
 </ul>
 {%- endif %}

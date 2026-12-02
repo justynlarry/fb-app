@@ -76,8 +76,35 @@
   </div>
   {%- endif %}
   {%- endfor %}
+  {#- Parlays: their own record, kept apart from the straight bets above (main.py PARLAYS_SQL) -#}
+  {%- set parlays = parlays if parlays is defined else [] %}
+  {%- if parlays %}
+  {%- set pw = parlays|selectattr('outcome', 'equalto', 'win')|list|length %}
+  {%- set pl = parlays|selectattr('outcome', 'equalto', 'loss')|list|length %}
+  {%- set pp = parlays|selectattr('outcome', 'equalto', 'push')|list|length %}
+  {%- set pending_n = parlays|selectattr('outcome', 'none')|list|length %}
+  {%- set graded = parlays|rejectattr('outcome', 'none')|list %}
+  {%- set p_profit = graded|sum(attribute='profit') %}
+  {%- set p_risked = graded|sum(attribute='stake') %}
+  <div class="card {{ 'highlight' if p_profit|float > 0 }}">
+    <div class="card-label">Parlays</div>
+    {%- if graded %}
+      <div class="card-value">{{ pw }}–{{ pl }}{% if pp %}–{{ pp }}{% endif %}</div>
+      <div class="card-sub">
+        <span class="money {{ 'pos' if p_profit|float > 0 else ('neg' if p_profit|float < 0) }}">{{ money(p_profit, true) }}</span>
+        {%- if owner.unit_size %} ({{ units(p_profit, true) }}){% endif %}
+        {%- if p_risked|float > 0 %} · ROI {{ '%+.1f'|format(100 * p_profit|float / p_risked|float) }}%{% endif %}
+        {%- if pending_n %} · {{ pending_n }} pending{% endif %}
+      </div>
+    {%- else %}
+      <div class="card-value muted">–</div>
+      <div class="card-sub">{{ pending_n }} pending</div>
+    {%- endif %}
+  </div>
+  {%- endif %}
 </section>
-<p class="muted small">ROI = profit ÷ amount risked on graded bets. Pushes return the stake and don't count as wins or losses.</p>
+<p class="muted small">ROI = profit ÷ amount risked on graded bets. Pushes return the stake and don't count as wins or losses.
+  {%- if parlays %} "All bets" is straight bets only; parlays have their own record.{% endif %}</p>
 
 <h2>Bets</h2>
 <div class="table-wrap sticky-wrap">
@@ -113,7 +140,7 @@
         {%- if is_me %}
         <td class="muted small full note-cell"{% if b.note %} data-label="Note"{% endif %}>{{ b.note or '' }}</td>
         <td class="full">
-          <button type="button" class="link-button remove-bet" data-id="{{ b.id }}"
+          <button type="button" class="link-button remove-bet" data-url="/api/bets/{{ b.id }}/remove"
                   data-kickoff="{{ b.start_time.isoformat() }}" hidden>Remove</button>
         </td>
         {%- endif %}
@@ -127,6 +154,68 @@
     </tbody>
   </table>
 </div>
+{%- if parlays %}
+{#- One card per parlay: pending first (soonest first leg), then graded (newest first) -#}
+{%- set p_pending = parlays|selectattr('outcome', 'none')|sort(attribute='first_kickoff')|list %}
+{%- set p_graded = parlays|rejectattr('outcome', 'none')|list %}
+<h2 id="parlays">Parlays</h2>
+<div class="parlay-list">
+  {%- for group, label, rows in [('pending', 'Pending', p_pending), ('final', 'Final', p_graded)] if rows %}
+  <div class="status-bar status-{{ group }}">{{ label }} <span class="status-count">· {{ rows|length }} {{ 'parlay' if rows|length == 1 else 'parlays' }}</span></div>
+  {%- for p in rows %}
+  {%- set dec = (p.price / 100.0) if p.price > 0 else (100.0 / -p.price) %}
+  <article class="parlay-card {{ p.outcome or 'pending' }}">
+    <header class="parlay-card-head">
+      <div>
+        <strong>{{ p.leg_count }}-leg parlay</strong>
+        {%- if p.same_game %} <span class="chip chip-neutral" title="Two or more legs from one game">SGP</span>{% endif %}
+        <span class="price">{{ '%+d'|format(p.price) }}</span>
+        <span class="muted small">· {{ p.book }} · {{ money(p.stake) }}{% if owner.unit_size %} ({{ units(p.stake) }}){% endif %}</span>
+        {%- if p.logged_after_kickoff %} <span class="late-tag" title="Saved after its first game had started">logged after kickoff</span>{% endif %}
+      </div>
+      <div class="parlay-result">
+        {%- if p.outcome %}
+          <span class="outcome {{ p.outcome }}">{{ p.outcome[0]|upper }}</span>
+          <span class="money {{ 'pos' if p.profit|float > 0 else ('neg' if p.profit|float < 0) }}"
+                {%- if p.profit_estimated %} title="Same-game parlay with a pushed leg: the book reprices these its own way, so this is our estimate"{% endif %}>
+            {{- '≈ ' if p.profit_estimated }}{{ money(p.profit, true) }}</span>
+        {%- else %}
+          <span class="muted small">to win</span> {{ money(p.stake|float * dec) }}
+          <div class="muted small">{{ p.legs_won }} of {{ p.leg_count }} won so far{% if p.legs_pushed %}, {{ p.legs_pushed }} pushed{% endif %}</div>
+        {%- endif %}
+      </div>
+    </header>
+    <ol class="parlay-leg-list">
+      {%- for leg in p.legs %}
+      <li class="leg-{{ leg.outcome or 'pending' }}">
+        <span class="leg-mark" aria-label="{{ leg.outcome or 'pending' }}" title="{{ leg.outcome|capitalize if leg.outcome else 'Not played yet' }}">
+          {{- {'win': '✓', 'loss': '✗', 'push': '–'}.get(leg.outcome, '•') -}}
+        </span>
+        <span class="leg-bet">{{ bet_text(leg) }} <span class="price muted">{{ '%+d'|format(leg.price) }}</span></span>
+        <span class="leg-game muted small">{{ team_name(leg.away, leg.league) }} at {{ team_name(leg.home, leg.league) }} ·
+          {%- if leg.outcome %} Final {{ leg.away_points }}–{{ leg.home_points }}
+          {%- else %} {{ 'NFL · ' if leg.league == 'nfl' }}{{ leg.local_start.strftime('%a %b %-d, %-I:%M %p') }}{% endif %}</span>
+      </li>
+      {%- endfor %}
+    </ol>
+    {%- if is_me %}
+    <footer class="parlay-card-foot">
+      {%- if p.note %}<span class="muted small">{{ p.note }}</span>{% endif %}
+      <button type="button" class="link-button remove-bet" data-url="/api/parlays/{{ p.id }}/remove"
+              data-kickoff="{{ p.first_kickoff.isoformat() }}" hidden>Remove</button>
+    </footer>
+    {%- endif %}
+  </article>
+  {%- endfor %}
+  {%- endfor %}
+</div>
+{%- if is_me %}
+<p class="muted small">A parlay can be removed until its first game kicks off. Any losing leg loses the parlay; a pushed
+  leg drops out and the rest pay at their own prices multiplied together (as books do). A same-game parlay with a
+  pushed leg shows "≈": books reprice those their own way.</p>
+{%- endif %}
+{%- endif %}
+
 {%- if is_me %}
 <p class="muted small">A bet can be removed until its game kicks off. Bets saved after kickoff are tagged
   "logged after kickoff" so a shared record shows which ones were entered once the game was under way.</p>
@@ -158,7 +247,7 @@
 </script>
 <script>
 (function () {
-  // Remove: only before kickoff (the server checks too); first click asks to confirm
+  // Remove (straight bets and parlays): only before kickoff (the server checks too); first click asks to confirm
   var now = Date.now();
   document.querySelectorAll("button.remove-bet").forEach(function (btn) {
     if (new Date(btn.dataset.kickoff).getTime() <= now) return;
@@ -174,7 +263,7 @@
         return;
       }
       btn.disabled = true;
-      fetch("/api/bets/" + btn.dataset.id + "/remove", { method: "POST" })
+      fetch(btn.dataset.url, { method: "POST" })
         .then(function (r) { if (r.ok) window.location.reload(); else btn.textContent = "Can't remove"; })
         .catch(function () { btn.textContent = "Failed"; });
     });
