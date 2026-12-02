@@ -116,8 +116,8 @@
       {%- else %} · no games to compare{% endif %}</div>
   </div>
 </div>
-{%- if not is_nfl and s.drive_games %}
-{#- Drive stats (view team_game_drives, CFBD /drives): display only, not a model input -#}
+{%- if s.drive_games %}
+{#- Drive stats (view team_game_drives: CFBD /drives for college, nflverse for the NFL): display only, not a model input -#}
 <div class="cards drive-cards">
   <div class="card possession-card {{ 'has-chart chart-below' if charts.possession }}">
     <div class="card-label">Time of possession <span class="card-label-note">(avg per game)</span></div>
@@ -164,7 +164,7 @@
   {%- if not is_nfl and season == 2020 %} 2020 (COVID) is left out of the backtest's judging.{% endif %}
   {%- if is_nfl and season == 2020 %} 2020 had no crowds (home field ≈ 0).{% endif %}
   {%- if not is_nfl %} Only games involving an FBS team are stored.{% endif %}
-  {%- if not is_nfl and s.drive_games and s.timed_games < s.drive_games %} Possession times leave out {{ s.drive_games - s.timed_games }} game{{ 's' if s.drive_games - s.timed_games != 1 }} whose drive times don't add up to a full game.{% endif %}
+  {%- if s.drive_games and s.timed_games < s.drive_games %} Possession times leave out {{ s.drive_games - s.timed_games }} game{{ 's' if s.drive_games - s.timed_games != 1 }} whose drive times don't add up to a full game.{% endif %}
 </p>
 {%- endif %}
 
@@ -180,7 +180,7 @@
         <th>Miss: ours / market</th>
         <th>O/U: market · ours</th>
         <th>Final total</th>
-        {%- if not is_nfl %}<th>Drives</th>{% endif %}
+        {%- if s.drive_games %}<th>Drives</th>{% endif %}
         <th>Our picks</th>
       </tr>
     </thead>
@@ -256,7 +256,7 @@
             {%- endif -%}
           {%- else -%}<span class="muted">–</span>{%- endif -%}
         </td>
-        {%- if not is_nfl %}
+        {%- if s.drive_games %}
         <td class="h-drives" data-label="Drives">
           {%- if g.dr_tao is not none -%}
             {%- if g.dr_time_ok -%}<strong>{{ clock_text(g.dr_possession_s) }}</strong> <span class="muted small">possession</span>
@@ -288,7 +288,7 @@
         </td>
       </tr>
       {%- else %}
-      <tr><td colspan="{{ 9 if is_nfl else 10 }}" class="empty">No games stored for {{ team.school }}{{ ' in ' ~ season if season }}.</td></tr>
+      <tr><td colspan="{{ 10 if s.drive_games else 9 }}" class="empty">No games stored for {{ team.school }}{{ ' in ' ~ season if season }}.</td></tr>
       {%- endfor %}
     </tbody>
   </table>
@@ -299,8 +299,8 @@
   {{ team.school }} cover it. "Miss" = how far each line was from the final margin (green when ours was closer). "Final total" = points scored, and how far over or under the closing total.
   {% if is_nfl %}The NFL open is the books' median from Monday 6 AM of game week (Nov 17, 2026 on); earlier closes are nflverse's line.
   {% else %}The open is Bovada's opener (2019 on); the close is the average of the stored books, or our odds feed's median from Nov 2026.{% endif %}
-  {% if not is_nfl %}"Drives" = {{ team.school }}'s time of possession, three-and-outs (punt after 3 or fewer plays), giveaways
-  (with the points the other team scored on the play or its next drive) and takeaways, from CFBD's drive data; shown
+  {% if s.drive_games %}"Drives" = {{ team.school }}'s time of possession, three-and-outs (punt after 3 or fewer plays), giveaways
+  (with the points the other team scored on the play or its next drive) and takeaways, from {{ 'nflverse' if is_nfl else "CFBD's" }} drive data; shown
   for reference, not used by the model.
   {% endif %}"Our picks" shows the pick saved before kickoff with its official result (2026 on); for other games, which side our
   line was on against the close and whether it won (not a bet).

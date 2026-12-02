@@ -280,10 +280,10 @@
 </section>
 {%- endif %}
 
-{#- ---- College drive form: each team's possession, three-and-outs and giveaways, season vs last 3 games
+{#- ---- Drive form (both leagues): each team's possession, three-and-outs and giveaways, season vs last 3 games
      (DRIVE_FORM_SQL over view team_game_drives).  Display only; the model doesn't use it. #}
 {%- set drive_form = drive_form if drive_form is defined else [] %}
-{%- if not is_nfl and drive_form %}
+{%- if drive_form %}
 {%- macro per_game(v) -%}{% if v is none %}–{% else %}{{ '%.1f'|format(v|float) }}{% endif %}{%- endmacro -%}
 {%- macro trend_text(f) -%}
   {%- if f and f.possession_s is not none and f.possession_s_last3 is not none -%}
@@ -314,11 +314,11 @@
 <section class="panel injury-panel" aria-labelledby="drive-title">
   <h2 id="drive-title">Drive form</h2>
   <p class="muted small">
-    Per game, this season and over the last 3 games, from CFBD's drive data (refreshed each morning). Possession times
+    Per game, this season and over the last 3 games, from {{ "nflverse's play-by-play" if is_nfl else "CFBD's drive data" }} (refreshed each morning). Possession times
     count only games whose drive times add up to a full game. "Points allowed off them" = points the other team scored
     on the giveaway itself or on its next drive. A sudden change, such as after a coordinator change, is worth a look:
     the model's ratings catch up over a few weeks. <strong>Display only</strong>: the model doesn't use these numbers
-    (possession share is a registered test, T-TOP, after Dec 7). Games with a 3+ minute swing in possession are marked.
+    {%- if not is_nfl %} (possession share is a registered test, T-TOP, after Dec 7){% endif %}. Games with a 3+ minute swing in possession are marked.
   </p>
   {%- for og in games %}
   {%- set fa = drive_form | selectattr('game_id', 'equalto', og.game_id) | selectattr('team_id', 'equalto', og.away_id) | first %}

@@ -45,6 +45,17 @@ WP_MAX = 0.95
 PBP_COLUMNS = ["game_id", "posteam", "pass", "rush", "epa", "success", "wp",
                "down", "ydstogo", "drive", "two_point_attempt",
                "qb_dropback", "passer_player_id", "rusher_player_id"]
+# Extra columns for the drives table (save_drives): one row per drive, from every play, not only scrimmage plays
+DRIVE_COLUMNS = ["play_id", "home_team", "play_type", "qtr", "yardline_100", "posteam_score", "defteam_score",
+                 "total_home_score", "total_away_score", "interception", "fumble_lost",
+                 "fixed_drive", "fixed_drive_result", "drive_time_of_possession", "drive_play_count",
+                 "drive_quarter_start", "drive_quarter_end", "drive_game_clock_start", "drive_game_clock_end"]
+# Plays that show which team has the ball on a drive (kickoffs and returns can carry the other team's abbreviation)
+OFFENSE_PLAY_TYPES = {"pass", "run", "punt", "field_goal", "qb_kneel", "qb_spike"}
+# nflverse fixed_drive_result -> CFBD-style result, so view team_game_drives treats both leagues alike.
+# 'Turnover' and 'Opp touchdown' are split by the drive's interception / fumble_lost flags (drive_result).
+DRIVE_RESULTS = {"Touchdown": "TD", "Punt": "PUNT", "Field goal": "FG", "Turnover on downs": "DOWNS",
+                 "End of half": "END OF HALF", "Missed field goal": "MISSED FG", "Safety": "SF"}
 
 
 def to_int(value):
@@ -275,12 +286,19 @@ def team_game_stats(plays):
     }
 
 
-def scrimmage_plays(season):
-    """Download one season's play-by-play and keep the non-garbage-time pass and rush plays."""
+def season_pbp(season):
+    """Download one season's play-by-play: the columns the stats and the drives table use (every play)."""
     with tempfile.NamedTemporaryFile(suffix=".parquet") as tmp:
         tmp.write(download(PBP_URL.format(season=season)).content)
         tmp.flush()
-        df = pd.read_parquet(tmp.name, columns=PBP_COLUMNS)
+        return pd.read_parquet(tmp.name, columns=PBP_COLUMNS + DRIVE_COLUMNS)
+
+
+def scrimmage_plays(season, df=None):
+    """Keep one season's non-garbage-time pass and rush plays.  df = the season's play-by-play if already
+    downloaded (season_pbp); without it, it's downloaded here (research scripts call it that way)."""
+    if df is None:
+        df = season_pbp(season)
 
     is_scrimmage = (df["pass"] == 1) | (df["rush"] == 1)
     keep = (is_scrimmage
@@ -355,6 +373,123 @@ def load_stats(conn, season, game_ids, team_ids, plays):
 
 # ---------- 5. Quarterbacks (for the nfl-v2 QB adjustment) ----------
 
+def clock_to_seconds(text):
+    """'3:09' -> 189; anything else -> None."""
+    if not isinstance(text, str) or ":" not in text:
+        return None
+    minutes, seconds = (to_int(part) for part in text.split(":", 1))
+    if minutes is None or seconds is None:
+        return None
+    return minutes * 60 + seconds
+
+
+def first_value(plays, column):
+    """The first non-empty value of a column in one drive's plays (the drive_* columns are blank on some kickoffs)."""
+    values = plays[column].dropna()
+    return values.iloc[0] if len(values) else None
+
+
+def drive_result(raw, plays):
+    """CFBD-style result for one drive: turnovers named by how they happened (INT / FUMBLE, + ' TD' when the
+    defense scored on it), the rest from DRIVE_RESULTS."""
+    intercepted = (plays["interception"] == 1).any()
+    fumbled = (plays["fumble_lost"] == 1).any()
+    if raw in ("Turnover", "Opp touchdown") and (intercepted or fumbled):
+        kind = "INT" if intercepted else "FUMBLE"
+        return kind + " TD" if raw == "Opp touchdown" else kind
+    if raw == "Opp touchdown":
+        return "PUNT TD" if (plays["play_type"] == "punt").any() else "OPP TD"   # e.g. a punt or blocked kick returned
+    if raw == "Turnover":
+        return "FUMBLE"         # no flag on any play (a handful a season): counted as a lost fumble
+    return DRIVE_RESULTS.get(raw, raw or "UNKNOWN")
+
+
+def save_drives(conn, season, df, game_ids, team_ids):
+    """Insert or update one season's drives in the drives table (041), the same rows CFBD gives for college.
+    Drive time = nflverse's drive_time_of_possession; overtime drives keep it, and view drive_times counts
+    overtime as 0 for both leagues.  Garbage time = win probability outside WP_MIN..WP_MAX at the drive's start."""
+    rows, skipped = [], 0
+    plays = df[df["fixed_drive"].notna()].sort_values(["game_id", "play_id"])
+    for (gid, number), d in plays.groupby(["game_id", "fixed_drive"], sort=False):
+        game_id = game_ids.get(gid)
+        on_offense = d[d["play_type"].isin(OFFENSE_PLAY_TYPES) & d["posteam"].notna()]
+        if game_id is None or on_offense.empty:
+            skipped += 1        # a game we don't have, or a drive with no offensive play (e.g. a lone kickoff)
+            continue
+        offense = on_offense["posteam"].mode().iloc[0]
+        parts = gid.split("_")              # '2025_01_DAL_PHI' -> away DAL, home PHI
+        away, home = parts[2], parts[3]
+        defense = home if team_id(team_ids, offense) == team_id(team_ids, away) else away
+        first, last = d.iloc[0], d.iloc[-1]
+        offense_is_home = team_id(team_ids, offense) == team_id(team_ids, home)
+        # Scores from the offense's side: before the drive's first play, and after its last (incl. the PAT)
+        if first["posteam"] == offense:
+            start_off, start_def = first["posteam_score"], first["defteam_score"]
+        else:
+            start_off, start_def = first["defteam_score"], first["posteam_score"]
+        end_home, end_away = last["total_home_score"], last["total_away_score"]
+        end_off, end_def = (end_home, end_away) if offense_is_home else (end_away, end_home)
+        start_wp = on_offense.iloc[0]["wp"]
+        rows.append((
+            game_id,
+            f"{gid}-{int(number)}",
+            int(number),
+            team_id(team_ids, offense),
+            team_id(team_ids, defense),
+            offense_is_home,
+            to_int(first_value(d, "drive_quarter_start")) or to_int(first["qtr"]) or 1,
+            clock_to_seconds(first_value(d, "drive_game_clock_start")),
+            to_int(first_value(d, "drive_quarter_end")),
+            clock_to_seconds(first_value(d, "drive_game_clock_end")),
+            clock_to_seconds(first_value(d, "drive_time_of_possession")),
+            to_int(first_value(d, "drive_play_count")),
+            None,                                               # yards: not given per drive
+            to_int(on_offense.iloc[0]["yardline_100"]),
+            to_int(on_offense.iloc[-1]["yardline_100"]),
+            drive_result(first_value(d, "fixed_drive_result"), d),
+            bool((end_off, end_def) != (start_off, start_def)),  # someone scored, as CFBD's flag
+            to_int(start_off), to_int(start_def), to_int(end_off), to_int(end_def),
+            bool(pd.notna(start_wp) and not (WP_MIN <= start_wp <= WP_MAX)),
+        ))
+    with conn.cursor() as cur:
+        cur.executemany(
+            """
+            INSERT INTO drives (
+                game_id, source_id, drive_number, offense_id, defense_id,
+                is_home_offense, start_period, start_clock_s, end_period, end_clock_s,
+                elapsed_s, plays, yards, start_yards_to_goal, end_yards_to_goal,
+                result, scoring, start_offense_score, start_defense_score,
+                end_offense_score, end_defense_score, is_garbage)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s,
+                    %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+            ON CONFLICT (game_id, source_id) DO UPDATE SET
+                drive_number        = EXCLUDED.drive_number,
+                offense_id          = EXCLUDED.offense_id,
+                defense_id          = EXCLUDED.defense_id,
+                is_home_offense     = EXCLUDED.is_home_offense,
+                start_period        = EXCLUDED.start_period,
+                start_clock_s       = EXCLUDED.start_clock_s,
+                end_period          = EXCLUDED.end_period,
+                end_clock_s         = EXCLUDED.end_clock_s,
+                elapsed_s           = EXCLUDED.elapsed_s,
+                plays               = EXCLUDED.plays,
+                yards               = EXCLUDED.yards,
+                start_yards_to_goal = EXCLUDED.start_yards_to_goal,
+                end_yards_to_goal   = EXCLUDED.end_yards_to_goal,
+                result              = EXCLUDED.result,
+                scoring             = EXCLUDED.scoring,
+                start_offense_score = EXCLUDED.start_offense_score,
+                start_defense_score = EXCLUDED.start_defense_score,
+                end_offense_score   = EXCLUDED.end_offense_score,
+                end_defense_score   = EXCLUDED.end_defense_score,
+                is_garbage          = EXCLUDED.is_garbage
+            """,
+            rows,
+        )
+    print(f"drives {season}: {len(rows)} saved, {skipped} skipped")
+    return len(rows), skipped
+
+
 def save_starters(conn, season, schedule, game_ids, team_ids):
     """Each game's two starting QBs, from the nflverse schedule (known once the game is played)."""
     saved = 0
@@ -420,7 +555,7 @@ def parse_seasons(args):
 
 
 def load_seasons(seasons):
-    """Load or refresh these NFL seasons: teams, games, lines, team stats, starters, QB games."""
+    """Load or refresh these NFL seasons: teams, games, lines, team stats, drives, starters, QB games."""
     schedule = fetch_schedule()
     print(f"schedule: {len(schedule)} games in the nflverse file")
     with connect() as conn:
@@ -432,19 +567,48 @@ def load_seasons(seasons):
         with connect() as conn:
             game_ids = load_games(conn, season, schedule, team_ids)
             save_schedule_info(conn, season, schedule, game_ids)
-            plays = scrimmage_plays(season)
+            pbp = season_pbp(season)
+            plays = scrimmage_plays(season, pbp)
             load_stats(conn, season, game_ids, team_ids, plays)
+            save_drives(conn, season, pbp, game_ids, team_ids)
             save_starters(conn, season, schedule, game_ids, team_ids)
             save_qb_games(conn, season, plays, game_ids, team_ids)
             conn.commit()
 
 
+def stored_game_ids(conn, season, schedule):
+    """{nflverse game_id: our game id} for games already in the DB (matched by the espn column), without saving
+    anything: for loading drives alone."""
+    ours = dict(conn.execute(
+        "SELECT espn_id, id FROM games WHERE league = %s AND season = %s", (LEAGUE, season)).fetchall())
+    return {row["game_id"]: ours[to_int(row["espn"])]
+            for row in schedule if row["season"] == str(season) and to_int(row["espn"]) in ours}
+
+
+def load_drives_only(seasons):
+    """Add or refresh only the drives table for these seasons: games, lines, stats and starters are left as they
+    are (a full reload would also rewrite the stats the live model trains on from today's nflverse files)."""
+    schedule = fetch_schedule()
+    with connect() as conn:         # the same {ESPN abbreviation: id} map load_teams returns, read from the DB
+        team_ids = dict(conn.execute(
+            "SELECT abbreviation, id FROM teams WHERE league = %s", (LEAGUE,)).fetchall())
+    for season in seasons:
+        with connect() as conn:
+            save_drives(conn, season, season_pbp(season), stored_game_ids(conn, season, schedule), team_ids)
+            conn.commit()
+
+
 def main():
-    seasons = parse_seasons(sys.argv[1:])
+    args = sys.argv[1:]
+    drives_only = "--drives-only" in args
+    seasons = parse_seasons([a for a in args if a != "--drives-only"])
     if not seasons:
-        print("usage: python -m cfb.nflverse 2016-2025   (or single years)")
+        print("usage: python -m cfb.nflverse 2016-2025   (or single years; add --drives-only to load only drives)")
         sys.exit(1)
-    load_seasons(seasons)
+    if drives_only:
+        load_drives_only(seasons)
+    else:
+        load_seasons(seasons)
 
 
 if __name__ == "__main__":

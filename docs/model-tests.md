@@ -1514,6 +1514,51 @@ the DB; Stage 2 needs the live tag, built only if Stage 1 passes.
 - **Unchanged:** nfl-v3-wk's Stage 1 gate (≥ 1 SE) and nfl-v3-ss's Stage 2 sign check.
 - If an item is dropped (e.g. a Stage 1 fails), the bar stays 2.24.
 
+### NFL plan of 2 (DRAFTED 2026-12-01 at the user's request; NOT approved, NOT run): T-SPOT and T-CPOE
+Ideas from the 2026-12-01 data inventory (CLAUDE.md, NFL drives): the two cheapest untested NFL inputs. Nothing has been
+looked at for either question (no results, lines or model output by rest, travel or CPOE). Both are backtest tests of
+the live model's inputs, so they are **not** in the 2027 NFL family; this plan has 2 judged items.
+- **Shared setup:** baseline nfl-v3 exactly as live (`nfl_model.FEATURES`, 2016+ training, walk-forward by season),
+  rebuilt on today's DB for baseline and candidate alike (stored nfl-v3 backtest rows predate the 2026-11-25 nflverse EPA
+  reload). Judged 2021–25 (2020 excluded), against the nflverse closing line. Replay check before judging: the rebuilt
+  baseline's 2021–25 MAE reported beside the stored nfl-v3 figure (10.088; differences expected from the reload).
+- **Rule (the NFL accuracy rule, "Rule for T-QB and T-skill", unchanged):** 1. spread MAE better pooled and in at least
+  4 of 5 seasons; 2. slope at the close not down by more than 1 paired SE (paired bootstrap, 2,000 resamples of games);
+  3. total MAE not worse pooled. Pass = all three, labelled "accuracy", never edge evidence; what a pass earns (a
+  candidate for the 2027 NFL model under the plan's no-harm check, or nothing) is the user's call after the result.
+- **Reported, not judged:** both coefficients (points per unit); the Monday-line check where Monday lines exist (2023–25,
+  picksfootball): slope at Monday and the line move toward us, as T-OPEN; ATS 3+ at the close.
+- **No variants after results** (other cut-offs, other K, interactions, other seasons).
+- **When:** once each, after T-TOP (end of the Dec 7 queue), only if approved before then. Separate scripts, read-only.
+
+#### T-SPOT: rest, byes and body clock
+- **Question:** do NFL schedule spots move a team's points beyond what nfl-v3 knows? Expected: little (the college
+  version, Round 3, was priced in and lowered ATS); the NFL market is sharper still.
+- **Data (0 calls):** `nfl_schedule_info` (nflverse games.csv `home_rest` / `away_rest`, schedule facts known weeks
+  ahead: no lookahead), `games.start_time`, `games.neutral_site`. Team time zones: a fixed table of each team's home
+  stadium zone (Pacific: LAR, LAC, LV/OAK, SF, SEA; Mountain: DEN, ARI (Arizona counted as Mountain all year);
+  Central: CHI, DAL, GB, HOU, KC, MIN, NO, TEN; the rest Eastern), written into the script before running.
+- **Columns (fixed now), each for the team and its opponent (`opp_` prefix), 6 in all:**
+  - `short_week` = rest ≤ 5 days; `off_bye` = rest ≥ 12 days;
+  - `body_clock` = the team's home zone is Pacific, the game's zone (the home team's, non-neutral games only) is
+    Eastern, and kickoff is before 14:00 Eastern.
+- **Candidate:** nfl-v3 + those 6 columns, same LinearRegression points model.
+
+#### T-CPOE: QB accuracy in the starting-QB adjustment
+- **Question:** does completion percentage over expected, steadier week to week than EPA, add to the starting-QB
+  adjustment (T-QB)? Expected: a small accuracy gain at most; T-QB2 (careers) added nothing.
+- **Data (0 calls):** nflverse play-by-play `cpoe` on pass attempts with `passer_player_id` (the same files the NFL load
+  reads; computed in the script, nothing written).
+- **Value (fixed now):** a QB's CPOE value = his attempt-weighted mean CPOE over earlier games (same ordering and season
+  rules as `nfl_qbs.QBs.value`), shrunk toward the replacement level (mean CPOE of QBs outside the top 32 by dropbacks
+  that season, as `replacement_levels`) with K attempts, where **K = the attempts at which split-half reliability is
+  0.5, measured on 2016–20 QB seasons (odd vs even attempts) before the run** and reported.
+- **Columns:** `cpoe_adj` = the starter's CPOE value minus his team's recent QBs' value (the same construction as
+  `qb_adj`, same settings), and `opp_cpoe_adj`. **Candidate:** nfl-v3 + those 2 columns.
+- **Starter rule:** graded with the actual starter like T-QB (accuracy at the close is fair: the market knows him by
+  kickoff). Because T-QB's gain vanished with the previous-game starter (§12.6), the result is also **re-reported with
+  the previous-game starter (IR exception, as T-OPEN)**, reported only.
+
 ## 10. Round 2, college (from `docs/model-plan-2026-11-17.md` §2.2)
 
 ### T5a: special-teams EPA as a rated metric (pre-registered 2026-11-18, approved by the user before running)

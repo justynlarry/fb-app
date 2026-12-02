@@ -157,7 +157,18 @@ Store times in UTC; display in the user's local time zone (`TZ` in `.env`).
    not the site's `--toward` / `--against` (ΔE 0.9 for deuteranopes in light mode); W/L also by shape (filled / ring).
    Dots: possession 30+ min, turnover margin ahead/behind, bars: forced more three-and-outs than we had.
    The three drive cards draw their chart under the text (`.chart-below`, taller card, full strength); only the
-   Record strip sits behind its card's text. Possession card:
+   Record strip sits behind its card's text.
+   **NFL drives (same day, Claude keyed it at the user's request, rule unchanged):** `nflverse.save_drives` writes NFL
+   drives into the same `drives` table from the play-by-play the NFL update already downloads (`season_pbp`,
+   `DRIVE_COLUMNS`; source_id = nflverse game id + `fixed_drive`). drive_* fields are read from the drive's first play
+   that has them (blank on some kickoffs: 5% of drives lost their time before that fix); offense = the team on its
+   scrimmage/punt/FG plays; 'Turnover' / 'Opp touchdown' split into INT / FUMBLE (+ TD) by the play flags, so
+   `team_game_drives` needs no league branch; garbage time = win probability outside 5–95% at the drive's start. Overtime
+   drives count 0 in `drive_times` for both leagues (regulation possession). 2016–26 loaded 2026-12-01 with
+   `python -m cfb.nflverse --drives-only 2016-2026` (writes only drives; a full reload would also rewrite the model's
+   stats from today's files): every completed NFL game has drives, time_ok 99.3–100% per season, two 2025 games equal
+   ESPN's box score to the second. Daily refresh: inside `load_seasons` (NFL update). Team page and Overrides "Drive
+   form" show both leagues. Possession card:
    offense and defense side by side, same size, each with last 3. Average miss card explains itself, "too few games
    to judge" under 10.
 7. **Team history page (2026-11-26, Claude typed the Python/SQL at the user's request, rule unchanged):** `/team?league=&name=
@@ -751,7 +762,8 @@ Store times in UTC; display in the user's local time zone (`TZ` in `.env`).
     3+ above the Bovada open → over at the open, all regular-season weeks, 698 games; same rules as H-OVER), frozen
     2026-12-01. Then **H-AVAIL** (college availability reports, DiD: T1 |Bovada close − open|, T2 slope at the close, 1.96
     each; 269 treated games), frozen 2026-12-01. Then **T-TOP** (possession share, accuracy rule, approved 2026-12-01).
-    Then the P4 Pass-lean candidate.
+    Then the P4 Pass-lean candidate. **Drafted, not approved (2026-12-01):** NFL plan of 2, T-SPOT (rest / bye / body clock)
+    and T-CPOE (QB accuracy in the QB adjustment), NFL accuracy rule on 2021–25 (model-tests.md §9, end).
     **2027 season plan: `docs/plan-2027.md`** (DRAFT 2026-11-18): frozen `v6` = v5 + T1 + T-OCDC (+ coach career if 5A
     Confirmed), one no-harm check in August, paper models v6-ht4 / v6-ht2b / v5, betting rules, judged items, open decisions.
     Amended 2026-11-16, before any 2026 result: graded at the **Bovada open**, mixed open reported beside it.

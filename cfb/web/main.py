@@ -1187,12 +1187,12 @@ WHERE o.active
 ORDER BY g.start_time, a.school
 """
 
-# College "Drive form" panel on /overrides: for each team in the given (upcoming) games, its averages per game this
-# season and over its last 3 games, from view team_game_drives (CFBD /drives).  Possession times only from games whose
+# "Drive form" panel on /overrides (both leagues): for each team in the given (upcoming) games, its averages per game
+# this season and over its last 3 games, from view team_game_drives (CFBD /drives; nflverse for the NFL).  Possession times only from games whose
 # drive times add up (time_ok).  The ANY(ARRAY(...)) line lets the view use the drives index (56 ms for 11 games).
 DRIVE_FORM_SQL = """
 WITH upcoming AS (
-    SELECT g.id AS upcoming_id, g.season, g.start_time, x.team_id
+    SELECT g.id AS upcoming_id, g.league, g.season, g.start_time, x.team_id
     FROM games g
     CROSS JOIN LATERAL (VALUES (g.away_id), (g.home_id)) AS x (team_id)
     WHERE g.id = ANY(%(game_ids)s)
@@ -1201,7 +1201,7 @@ played AS (
     SELECT u.upcoming_id, u.team_id, g.id AS game_id,
            row_number() OVER (PARTITION BY u.upcoming_id, u.team_id ORDER BY g.start_time DESC) AS n_back
     FROM upcoming u
-    JOIN games g ON g.league = 'cfb'
+    JOIN games g ON g.league = u.league
                 AND g.season = u.season
                 AND g.start_time < u.start_time
                 AND u.team_id IN (g.home_id, g.away_id)
@@ -2204,7 +2204,7 @@ def overrides_page(request: Request, game_id: int | None = None, league: str = "
         except Exception as err:
             print(f"NFL availability not shown: {err!r}")
     drive_form = []
-    if league == "cfb" and games:       # own connection: a problem here never breaks the overrides form
+    if games:                           # own connection: a problem here never breaks the overrides form
         try:
             with connect() as conn:
                 conn.row_factory = dict_row
