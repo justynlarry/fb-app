@@ -98,7 +98,7 @@ a { color: inherit; }
 .site-header nav a:hover { opacity: 1; }
 .site-header nav a.active { opacity: 1; border-bottom: 2px solid var(--accent); }
 /* Team search (static/team-search.js): sits between the links and the user menu; own full-width row on phones. */
-.team-search { position: relative; margin: 0 0 0 auto; }
+.team-search { position: relative; margin: 0 0 0 auto; }   /* margin-left: auto pushes search + user right on desktop */
 .team-search input {
   width: 12rem; box-sizing: border-box;
   font: inherit; font-size: 0.85rem; padding: 0.35rem 0.6rem;
@@ -121,11 +121,54 @@ a { color: inherit; }
 .team-search-list li[aria-selected="true"] a { background: var(--pick-bg); }
 .team-search-list .league-tag { font-size: 0.75rem; color: var(--muted); }
 .team-search-list li.empty { padding: 0.4rem 0.75rem; color: var(--muted); font-size: 0.85rem; }
-.team-search + .site-user { margin-left: 0; }
-@media (max-width: 760px) {
-  .team-search { order: 10; flex-basis: 100%; margin: 0; }
+
+/* Hamburger menu (static/nav-menu.js, 2026-12-02).  DOM order: brand, search, ☰ button, .site-menu (nav + user).
+   Desktop (1025 px+): .site-menu is display: contents and `order` puts the row back as brand | links | search | user.
+   1024 px and narrower: brand | search | ☰ on one line, the links and user drop down below as a full-width list.
+   The menu only hides once the script has added .has-menu, so without JS the links stay visible. */
+.brand { order: 0; }
+.site-header nav { order: 1; }
+.team-search { order: 2; }
+.site-user { order: 3; margin-left: 0; }
+.site-menu { display: contents; }
+.menu-toggle { display: none; }
+@media (max-width: 1024px) {
+  .site-header { gap: 0.5rem 0.75rem; }
+  .team-search { flex: 1 1 8rem; min-width: 0; margin: 0; }
   .team-search input { width: 100%; font-size: 1rem; }   /* 16 px: iOS doesn't zoom in on focus */
-  .team-search + .site-user { margin-left: auto; }
+  .menu-toggle:not([hidden]) {
+    order: 3; display: inline-flex; align-items: center; justify-content: center;
+    width: 2.75rem; height: 2.75rem; margin: -0.25rem -0.25rem -0.25rem 0; padding: 0;   /* 44 px tap target */
+    color: var(--header-text); background: transparent; border: 0; border-radius: 6px; cursor: pointer;
+  }
+  .menu-toggle:hover, .menu-toggle[aria-expanded="true"] { background: rgb(255 255 255 / 0.1); }
+  .menu-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .menu-toggle svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+  .menu-toggle .icon-close, .menu-toggle[aria-expanded="true"] .icon-open { display: none; }
+  .menu-toggle[aria-expanded="true"] .icon-close { display: block; }
+
+  .site-menu {
+    order: 10; flex-basis: calc(100% + 2rem); display: flex; flex-direction: column;
+    margin: 0.25rem -1rem -0.75rem; padding: 0.25rem 0 0.5rem;   /* edge to edge under the bar */
+    border-top: 1px solid rgb(255 255 255 / 0.12);
+  }
+  .site-header.has-menu .site-menu:not(.open) { display: none; }
+  .site-menu nav { flex-direction: column; flex-wrap: nowrap; gap: 0; }
+  .site-menu nav a {
+    display: block; padding: 0.7rem 1rem 0.7rem calc(1rem - 3px);
+    border-left: 3px solid transparent; font-size: 1rem;
+  }
+  .site-menu nav a.active { border-bottom: 0; border-left-color: var(--accent); background: rgb(255 255 255 / 0.06); }
+  .site-menu nav a:hover { background: rgb(255 255 255 / 0.06); }
+  .site-menu .site-user {
+    justify-content: space-between; margin: 0.25rem 0 0; padding: 0.7rem 1rem 0.2rem;
+    border-top: 1px solid rgb(255 255 255 / 0.12); font-size: 0.95rem;
+  }
+}
+/* Narrow phones: the search gets its own full-width row under brand | ☰. */
+@media (max-width: 560px) {
+  .team-search { order: 5; flex-basis: 100%; }
+  .menu-toggle:not([hidden]) { margin-left: auto; }
 }
 
 main { max-width: 1100px; margin: 0 auto; padding: 1rem; }
@@ -667,7 +710,7 @@ body.full main { max-width: none; padding: 1rem 1.5rem; }
 .predictions .pick .outcome { margin-left: 0.15rem; }
 
 /* ---------- Login / account ---------- */
-.site-user { margin-left: auto; display: flex; align-items: center; gap: 0.75rem; font-size: 0.85rem; }
+.site-user { display: flex; align-items: center; gap: 0.75rem; font-size: 0.85rem; }
 .site-user a { text-decoration: none; opacity: 0.85; }
 .site-user a:hover { opacity: 1; text-decoration: underline; }
 .site-user form { margin: 0; }

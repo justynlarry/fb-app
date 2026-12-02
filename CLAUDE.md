@@ -187,6 +187,9 @@ Store times in UTC; display in the user's local time zone (`TZ` in `.env`).
 12. **Team search (2026-12-02; user typed `TEAM_SEARCH_SQL` + `GET /api/teams?q=`, Claude fixed the `%(patters)s` typo):**
    header box (`base.html` `.team-search`, `static/team-search.js`): FBS + NFL names containing q (2+ chars, prefix
    matches first, 10 max); arrows / Enter / click open `/team`. Without JS the form GETs `/team` (exact name only).
+   **Hamburger menu (2026-12-02, user):** ≤1024 px (phones + tablets) the header is brand | search | ☰; links + user drop
+   down as a full-width list (`.site-menu`, `static/nav-menu.js`; Escape / outside tap closes). ≤560 px the search gets its
+   own row. Desktop unchanged (`.site-menu` is `display: contents`, `order` restores the row). Without JS the links show.
 
 ## Model
 
