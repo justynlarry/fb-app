@@ -44,11 +44,12 @@
     <div class="site-menu" id="site-menu">
     <nav>
       {#- request.state.live = {league: games in progress} from require_login (LIVE_NOW_SQL); empty or missing = no dot. #}
-      {%- set live = request.state.live if request.state.live is defined else {} %}
-      {%- set live_total = live.values()|sum %}
-      <a href="/scores{{ '?league=nfl' if live and not live.get('cfb') }}" class="{{ 'active' if active == 'scores' }}"
-         {%- if live_total %} title="{{ live_total }} game{{ 's' if live_total != 1 }} live now"{% endif %}>Scores
-        {%- if live_total %}<span class="nav-live" aria-hidden="true"></span><span class="visually-hidden"> ({{ live_total }} live)</span>{% endif %}</a>
+      {#- nav_ prefix: a top-level set in base.html leaks into the page's blocks (Scores has its own `live`). #}
+      {%- set nav_live = request.state.live if request.state.live is defined else {} %}
+      {%- set nav_live_total = nav_live.values()|sum %}
+      <a href="/scores{{ '?league=nfl' if nav_live and not nav_live.get('cfb') }}" class="{{ 'active' if active == 'scores' }}"
+         {%- if nav_live_total %} title="{{ nav_live_total }} game{{ 's' if nav_live_total != 1 }} live now"{% endif %}>Scores
+        {%- if nav_live_total %}<span class="nav-live" aria-hidden="true"></span><span class="visually-hidden"> ({{ nav_live_total }} live)</span>{% endif %}</a>
       <a href="/predictions" class="{{ 'active' if active == 'predictions' }}">Predictions</a>
       <a href="/overrides" class="{{ 'active' if active == 'overrides' }}">Overrides</a>
       <a href="/results" class="{{ 'active' if active == 'results' }}">Results</a>
