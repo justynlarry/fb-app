@@ -120,7 +120,8 @@ Store times in UTC; display in the user's local time zone (`TZ` in `.env`).
    `result_badge`, `provisional_outcome`, `rate_text` in `_macros.html`); the NFL page's pick now comes from `make_pick()`
    (main.py, `open_spread` = None like `record_picks`, so no NFL Caution) using `market_now` best_* columns in
    `NFL_PREDICTIONS_SQL`: all 15 unstarted NFL picks matched `pick_log`. College rows render identically (139 rows checked).
-   Desktop (≥761 px): headers, our line, weather, teams and kickoff may wrap, so both tables fit a 1440 px window.
+   Desktop (≥1025 px; was ≥761 until 2026-12-02): headers, our line, weather, teams and kickoff may wrap, so both tables fit
+   a 1440 px window. **Tablets (761–1024 px) use the game cards too, two per row** (the table hid market + pick off-screen).
 9. **Name + logo (2026-11-30):** site is "Loki's Toboggan" (`base.html` title and header, `alerts.py` push titles: Claude
    typed the Python at the user's request, rule unchanged). Images live in `cfb/web/static/img/` (served at `/static/img/`,
    no rebuild). Header/tab icon `lokis-toboggan-icon.webp` = 128×128 crop of `lokis_toboggan_play_card.webp` (`cwebp -q 85
@@ -248,7 +249,10 @@ Store times in UTC; display in the user's local time zone (`TZ` in `.env`).
    **Line-move watch (same day, Claude keyed it at the user's request):** `LINE_MOVES_SQL` / `line_moves(conn)`: unstarted
    games first flagged Play/Caution in `pick_log` (live versions) whose `market_now` median moved 1+ pt since that first
    flag; `toward` > 0 = toward our side then. `move_chip` macro: home "Plays" column "Line since flagged", and in
-   `pick_cell(move=)` on both Our Lines pages (unstarted only). Display only.
+   `pick_cell(move=)` on both Our Lines pages (unstarted only). Display only. Home and Bowls use `body.wide`.
+   **Layout check 2026-12-02:** Playwright image (`mcr.microsoft.com/playwright/python:v1.49.0-noble`, user pulled it)
+   screenshots 16 pages at 390 (light + dark) / 820 / 1440 px with a temporary admin session (ended afterwards): no
+   sideways overflow anywhere.
 
 ## Model
 

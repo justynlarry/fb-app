@@ -620,6 +620,11 @@ body.full main { max-width: none; padding: 1rem 1.5rem; }
 @media (max-width: 760px) {
   body.full main { padding: 0.75rem; }
   .sticky-wrap { max-height: none; overflow: visible; background: none; border: none; }
+}
+/* Phones and tablets (2026-12-02, was phones only): the 9-column table hid the market and pick off to the right at
+   tablet widths, so both predictions pages use the game cards up to 1024 px; tablets show two cards per row. */
+@media (max-width: 1024px) {
+  .sticky-wrap:has(> .predictions) { max-height: none; overflow: visible; background: none; border: none; }
   .predictions, .predictions tbody { display: block; }
   .predictions thead { display: none; }
   .predictions tr.day-break, .predictions tr.day-break th { display: block; border-radius: 6px; margin: 0.75rem 0 0.4rem; }
@@ -815,7 +820,7 @@ body.full main { max-width: none; padding: 1rem 1.5rem; }
 .predictions.nfl td.weather { min-width: 7rem; }
 /* The NFL table has one more column (Starting QBs) than college, so its text is a little smaller and its cells a
    little tighter; the kickoff cell stays on one line so Bet sits beside the time. Pick a bit narrower than 17rem. */
-@media (min-width: 761px) {      /* desktop table only; phones use the card layout below */
+@media (min-width: 1025px) {     /* desktop table only; phones and tablets use the card layout */
   .predictions.nfl { font-size: 0.9rem; }
   .predictions.nfl th, .predictions.nfl td { padding: 0.5rem 0.6rem; }
   .predictions.nfl th { font-size: 0.7rem; }
@@ -825,7 +830,7 @@ body.full main { max-width: none; padding: 1rem 1.5rem; }
 }
 /* Both predictions tables fit a 1440 px window at 100% zoom: column names, our line and the weather may wrap
    (every cell is nowrap by default, and long names like "Jacksonville Jaguars -11.8 ±10" set the width otherwise). */
-@media (min-width: 761px) {
+@media (min-width: 1025px) {
   .predictions th { white-space: normal; vertical-align: bottom; }
   .predictions td.our-line, .predictions td.weather { white-space: normal; }
   .predictions td.our-line { min-width: 8rem; }
@@ -1632,3 +1637,15 @@ a.bc-title:hover { text-decoration: underline; }
 .move-chip { white-space: nowrap; }
 @media (max-width: 400px) { .move-chip { white-space: normal; } }   /* smallest phones: let the chip wrap */
 .move-line { margin-top: 0.2rem; }
+
+/* Tablets: two game cards per row on both predictions pages; day bars and the empty row span both. */
+@media (min-width: 640px) and (max-width: 1024px) {
+  .predictions tbody { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 0.75rem; align-items: start; }
+  .predictions tbody > tr:not(.game) { grid-column: 1 / -1; }
+}
+/* Home "Plays" phone cards: the tier stripe goes on the card's edge (on the first cell it ran over the KICKOFF label) */
+@media (max-width: 900px) {
+  .dash-plays tr.pick-play > td:first-child, .dash-plays tr.pick-caution > td:first-child { box-shadow: none; }
+  .dash-plays.cardify tr.pick-play { box-shadow: inset 4px 0 0 var(--pick); }
+  .dash-plays.cardify tr.pick-caution { box-shadow: inset 4px 0 0 var(--caution); }
+}
