@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% block body_class %}wide{% endblock %}
 {% from "_macros.html" import team_name, team_href, side_number, book_name, price_text, bet_text, money, tz_label, move_chip %}
 {#- Home dashboard (2026-12-02): "/".  main.py home_page passes (each a list, often empty):
       live    DASH_LIVE_SQL     games in progress, both leagues
@@ -98,7 +99,7 @@
         </td>
         <td class="num" data-label="Gap">{{ '%.1f'|format(p.gap) if p.gap is not none else '' }}</td>
         {%- set mv = moves.get(p.game_id) if moves is defined else none %}
-        <td data-label="Line since flagged">{% if mv %}{{ move_chip(mv, p.home, p.away) }}{% else %}<span class="muted small">steady</span>{% endif %}</td>
+        <td class="full" data-label="Line since flagged">{% if mv %}{{ move_chip(mv, p.home, p.away) }}{% else %}<span class="muted small">steady</span>{% endif %}</td>
       </tr>
       {%- endfor %}
     </tbody>

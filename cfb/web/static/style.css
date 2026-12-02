@@ -369,6 +369,7 @@ tbody tr:last-child td { border-bottom: none; }
 .scores-wrap .scores tr.day-break th { background: rgb(var(--day-rgb)); color: var(--day-text); border-top-color: transparent; }
 @media (hover: hover) {
   .scores-wrap .scores tbody tr[class^="state-"]:hover { background: var(--day-bg); }
+  .scores-wrap .scores tbody tr.state-in:hover { background: rgb(var(--live-rgb)); }   /* live rows keep their colour */
 }
 
 /* ---------- Predictions ---------- */
@@ -1629,4 +1630,5 @@ a.bc-title:hover { text-decoration: underline; }
 
 /* ---------- Line-move watch (2026-12-02): market moved 1+ point since we first flagged the game ---------- */
 .move-chip { white-space: nowrap; }
+@media (max-width: 400px) { .move-chip { white-space: normal; } }   /* smallest phones: let the chip wrap */
 .move-line { margin-top: 0.2rem; }
