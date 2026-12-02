@@ -1914,6 +1914,38 @@ section; where the two differ, this section wins.
   (bowls 266 / +0.94 / 46.3%, CFP 27). The rule above is unchanged by the correction.
 - Thresholds unchanged. The timeline's "after the bowls (Jan 2028)" stays: 5C is decided once the CFP is over.
 
+### 11.10 Placebo check of the week-cluster SE (2026-12-01; exploratory, NOT registered, nothing decided by it)
+- **Why:** a known-null variable should not pass our tests. Run at the user's request before Dec 7 as a one-off
+  look (it touches no queued hypothesis: over/under results by date only, no model numbers; only in-minus-out
+  differences were printed, no over rates). Not a test on 2021–25 in the sense of the Dec 7 rule.
+- **Data:** totals vs the close, pushes out. College 2021–25 regular season at the Bovada close (4,043 games, 76
+  season-weeks); NFL 2018–25 regular season at the nflverse close (2,107 games, 141 season-weeks; no NFL Bovada close).
+- **Named placebos (H-ASTRO idea, two-sided, 4 tests → α 0.0125 each, bar t(G − 1) ≈ 2.53–2.56):** Mercury retrograde
+  at kickoff (geocentric longitude decreasing) and full moon (kickoff's Eastern date within ±1 day of the full moon's).
+  Computed with Meeus (full moons, matched published times to the minute) and JPL approximate elements (Mercury, every
+  2018–25 retrograde spell within a day of published dates); skyfield isn't installed. Results, z on the week-cluster
+  bootstrap SE: college Mercury −2.8 pts (n in 769, z −1.41), full moon +2.8 (428, +0.92); NFL Mercury −3.5 (387,
+  −1.30), full moon −4.8 (242, −1.43). None pass, as expected.
+- **Random calendars (the real check):** 1,000 per setting, a random share of each season's weeks marked "treated",
+  difference in over rate, 2,000-draw week-cluster bootstrap. False-pass rate per test (nominal 1.25%; ±0.7 is noise):
+
+  | | treated weeks | simple SE | bootstrap, t(G − 1) | analytic CR1, t(G − 1) | bootstrap, t(treated − 1) |
+  |---|---|---|---|---|---|
+  | College, 15% | ~10 of 76 | **2.5%** | 1.5% | 1.6% | 0.2% |
+  | College, 50% | ~39 of 76 | 1.7% | 1.3% | 1.1% | 1.0% |
+  | NFL, 15% | ~24 of 141 | 0.8% | 0.8% | 0.8% | 0.5% |
+  | NFL, 50% | ~69 of 141 | 1.5% | 1.3% | 1.5% | 1.3% |
+
+- **Reading:** the queue's method (week-cluster bootstrap with t(G − 1), §11.5) is calibrated. The simple SE alone is
+  about 2× too loose for college when few weeks are treated, which is why H-OVER / H-LATE-OVER use the larger of the
+  two; keep that. df = treated weeks is too strict. A first pass at 400 draws showed ~2.2% for the bootstrap: that was
+  Monte Carlo noise in the SE, so use 2,000 draws in judged tests.
+- **Not covered:** regression-slope tests (H-AVAIL T2, C-CENS, slope rules), and the actual Dec 7 scripts (this used
+  its own copy of the method). Scripts: `research/astro/astro.py`, `research/astro/placebo2.py` (copied in by Claude at the user's request, rule unchanged; run with `docker compose exec -T worker python - < research/astro/<file>`).
+- **Open:** the user may revisit the astrology variables later (possible inputs from an astrology-minded advisor);
+  any version that gets judged needs its own registration, written before it is run, and these 2021–25 / 2018–25
+  results are now seen, so it would need other seasons.
+
 ## 12. NFL challenger tiers and shadow challengers (user, 2026-12-01; docs and paper only)
 
 Nothing in this section touches nfl-v3's live line, `pick_log` or the overrides. Shadows write only to
