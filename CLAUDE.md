@@ -131,6 +131,9 @@ Store times in UTC; display in the user's local time zone (`TZ` in `.env`).
    block. Inside the card light-mode `--muted` is `#454b59` (contrast 4.5:1+ over the see-through rows). **More prominent (2026-12-01, user):** filter brightness 0.8 / saturate 0.85 / blur 1.5px, rows 0.80
    (dark 0.86), hover 0.72 (dark 0.84); worst-case muted text over the picture's lightest and darkest pixels ≥ 4.7:1
    (checked with ImageMagick samples); `--pitch-under` #2f693a.
+   **Login poster (2026-12-01, user's layout):** the full poster on /login, left of the form (761 px+), below it on
+   phones; poster and form one size (`--auth-col`, up to 25rem; the form card stretches to the poster height). `lokis-poster-640/1080.webp` = the play card with its white margin flood-filled to transparent and trimmed
+   (drop shadow follows the torn edge; 29 / 67 KB vs 208 KB), `srcset`, `?v=2026-12-01a`; loads without login (`/static/`).
 10. **Cosmetics + Power 4 (2026-12-01; user typed the Python/SQL, Claude fixed it when checking and typed the
    `tier_table` removal and bets `TemplateResponse` keys at the user's request, rule unchanged):** day bars green on
    predictions (`.predictions` vars), navy on scores (`.scores-wrap --day-rgb/--day-text`). Phone cards (≤900 px):

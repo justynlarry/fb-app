@@ -648,6 +648,51 @@ body.full main { max-width: none; padding: 1rem 1.5rem; }
 .auth-form { display: flex; flex-direction: column; gap: 0.9rem; margin-bottom: 0.75rem; }
 .auth-form button.primary { align-self: flex-start; }
 @media (max-width: 480px) { .auth-panel { margin: 1.5rem auto; } }
+/* Login page poster (lokis-poster-640/1080.webp: lokis_toboggan_play_card.webp with its white margin cut to transparent,
+   so the drop shadow follows the torn edge).  Poster and form are one size (--auth-col wide; on desktop the form card
+   stretches to the poster's height).  Phones: form, then the poster below it.  761 px and up: poster left, form right. */
+.auth-layout {
+  --auth-col: min(90vw, 26rem);
+  display: grid;
+  justify-items: center;
+  gap: 2rem;
+  margin: 1.5rem auto 2rem;
+}
+.auth-poster { margin: 0; width: var(--auth-col); }
+.auth-poster img { display: block; width: 100%; height: auto; filter: drop-shadow(0 8px 18px rgb(0 0 0 / 0.3)); }
+.auth-layout .auth-panel {
+  width: var(--auth-col);
+  max-width: none;
+  margin: 0;
+  box-sizing: border-box;
+  padding: 1.25rem 1.75rem 1.5rem;
+  font-size: 1.05rem;
+}
+.auth-layout .auth-panel h1 { font-size: 1.7rem; margin: 0.25rem 0 1.25rem; }
+.auth-layout .auth-form { gap: 1.1rem; margin-bottom: 1rem; }
+.auth-layout .auth-form input { font-size: 1.05rem; padding: 0.65rem 0.75rem; }
+.auth-layout .auth-form button.primary { font-size: 1.05rem; padding: 0.65rem 1.6rem; }
+@media (min-width: 761px) {
+  .auth-layout {
+    --auth-col: clamp(17rem, 32vw, 25rem);
+    grid-template-columns: var(--auth-col) var(--auth-col);
+    justify-content: center;
+    align-items: stretch;
+    gap: clamp(2.5rem, 7vw, 6rem);
+    margin-top: 2.5rem;
+  }
+  .auth-poster { grid-column: 1; grid-row: 1; align-self: center; }
+  .auth-layout .auth-panel {
+    grid-column: 2; grid-row: 1;
+    display: flex; flex-direction: column; justify-content: center;
+    padding: 2rem 2.25rem;
+    font-size: 1.15rem;
+  }
+  .auth-layout .auth-panel h1 { font-size: 2rem; margin-bottom: 1.75rem; }
+  .auth-layout .auth-form { gap: 1.4rem; margin-bottom: 1.5rem; }
+  .auth-layout .auth-form input { font-size: 1.15rem; padding: 0.75rem 0.85rem; }
+  .auth-layout .auth-form button.primary { font-size: 1.15rem; padding: 0.75rem 2rem; }
+}
 
 /* Results summary: one divider between the Early and Late groups (overrides the backtest table's every-2-columns rules) */
 .results-summary th, .results-summary td { border-left: none !important; }
