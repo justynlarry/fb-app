@@ -1579,3 +1579,19 @@ body.login-page::before {
   .brand-logo { width: 36px; height: 36px; }
   .site-menu { margin-bottom: -0.9rem; }      /* the open menu still runs to the header's bottom edge */
 }
+
+/* ---------- Admin badge (2026-12-02): red count on the Admin link when something waits on /admin ----------
+   main.py admin_todo: pending signups, coach and coordinator changes, jobs whose last run failed, a missing backup. */
+.nav-badge {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 1.15rem; height: 1.15rem; padding: 0 0.3rem; box-sizing: border-box; margin-left: 0.3rem;
+  border-radius: 999px; background: #e0352b; color: #ffffff;                 /* white on this red: 4.6:1 */
+  font-size: 0.7rem; font-weight: 700; line-height: 1; vertical-align: 0.15em;
+  box-shadow: 0 0 0 2px var(--header-bg);
+}
+.site-header nav a:has(.nav-badge) { opacity: 1; }                           /* don't dim the link that needs you */
+.admin-todo { border-left: 4px solid #e0352b; }
+.admin-todo h2 { display: flex; align-items: center; gap: 0.5rem; }
+.admin-todo h2 .nav-badge { margin-left: 0; box-shadow: none; }
+.admin-todo ul { margin: 0.4rem 0 0; padding-left: 1.2rem; }
+.admin-todo li { margin: 0.25rem 0; }

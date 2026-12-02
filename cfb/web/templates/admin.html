@@ -16,6 +16,22 @@
   <p class="muted">Worker status, settings and accounts.</p>
 </div>
 
+{#- ---------- Needs a look: the same counts as the red badge on the Admin link (main.py admin_todo) ---------- #}
+{%- set todo = request.state.admin_todo if request.state.admin_todo is defined else none %}
+{%- if todo and todo.total %}
+<section class="panel admin-todo" aria-labelledby="todo-title">
+  <h2 id="todo-title"><span class="nav-badge" aria-hidden="true">{{ todo.total }}</span> Needs a look</h2>
+  <ul>
+    {%- if todo.signups %}<li><a href="#signup-title">{{ todo.signups }} signup request{{ 's' if todo.signups != 1 }} to approve</a></li>{% endif %}
+    {%- if todo.coaches %}<li><a href="#coach-title">{{ todo.coaches }} head-coach change{{ 's' if todo.coaches != 1 }} to confirm</a></li>{% endif %}
+    {%- if todo.coordinators %}<li><a href="#coord-title">{{ todo.coordinators }} coordinator change{{ 's' if todo.coordinators != 1 }} to confirm</a></li>{% endif %}
+    {%- if todo.failed_jobs %}<li><a href="#status-title">Failed in the last 24 h: {{ todo.failed_jobs|join(', ') }}</a>
+      <span class="muted small">(clears when the job next runs OK, or after 24 h)</span></li>{% endif %}
+    {%- if todo.backup %}<li>Backup: {{ todo.backup }} <span class="muted small">(check the backup container: <code>docker compose logs backup</code>)</span></li>{% endif %}
+  </ul>
+</section>
+{%- endif %}
+
 {%- set st = status %}
 <section class="panel" aria-labelledby="status-title">
   <h2 id="status-title">Status</h2>

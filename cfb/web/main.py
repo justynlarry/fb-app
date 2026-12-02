@@ -127,11 +127,14 @@ async def require_login(request: Request, call_next):
         user = session_user(conn, request.cookies.get(SESSION_COOKIE))
         live = {}
         favorites = set()
+        todo = None
         if user is not None:
             rows = conn.execute(LIVE_NOW_SQL).fetchall()
             live = {league: games for league, games in rows}
             fav_rows = conn.execute(FAVORITES_SQL, {"user_id": user["id"]}).fetchall()
             favorites = {(league, school) for league, school in fav_rows}
+            if user["is_admin"]:
+                todo = admin_todo(conn)
 
     if user is None:
         if request.headers.get("hx-request"):
@@ -150,6 +153,7 @@ async def require_login(request: Request, call_next):
     request.state.user = user
     request.state.live = live
     request.state.favorites = favorites
+    request.state.admin_todo = todo          # None for non-admins
     request.state.tz_name = user["time_zone"] if user["time_zone"] in TIME_ZONES else "America/Denver"
     return await call_next(request)
 
@@ -190,6 +194,57 @@ LIVE_NOW_SQL = """
       AND l.updated_at > now() - interval '15 minutes'
     GROUP BY g.league
 """
+
+# Things waiting on /admin, for the red badge on the Admin link (admins only).  A job counts as failed when its
+# latest finished run in the last 24 h failed (a failure the retry fixed doesn't count, like the alert digest), or
+# when a run has been going for HUNG_HOURS+ with no finish.
+ADMIN_TODO_SQL = """
+    SELECT (SELECT count(*) FROM signup_requests WHERE status = 'pending') AS signups,
+           (SELECT count(*) FROM coach_changes WHERE status = 'pending') AS coaches,
+           (SELECT count(*) FROM coordinator_changes WHERE status = 'pending') AS coordinators,
+           (SELECT coalesce(array_agg(job ORDER BY job), '{}')
+            FROM (
+                SELECT job
+                FROM job_runs
+                WHERE started_at >= now() - interval '24 hours'
+                GROUP BY job
+                HAVING (array_agg(ok ORDER BY started_at DESC) FILTER (WHERE finished_at IS NOT NULL))[1] IS FALSE
+                    OR count(*) FILTER (WHERE finished_at IS NULL
+                                          AND started_at < now() - %(hung)s * interval '1 hour') > 0
+            ) failed) AS failed_jobs
+"""
+
+
+def backup_problem():
+    """What's wrong with the nightly backup, or None.  None too when ./backups isn't mounted in this container."""
+    if not alerts.BACKUP_DIR.is_dir():
+        return None
+    newest = alerts.newest_backup()
+    if newest is None:
+        return "no nightly backup found"
+    age, size, name = newest
+    if age > alerts.BACKUP_MAX_HOURS:
+        return f"newest backup is {age:.0f} h old"
+    if size < alerts.BACKUP_MIN_BYTES:
+        return f"newest backup is only {size / 1e6:.1f} MB"
+    return None
+
+
+def admin_todo(conn):
+    """Counts for the Admin badge and the "Needs a look" list on /admin."""
+    signups, coaches, coordinators, failed_jobs = conn.execute(
+        ADMIN_TODO_SQL, {"hung": alerts.HUNG_HOURS}
+    ).fetchone()
+    backup = backup_problem()
+    total = signups + coaches + coordinators + len(failed_jobs) + (1 if backup else 0)
+    return {
+        "signups": signups,
+        "coaches": coaches,
+        "coordinators": coordinators,
+        "failed_jobs": failed_jobs,
+        "backup": backup,
+        "total": total,
+    }
 
 # The logged-in user's starred teams, as (league, school) pairs.  Pages match them by name,
 # which is unique per league (teams has UNIQUE (league, school)).

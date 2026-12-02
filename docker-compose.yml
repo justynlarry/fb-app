@@ -33,6 +33,10 @@ services:
   app:
     <<: *python
     command: uvicorn cfb.web.main:app --host 0.0.0.0 --port 8000 --reload --reload-dir /srv/cfb
+    volumes:
+      - ./cfb:/srv/cfb
+      # Read-only, so the Admin badge can flag a missing or tiny nightly dump (main.py backup_problem)
+      - ./backups:/backups:ro
     ports:
       # Bound to the LAN IP only (Docker bypasses ufw, so never publish on 0.0.0.0)
       - "${WEB_BIND}:${WEB_PORT}:8000"

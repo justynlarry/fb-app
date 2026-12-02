@@ -15,7 +15,7 @@
   <link rel="icon" type="image/webp" href="/static/img/lokis-toboggan-icon.webp?v=2026-11-30a">
   <link rel="apple-touch-icon" href="/static/img/apple-touch-icon.png?v=2026-12-02a">
   <link rel="preload" href="/static/fonts/barlow-condensed-700.woff2?v=2026-12-02a" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/static/style.css?v=2026-12-02n">
+  <link rel="stylesheet" href="/static/style.css?v=2026-12-02o">
   <script src="/static/htmx.min.js" defer></script>
   <script src="/static/site.js?v=2026-12-02b" defer></script>
   <script src="/static/team-search.js?v=2026-12-02a" defer></script>
@@ -56,7 +56,10 @@
       <a href="/bets" class="{{ 'active' if active == 'bets' }}">My bets</a>
       <a href="/backtest" class="{{ 'active' if active == 'backtest' }}">Backtest</a>
       {%- if user.is_admin %}
-      <a href="/admin" class="{{ 'active' if active == 'admin' }}">Admin</a>
+      {%- set nav_todo = request.state.admin_todo if request.state.admin_todo is defined else none %}
+      <a href="/admin" class="{{ 'active' if active == 'admin' }}">Admin
+        {%- if nav_todo and nav_todo.total %}<span class="nav-badge" title="{{ nav_todo.total }} thing{{ 's' if nav_todo.total != 1 }} to check on Admin">{{ nav_todo.total if nav_todo.total < 10 else '9+' }}</span><span class="visually-hidden"> ({{ nav_todo.total }} to check)</span>{% endif -%}
+      </a>
       {%- endif %}
     </nav>
     <div class="site-user">

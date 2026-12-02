@@ -232,6 +232,11 @@ Store times in UTC; display in the user's local time zone (`TZ` in `.env`).
    hashed at once) + ntfy push; "Signups to approve" on /admin: approve creates the `users` row, reject keeps the request.
    The app container needs NTFY_URL (in `.env`; `docker compose up -d app` after it changes). Login page: poster + form
    centred top to bottom (`body.login-page`).
+20. **Admin badge (2026-12-02; Claude keyed it, Python included, at the user's request, rule unchanged):** red count on the
+   Admin link + "Needs a look" panel at the top of /admin. `main.py admin_todo(conn)` (`ADMIN_TODO_SQL`, admins only, in
+   `require_login` → `request.state.admin_todo`): pending signups, coach changes, coordinator changes, jobs whose latest
+   finished run in 24 h failed or hung `alerts.HUNG_HOURS`+ (recovered failures don't count, like the digest), and
+   `backup_problem()` (alerts' newest-dump age/size rules; ./backups mounted read-only into the app too). ~1 ms.
 
 ## Model
 
