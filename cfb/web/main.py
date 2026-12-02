@@ -104,6 +104,10 @@ async def require_login(request: Request, call_next):
 
     with connect() as conn:
         user = session_user(conn, request.cookies.get(SESSION_COOKIE))
+        live = {}
+        if user is not None:
+            rows = conn.execute(LIVE_NOW_SQL).fetchall()
+            live = {league: games for league, games in rows}
 
     if user is None:
         if request.headers.get("hx-request"):
@@ -120,6 +124,7 @@ async def require_login(request: Request, call_next):
         return RedirectResponse("/account/password", status_code=303)
 
     request.state.user = user
+    request.state.live = live
     return await call_next(request)
 
 
@@ -147,6 +152,18 @@ def metrics(request: Request):
             for league in ("cfb", "nfl")
         }
     return PlainTextResponse(paper.metrics_text(season, in_season), media_type="text/plain; version=0.0.4")
+
+
+# Games in progress right now, per league, for the live dot on "Scores" in the menu.
+# updated_at: if the poller has stopped, an old 'in' row must not keep the dot on forever.
+LIVE_NOW_SQL = """
+    SELECT g.league, count(*) AS games
+    FROM live_scores l
+    JOIN games g ON g.id = l.game_id
+    WHERE l.state = 'in'
+      AND l.updated_at > now() - interval '15 minutes'
+    GROUP BY g.league
+"""
 
 
 # One week's games for one league (FBS only for college) with their latest live snapshot (if any).

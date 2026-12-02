@@ -190,6 +190,12 @@ Store times in UTC; display in the user's local time zone (`TZ` in `.env`).
    **Hamburger menu (2026-12-02, user):** ≤1024 px (phones + tablets) the header is brand | search | ☰; links + user drop
    down as a full-width list (`.site-menu`, `static/nav-menu.js`; Escape / outside tap closes). ≤560 px the search gets its
    own row. Desktop unchanged (`.site-menu` is `display: contents`, `order` restores the row). Without JS the links show.
+13. **Cosmetics round 2 (2026-12-02, user approved all):** loading bar + theme switch (`static/site.js`; `<html data-theme>`,
+   every dark block written twice: `@media … :root:not([data-theme="light"])` and `:root[data-theme="dark"]`; inline head
+   script applies the stored choice before paint). Web manifest (`static/manifest.webmanifest`, start `/scores`) + PNG icons
+   (`scripts/make-app-icons.sh`). Sticky column names: Results picks, team games, My bets (`sticky-wrap`). Trial look: page
+   titles in Barlow Condensed (`static/fonts`, OFL, self-hosted) on a pitch band (`.page-head(-row)::before`, brightness 0.4 =
+   white 7:1 over the pitch lines). Live dot on "Scores" reads `request.state.live` ({league: games in progress}).
 
 ## Model
 

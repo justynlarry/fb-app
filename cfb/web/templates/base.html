@@ -4,10 +4,20 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Home{% endblock %} · Loki's Toboggan</title>
+  <script>
+    // Theme chosen with the header switch (static/site.js), applied before the first paint.
+    try { var t = localStorage.getItem("theme"); if (t === "light" || t === "dark") document.documentElement.setAttribute("data-theme", t); } catch (e) {}
+  </script>
+  <meta name="theme-color" content="#1a1d23" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0b0c0f" media="(prefers-color-scheme: dark)">
+  <meta name="apple-mobile-web-app-title" content="Loki's">
+  <link rel="manifest" href="/static/manifest.webmanifest?v=2026-12-02a">
   <link rel="icon" type="image/webp" href="/static/img/lokis-toboggan-icon.webp?v=2026-11-30a">
-  <link rel="apple-touch-icon" href="/static/img/lokis-toboggan-icon.webp?v=2026-11-30a">
-  <link rel="stylesheet" href="/static/style.css?v=2026-12-02b">
+  <link rel="apple-touch-icon" href="/static/img/apple-touch-icon.png?v=2026-12-02a">
+  <link rel="preload" href="/static/fonts/barlow-condensed-700.woff2?v=2026-12-02a" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/static/style.css?v=2026-12-02d">
   <script src="/static/htmx.min.js" defer></script>
+  <script src="/static/site.js?v=2026-12-02a" defer></script>
   <script src="/static/team-search.js?v=2026-12-02a" defer></script>
   <script src="/static/nav-menu.js?v=2026-12-02a" defer></script>
 </head>
@@ -33,7 +43,12 @@
     </button>
     <div class="site-menu" id="site-menu">
     <nav>
-      <a href="/scores" class="{{ 'active' if active == 'scores' }}">Scores</a>
+      {#- request.state.live = {league: games in progress} from require_login (LIVE_NOW_SQL); empty or missing = no dot. #}
+      {%- set live = request.state.live if request.state.live is defined else {} %}
+      {%- set live_total = live.values()|sum %}
+      <a href="/scores{{ '?league=nfl' if live and not live.get('cfb') }}" class="{{ 'active' if active == 'scores' }}"
+         {%- if live_total %} title="{{ live_total }} game{{ 's' if live_total != 1 }} live now"{% endif %}>Scores
+        {%- if live_total %}<span class="nav-live" aria-hidden="true"></span><span class="visually-hidden"> ({{ live_total }} live)</span>{% endif %}</a>
       <a href="/predictions" class="{{ 'active' if active == 'predictions' }}">Predictions</a>
       <a href="/overrides" class="{{ 'active' if active == 'overrides' }}">Overrides</a>
       <a href="/results" class="{{ 'active' if active == 'results' }}">Results</a>
@@ -44,6 +59,12 @@
       {%- endif %}
     </nav>
     <div class="site-user">
+      <button type="button" class="theme-toggle link-button" hidden>
+        <svg class="theme-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+          <circle cx="12" cy="12" r="8"/><path class="half" d="M12 4a8 8 0 0 1 0 16z"/>
+        </svg>
+        <span class="theme-label">Auto</span>
+      </button>
       <a href="/account/password" title="Change password">{{ user.username }}</a>
       <form method="post" action="/logout">
         <button type="submit" class="link-button">Log out</button>

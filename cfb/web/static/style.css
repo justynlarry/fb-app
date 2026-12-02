@@ -32,7 +32,7 @@
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --bg: #111317;
     --surface: #1a1d23;
     --text: #e7e9ee;
@@ -65,6 +65,38 @@
     color-scheme: dark;
   }
 }
+:root[data-theme="dark"] {
+    --bg: #111317;
+    --surface: #1a1d23;
+    --text: #e7e9ee;
+    --muted: #9aa1ad;
+    --border: #2b3038;
+    --accent: #ff5a52;
+    --accent-soft: #2a1716;
+    --winner: #6fd3a0;
+    --pip-off: #3a404a;
+    --pip-on: #e7e9ee;
+    --header-bg: #0b0c0f;
+    --header-text: #e7e9ee;
+    --day-bg: #22262d;
+    --rank-bg: #e7e9ee;
+    --rank-text: #111317;
+    --edge3-bg: #2c2814;
+    --edge5-bg: #3a2a12;
+    --edge5-text: #ffb366;
+    --good: #6fd3a0;
+    --pick: #6aa8ff;
+    --pick-bg: #16233a;
+    --pick-bg-strong: #1d3257;
+    --toward: #5ee09a;
+    --toward-bg: #12301f;
+    --against: #ff7896;
+    --against-bg: #3a1622;
+    --caution: #ffc46b;
+    --caution-bg: #3a2c12;
+    --neutral-bg: #2a2f37;
+    color-scheme: dark;
+  }
 
 /* ---------- Base ---------- */
 * { box-sizing: border-box; }
@@ -330,7 +362,7 @@ tbody tr:last-child td { border-bottom: none; }
   background-color: var(--pitch-under);
 }
 @media (prefers-color-scheme: dark) {
-  .scores-wrap {
+  :root:not([data-theme="light"]) .scores-wrap {
     --row-rgb: 26 29 35;
     --day-rgb: 36 59 99;             /* navy, a little lighter than the dark rows; text 9:1 */
     --day-text: #e7e9ee;
@@ -340,6 +372,15 @@ tbody tr:last-child td { border-bottom: none; }
     --row-hover-a: 0.84;             /* 4.7:1 */
   }
 }
+:root[data-theme="dark"] .scores-wrap {
+    --row-rgb: 26 29 35;
+    --day-rgb: 36 59 99;             /* navy, a little lighter than the dark rows; text 9:1 */
+    --day-text: #e7e9ee;
+    --live-rgb: 42 23 22;
+    --muted: #9aa1ad;                /* 4.9:1 at worst over the picture with the rows below */
+    --row-a: 0.86;                   /* dark rows let less through: at 0.80 muted text fell to 4.3:1 */
+    --row-hover-a: 0.84;             /* 4.7:1 */
+  }
 /* inset 0, not a bleed: on desktop the card scrolls sideways when the table is wider than the
    window, and a bleed would add a scrollbar. --pitch-under hides the soft blur edge instead. */
 .scores-wrap::before {
@@ -1089,8 +1130,9 @@ a.team-link:hover, a.team-link:focus-visible { text-decoration: underline; }
    White on #137a3e = 5.4:1; dark theme #e7f6ee on #1f5c3a = 7:1. */
 .predictions { --day-green: #137a3e; --day-green-text: #ffffff; }
 @media (prefers-color-scheme: dark) {
-  .predictions { --day-green: #1f5c3a; --day-green-text: #e7f6ee; }
+  :root:not([data-theme="light"]) .predictions { --day-green: #1f5c3a; --day-green-text: #e7f6ee; }
 }
+:root[data-theme="dark"] .predictions { --day-green: #1f5c3a; --day-green-text: #e7f6ee; }
 .predictions tr.day-break th { background: var(--day-green); color: var(--day-green-text); border-top-color: transparent; }
 
 /* ---------- Phone cards for plain tables (2026-12-01): Admin and Results ----------
@@ -1098,7 +1140,7 @@ a.team-link:hover, a.team-link:focus-visible { text-decoration: underline; }
    data-label above the value; td.full and td.label (the row's name) take the whole card width.
    .cardify is doubled in the cell rule so it beats the column-border rules of .stats/.results-summary. */
 @media (max-width: 900px) {
-  .table-wrap:has(> table.cardify) { overflow: visible; background: none; border: none; border-radius: 0; }
+  .table-wrap:has(> table.cardify) { overflow: visible; max-height: none; background: none; border: none; border-radius: 0; }
   table.cardify, table.cardify tbody { display: block; }
   table.cardify thead { display: none; }
   table.cardify tbody tr {
@@ -1273,7 +1315,10 @@ a.team-link:hover, a.team-link:focus-visible { text-decoration: underline; }
 /* Chart green / red: checked for colour-blind separation (OKLab ΔE, Machado 2009): light deutan 25 / protan 12,
    dark deutan 11 / protan 24 (the site's --toward / --against are 0.9 apart for deuteranopes in light mode). */
 :root { --chart-good: #11683f; --chart-bad: #ef6a3a; }
-@media (prefers-color-scheme: dark) { :root { --chart-good: #5ee09a; --chart-bad: #ff6b5b; } }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --chart-good: #5ee09a; --chart-bad: #ff6b5b; }
+}
+:root[data-theme="dark"] { --chart-good: #5ee09a; --chart-bad: #ff6b5b; }
 .card-label-note { text-transform: none; letter-spacing: 0; font-weight: 500; }
 .split-values { display: grid; grid-template-columns: 1fr 1fr; gap: 0 1rem; }
 .split-label { font-size: 0.75rem; color: var(--muted); margin-top: 0.2rem; }
@@ -1291,3 +1336,87 @@ a.team-link:hover, a.team-link:focus-visible { text-decoration: underline; }
 .card.chart-below .chart-bar { stroke-opacity: 0.6; }
 .card.chart-below .chart-dot.tone-good, .card.chart-below .chart-dot.tone-bad { stroke-opacity: 1; }
 .card.chart-below .chart-bar.tone-good, .card.chart-below .chart-bar.tone-bad { stroke-opacity: 0.85; }
+
+/* ---------- Theme switch (static/site.js, 2026-12-02) ----------
+   <html data-theme="light|dark"> overrides the device setting; no attribute = Auto.  Every dark block above is
+   written twice: inside @media (prefers-color-scheme: dark) unless data-theme="light", and for data-theme="dark". */
+.theme-toggle { display: inline-flex; align-items: center; gap: 0.3rem; }
+.theme-toggle[hidden] { display: none; }
+.theme-icon circle { fill: none; stroke: currentColor; stroke-width: 2; }
+.theme-icon .half { fill: currentColor; }
+.theme-toggle[data-theme="light"] .theme-icon .half { display: none; }
+.theme-toggle[data-theme="dark"] .theme-icon circle { fill: currentColor; }
+.theme-toggle[data-theme="dark"] .theme-icon .half { display: none; }
+
+/* ---------- Loading bar (static/site.js) ----------
+   Grows towards 85% while waiting (it can't know the real progress), then fills and fades. */
+.load-bar {
+  position: fixed; top: 0; left: 0; z-index: 1000;
+  height: 3px; width: 0; opacity: 0;
+  background: var(--accent); box-shadow: 0 0 6px var(--accent);
+  pointer-events: none;
+}
+.load-bar.going { opacity: 1; width: 85%; transition: width 8s cubic-bezier(0.1, 0.7, 0.2, 1), opacity 0.1s; }
+.load-bar.going.done { width: 100%; opacity: 0; transition: width 0.2s ease-out, opacity 0.3s ease 0.15s; }
+@media (prefers-reduced-motion: reduce) {
+  .load-bar.going { width: 100%; transition: opacity 0.1s; }
+  .load-bar.going.done { transition: opacity 0.3s; }
+}
+
+/* ---------- Headings: Barlow Condensed (static/fonts, OFL), 2026-12-02 trial ---------- */
+@font-face {
+  font-family: "Barlow Condensed";
+  src: url("/static/fonts/barlow-condensed-700.woff2?v=2026-12-02a") format("woff2");
+  font-weight: 700; font-style: normal; font-display: swap;
+}
+.brand span, .page-head-row h1, .page-head h1 {
+  font-family: "Barlow Condensed", system-ui, sans-serif;
+  font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase;
+}
+.brand span { font-size: 1.2rem; }
+.page-head-row h1, .page-head h1 { font-size: 1.75rem; line-height: 1.1; }
+/* The " · Week 14, 2026" part stays in the body font, normal case. */
+.page-head-row h1 .week-title, .page-head h1 .week-title {
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 1rem; letter-spacing: 0; text-transform: none;
+}
+
+/* ---------- Page title band: the Loki pitch behind each page's heading, 2026-12-02 trial ----------
+   Same picture as the Scores card at brightness 0.4: white text about 7:1 even over the white pitch lines (0.45 = 5.9:1).  Controls in the band
+   (league tabs, week picker, buttons) keep their own surface backgrounds. */
+.page-head-row, .page-head {
+  position: relative; isolation: isolate; overflow: hidden;
+  padding: 0.9rem 1.1rem; border-radius: 10px;
+  color: #ffffff;
+  background: #1f4d2b;
+}
+.page-head-row::before, .page-head::before {
+  content: ""; position: absolute; inset: -8px; z-index: -1;
+  background: url("/static/img/lokis-pitch-landscape.webp?v=2026-11-30a") center 40% / cover no-repeat;
+  filter: brightness(0.4) saturate(0.9) blur(1px);
+}
+.page-head-row h1, .page-head h1 { margin: 0; }
+.page-head-row .muted, .page-head .muted, .page-head-row .week-title, .page-head .week-title { color: rgb(255 255 255 / 0.82); }
+.page-head-row p, .page-head p { margin: 0.25rem 0 0; }
+.page-head { margin-bottom: 1rem; }
+.page-head-row :is(h1, p) a, .page-head :is(h1, p) a { color: #ffffff; }
+.page-head-row .good-text, .page-head .good-text { color: #7ee2a8; }   /* light green on the dark band, 8:1 */
+.page-head-row :is(.toggle, select), .page-head :is(.toggle, select) { background: var(--surface); color: var(--text); }
+.page-head-row .league-tabs, .page-head .league-tabs { margin-bottom: 0; background: var(--surface); border-color: transparent; }
+@media (max-width: 760px) {
+  .page-head-row, .page-head { padding: 0.75rem 0.85rem; }
+  .page-head-row h1, .page-head h1 { font-size: 1.5rem; }
+}
+
+/* ---------- Live dot on "Scores" in the menu (request.state.live, 2026-12-02) ---------- */
+.nav-live {
+  display: inline-block; width: 0.5rem; height: 0.5rem; margin-left: 0.35rem; vertical-align: 0.1em;
+  border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 0 var(--accent);
+  animation: nav-live-pulse 2s ease-out infinite;
+}
+@keyframes nav-live-pulse { 0% { box-shadow: 0 0 0 0 rgb(255 90 82 / 0.6); } 70%, 100% { box-shadow: 0 0 0 0.4rem rgb(255 90 82 / 0); } }
+@media (prefers-reduced-motion: reduce) { .nav-live { animation: none; } }
+.visually-hidden {
+  position: absolute !important; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+}
