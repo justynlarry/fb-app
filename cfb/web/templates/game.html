@@ -1,0 +1,186 @@
+{% extends "base.html" %}
+{% from "_macros.html" import team_href, team_name, line_text, side_number, book_name, price_text, bet_text, money, tz_label %}
+{#- Game detail page (2026-12-02): /game/{id}.  main.py game_page passes:
+      game     GAME_SQL row + local_start + bets (add_my_bets)
+      history  GAME_LINE_HISTORY_SQL: one row per odds snapshot, median spread / total across books   (part B)
+      ours     GAME_PICKS_SQL: every pick_log row for this game (our line when each snapshot was saved) (part B)
+    History and picks carry t = epoch ms and float8 numbers so they can go to the chart as JSON.
+      books    GAME_BOOKS_SQL: each book's line in the latest snapshot                                  (part B)
+    Sections whose data isn't passed yet simply don't show. -#}
+{%- set g = game %}
+{%- set lg = g.league %}
+{%- set history = history if history is defined else [] %}
+{%- set ours = ours if ours is defined else [] %}
+{%- set books = books if books is defined else [] %}
+{%- set last = ours[-1] if ours else none %}
+{%- set state = g.state or 'pre' %}
+{%- set final = state == 'post' %}
+
+{% block title %}{{ team_name(g.away, lg)|striptags }} at {{ team_name(g.home, lg)|striptags }}{% endblock %}
+{% block body_class %}game-page{% endblock %}
+
+{% block content %}
+<div class="page-head page-head-row game-head">
+  <div>
+    <h1>{{ team_name(g.away, lg) }} <span class="week-title">at</span> {{ team_name(g.home, lg) }}</h1>
+    <p class="muted">
+      {{ 'NFL' if lg == 'nfl' else 'College' }} ·
+      {%- if g.season_type == 'postseason' %} {{ g.notes or 'Postseason' }}{% else %} Week {{ g.week }}{% endif %}, {{ g.season }}
+      {%- if g.neutral_site %} · neutral site{% endif %}
+      · times in {{ tz_label(request) }}
+    </p>
+  </div>
+  <div class="head-actions">
+    <a class="toggle" href="/scores{{ '?league=nfl' if lg == 'nfl' }}">Scores</a>
+    <a class="toggle" href="/predictions{{ '?league=nfl' if lg == 'nfl' }}">Predictions</a>
+  </div>
+</div>
+
+{#- ---------- Scoreboard ---------- #}
+<section class="game-board state-{{ state }}" aria-label="Score">
+  {%- for side in ['away', 'home'] %}
+  {%- set name = g[side] %}
+  {%- set score = g[side ~ '_score'] %}
+  {%- set other = g[('home' if side == 'away' else 'away') ~ '_score'] %}
+  {%- set won = final and score is not none and other is not none and score > other %}
+  <div class="board-team board-{{ side }} {{ 'winner' if won }}">
+    {%- if g[side ~ '_espn_id'] %}
+    <img class="board-logo" alt="" width="64" height="64"
+         src="https://a.espncdn.com/combiner/i?img=/i/teamlogos/{{ 'nfl' if lg == 'nfl' else 'ncaa' }}/500/{{ g[side ~ '_espn_id'] }}.png&h=128&w=128"
+         onerror="this.style.visibility='hidden'">
+    {%- endif %}
+    <div class="board-name">
+      {%- if g[side ~ '_rank'] %}<span class="rank">{{ g[side ~ '_rank'] }}</span> {% endif -%}
+      <a href="{{ team_href(name, lg) }}">{{ team_name(name, lg) }}</a>
+      {%- if g[side ~ '_has_ball'] %} <span class="ball" title="Has the ball">🏈</span>{% endif %}
+    </div>
+    <div class="muted small">{{ g[side ~ '_record'] or '' }}{% if side == 'home' and not g.neutral_site %}{{ ' · ' if g[side ~ '_record'] }}home{% endif %}</div>
+    {%- if state != 'pre' %}<div class="board-score">{{ score if score is not none else '–' }}</div>{% endif %}
+  </div>
+  {%- if side == 'away' %}
+  <div class="board-mid">
+    {%- if state == 'pre' %}
+    <div class="board-when">{{ g.local_start.strftime('%a %b %-d') }}</div>
+    <div class="board-time">{{ 'TBD' if g.start_time_tbd else g.local_start.strftime('%-I:%M %p') }}</div>
+    {%- elif state == 'in' %}
+    <div class="board-status"><span class="live-dot" aria-hidden="true"></span> {{ g.status_detail or 'Live' }}</div>
+    {%- if g.down_distance %}<div class="muted small">{{ g.down_distance }}</div>{% endif %}
+    {%- if g.away_timeouts is not none %}<div class="muted small">Timeouts {{ g.away_timeouts }} / {{ g.home_timeouts }}</div>{% endif %}
+    {%- else %}
+    <div class="board-status">{{ g.status_detail if (g.status_detail and 'Final' in g.status_detail) else 'Final' }}</div>
+    <div class="muted small">{{ g.local_start.strftime('%a %b %-d') }}</div>
+    {%- endif %}
+  </div>
+  {%- endif %}
+  {%- endfor %}
+  <p class="board-facts muted small">
+    {%- set facts = [] %}
+    {%- if g.venue %}{% set _ = facts.append(g.venue ~ (', ' ~ g.city if g.city else '') ~ (', ' ~ g.venue_state if g.venue_state else '')) %}{% endif %}
+    {%- if g.dome %}{% set _ = facts.append('indoors') %}{% endif %}
+    {%- if g.networks %}{% set _ = facts.append('TV: ' ~ g.networks) %}{% endif %}
+    {{ facts|join(' · ') }}
+  </p>
+</section>
+
+{#- ---------- Our numbers vs the market (latest pick_log row) ---------- #}
+{%- if last %}
+<h2 class="section-title">Our numbers</h2>
+<section class="cards game-numbers">
+  <div class="card">
+    <div class="card-label">Our line</div>
+    <div class="card-value">{{ line_text(last.our_spread, team_name(g.home, lg), team_name(g.away, lg)) }}</div>
+    <div class="card-sub">market {{ line_text(last.market_spread, team_name(g.home, lg), team_name(g.away, lg)) if last.market_spread is not none else '–' }}
+      {%- if last.our_spread is not none and last.market_spread is not none %} · gap {{ '%.1f'|format((last.our_spread - last.market_spread)|abs) }}{% endif %}</div>
+  </div>
+  <div class="card">
+    <div class="card-label">Our total</div>
+    <div class="card-value">{{ '%.1f'|format(last.our_total) if last.our_total is not none else '–' }}</div>
+    <div class="card-sub">market {{ '%.1f'|format(last.market_total) if last.market_total is not none else '–' }}
+      {%- if last.our_total is not none and last.market_total is not none %} · gap {{ '%.1f'|format((last.our_total - last.market_total)|abs) }}{% endif %}</div>
+  </div>
+  <div class="card">
+    <div class="card-label">{{ 'Pick' if last.tier in ('play', 'caution') else 'Lean' }}{% if not final and state == 'pre' %} now{% else %}, last before kickoff{% endif %}</div>
+    <div class="card-value">
+      {%- if last.side and last.bet_spread is not none -%}
+      {{ team_name(g[last.side], lg) }} {{ side_number(last.bet_spread, last.side == 'home') }}
+      {%- else %}–{% endif %}
+    </div>
+    <div class="card-sub">
+      <span class="tier tier-{{ last.tier }}">{{ (last.tier or 'pass')|capitalize }}</span>
+      {%- if last.bet_book %} · {{ book_name(last.bet_book) }} {{ price_text(last.bet_price) }}{% endif %}
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-label">Total lean</div>
+    <div class="card-value">{% if last.total_side and last.bet_total is not none %}{{ last.total_side|capitalize }} {{ '%.1f'|format(last.bet_total) }}{% else %}–{% endif %}</div>
+    <div class="card-sub">{% if last.total_book %}{{ book_name(last.total_book) }} {{ price_text(last.total_price) }}{% else %}&nbsp;{% endif %}</div>
+  </div>
+</section>
+<p class="muted small">As of {{ last.recorded_at.astimezone(g.local_start.tzinfo).strftime('%a %b %-d, %-I:%M %p') }}
+  ({{ last.books }} books). Lines are {{ team_name(g.home, lg) }}'s: negative = {{ team_name(g.home, lg) }} favoured.</p>
+{%- endif %}
+
+{#- ---------- Line history chart (static/game-chart.js) ---------- #}
+{%- if history %}
+<h2 class="section-title">Line history</h2>
+<section class="game-chart-card" aria-label="Line history chart">
+  <div class="chart-tabs" role="group" aria-label="Show">
+    <button type="button" class="toggle" data-kind="spread" aria-pressed="true">Spread</button>
+    <button type="button" class="toggle" data-kind="total" aria-pressed="false">Total</button>
+  </div>
+  <div class="game-chart" id="game-chart" data-home="{{ team_name(g.home, lg) }}"
+       data-kickoff="{{ (g.start_time.timestamp() * 1000)|int }}"
+       data-tz="{{ request.state.tz_name if request.state.tz_name is defined else 'America/Denver' }}"></div>
+  <p class="chart-legend muted small">
+    <span class="key key-market"></span> market (median of {{ history[-1].books }} books in the latest save)
+    {%- if ours %} · <span class="key key-ours"></span> our number when each save was made{% endif %}
+    · {{ history|length }} saves
+  </p>
+  {#- JSON for the chart: t = epoch ms, numbers already float8 in the SQL (tojson can't write Decimal or datetime). #}
+  {%- set ours_points = [] %}{% for o in ours %}{% set _ = ours_points.append({'t': o.t, 'spread': o.our_spread, 'total': o.our_total}) %}{% endfor %}
+  {%- set market_points = [] %}{% for h in history %}{% set _ = market_points.append({'t': h.t, 'spread': h.spread, 'total': h.total, 'books': h.books}) %}{% endfor %}
+  <script type="application/json" id="game-chart-data">{{ {'market': market_points, 'ours': ours_points}|tojson }}</script>
+</section>
+{%- endif %}
+
+{#- ---------- Every book in the latest save ---------- #}
+{%- if books %}
+<h2 class="section-title">Books, latest save <span class="muted small">{{ books[0].fetched_at.astimezone(g.local_start.tzinfo).strftime('%a %b %-d, %-I:%M %p') }}</span></h2>
+<div class="table-wrap">
+  <table class="stats game-books cardify">
+    <thead>
+      <tr><th>Book</th><th>Spread</th><th class="num">Price</th><th class="num">Total</th><th class="num">Over / under</th></tr>
+    </thead>
+    <tbody>
+      {%- for b in books %}
+      <tr>
+        <td class="label">{{ book_name(b.book) }}</td>
+        <td data-label="Spread">{{ line_text(b.spread, team_name(g.home, lg), team_name(g.away, lg)) if b.spread is not none else '–' }}</td>
+        <td class="num" data-label="Price">{{ price_text(b.home_price) }} / {{ price_text(b.away_price) }}</td>
+        <td class="num" data-label="Total">{{ '%.1f'|format(b.total) if b.total is not none else '–' }}</td>
+        <td class="num" data-label="Over / under">{{ price_text(b.over_price) }} / {{ price_text(b.under_price) }}</td>
+      </tr>
+      {%- endfor %}
+    </tbody>
+  </table>
+</div>
+<p class="muted small">Price = {{ team_name(g.home, lg) }} / {{ team_name(g.away, lg) }}.</p>
+{%- endif %}
+
+{#- ---------- The viewer's own bets ---------- #}
+{%- if g.bets %}
+<h2 class="section-title">Your bets</h2>
+<ul class="game-bets">
+  {%- for b in g.bets %}
+  <li><strong>{{ bet_text(b) }}</strong> {{ price_text(b.price) }} · {{ book_name(b.book) }} · {{ money(b.stake) }}
+    {%- if b.outcome %} · <span class="outcome {{ b.outcome }}">{{ b.outcome|upper }}</span> {{ money(b.profit, signed=true) }}{% endif %}</li>
+  {%- endfor %}
+</ul>
+{%- endif %}
+
+{%- if not last and not history %}
+<p class="muted">No odds saved for this game yet{{ ' (the odds feed began Nov 12, 2026 for college, Nov 16 for the NFL)' if g.season <= 2026 }}.</p>
+{%- endif %}
+
+{%- if history %}<script src="/static/game-chart.js?v=2026-12-02a" defer></script>{% endif %}
+{% endblock %}

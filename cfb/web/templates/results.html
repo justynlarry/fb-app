@@ -438,7 +438,7 @@
       {%- set away_fav = (league, p.away) in favs %}
       {%- set home_fav = (league, p.home) in favs %}
       <tr class="{{ 'pick-play' if p.tier == 'play' }}{{ 'pick-pass' if is_lean }}{{ ' fav' if away_fav or home_fav }}">
-        <td class="kickoff">{{ p.local_start.strftime('%a %b %-d') }}<div class="muted small">{{ p.local_start.strftime('%-I:%M %p') }}</div></td>
+        <td class="kickoff"><a class="game-link" href="/game/{{ p.game_id }}" title="Game details">{{ p.local_start.strftime('%a %b %-d') }}</a><div class="muted small">{{ p.local_start.strftime('%-I:%M %p') }}</div></td>
         {{ team_cell(p.away, p.away_espn_id, none, none, none, league=league, fav=away_fav) }}
         {{ team_cell(p.home, p.home_espn_id, none, none, none, league=league, fav=home_fav) }}
         <td class="pick full" data-label="Pick or lean (last before kickoff)">

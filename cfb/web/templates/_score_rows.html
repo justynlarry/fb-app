@@ -34,12 +34,12 @@
   {{ team_cell(g.home, g.home_espn_id, g.home_rank, g.home_record, g.home_conf_record, g.home_has_ball, home_won, league, fav=home_fav) }}
   <td class="kickoff">
     {%- if state == 'pre' -%}
-      {% if g.start_time_tbd %}TBD{% else %}{{ g.local_start.strftime('%-I:%M %p') }}{% endif %}
+      <a class="game-link" href="/game/{{ g.game_id }}" title="Game details">{% if g.start_time_tbd %}TBD{% else %}{{ g.local_start.strftime('%-I:%M %p') }}{% endif %}</a>
     {%- endif -%}
   </td>
   <td class="num score">
     {%- if state != 'pre' and g.away_score is not none -%}
-      <span>{{ g.away_score }}</span><span class="sep"> – </span><span>{{ g.home_score }}</span>
+      <a class="game-link" href="/game/{{ g.game_id }}" title="Game details"><span>{{ g.away_score }}</span><span class="sep"> – </span><span>{{ g.home_score }}</span></a>
     {%- endif -%}
   </td>
   <td class="clock">

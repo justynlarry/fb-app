@@ -1448,3 +1448,55 @@ table.scores:not(.predictions):not(.results-picks) tr.fav > :first-child { box-s
 .tz-picker select option { color: var(--text); background: var(--surface); }
 .tz-picker select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 @media (max-width: 1024px) { .tz-picker select { font-size: 1rem; } }   /* 16 px: no iOS zoom */
+
+/* ---------- Game page (/game/{id}, templates/game.html, static/game-chart.js; 2026-12-02) ---------- */
+.game-board {
+  display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 0.5rem 1rem;
+  padding: 1.1rem 1rem 0.6rem; margin-bottom: 1rem;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+}
+.board-team { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 0.2rem; min-width: 0; }
+.board-logo { width: 64px; height: 64px; }
+.board-name { font-weight: 700; font-size: 1.1rem; }
+.board-name a { color: inherit; text-decoration: none; }
+.board-name a:hover { text-decoration: underline; }
+.board-score { font-size: 2.4rem; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; margin-top: 0.2rem; }
+.board-team.winner .board-score { color: var(--winner); }
+.game-board.state-post .board-team:not(.winner) .board-score { opacity: 0.55; }
+.board-mid { text-align: center; }
+.board-when { color: var(--muted); }
+.board-time { font-size: 1.5rem; font-weight: 700; }
+.board-status { font-weight: 700; }
+.board-facts { grid-column: 1 / -1; text-align: center; margin: 0.5rem 0 0; }
+@media (max-width: 560px) {
+  .board-logo { width: 44px; height: 44px; }
+  .board-name { font-size: 0.95rem; }
+  .board-score { font-size: 1.9rem; }
+  .board-time { font-size: 1.2rem; }
+}
+.game-numbers { grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); }
+.game-chart-card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 0.75rem; }
+.chart-tabs { display: flex; gap: 0.35rem; margin-bottom: 0.4rem; }
+.chart-tabs .toggle[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+.game-chart { position: relative; width: 100%; }
+.game-chart svg { display: block; width: 100%; height: auto; touch-action: pan-y; }
+.game-chart .grid { stroke: var(--border); stroke-width: 1; }
+.game-chart .axis { fill: var(--muted); font-size: 11px; }
+.game-chart .kickoff { stroke: var(--muted); stroke-dasharray: 4 4; }
+.game-chart .market { fill: none; stroke: var(--text); stroke-width: 2; }
+.game-chart .ours { fill: var(--pick); stroke: var(--surface); stroke-width: 1.5; }
+.game-chart .guide { stroke: var(--muted); stroke-width: 1; }
+.chart-tip {
+  position: absolute; top: 0; z-index: 5; pointer-events: none; white-space: nowrap;
+  padding: 0.35rem 0.55rem; font-size: 0.8rem; line-height: 1.35;
+  background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 6px;
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.18);
+}
+.chart-legend .key { display: inline-block; width: 1rem; height: 0; vertical-align: middle; margin-right: 0.2rem; }
+.chart-legend .key-market { border-top: 2px solid var(--text); }
+.chart-legend .key-ours { width: 0.6rem; height: 0.6rem; border-radius: 50%; background: var(--pick); }
+.game-bets { padding-left: 1.1rem; }
+.game-bets li { margin: 0.3rem 0; }
+/* Links into the game page from Scores / Predictions rows */
+a.game-link { color: inherit; text-decoration: none; }
+a.game-link:hover { text-decoration: underline; }

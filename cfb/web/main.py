@@ -197,6 +197,78 @@ FAVORITES_SQL = """
 """
 
 
+# One game for the game page: teams, kickoff, live or final score, stadium, TV networks.
+GAME_SQL = """
+SELECT g.id AS game_id, g.league, g.season, g.week, g.season_type,
+    g.start_time, g.start_time_tbd, g.neutral_site, g.notes,
+    a.school AS away, h.school AS home,
+    a.espn_id AS away_espn_id, h.espn_id AS home_espn_id,
+    COALESCE(l.state, CASE WHEN g.completed THEN 'post' END) AS state,
+    l.status_detail, l.down_distance,
+    COALESCE(l.away_score, g.away_points) AS away_score,
+    COALESCE(l.home_score, g.home_points) AS home_score,
+    l.possession_team_id = g.away_id AS away_has_ball,
+    l.possession_team_id = g.home_id AS home_has_ball,
+    l.away_timeouts, l.home_timeouts,
+    l.away_rank, l.home_rank, l.away_record, l.home_record,
+    v.name AS venue, v.city, v.state AS venue_state, v.dome,
+    (SELECT string_agg(DISTINCT b.network, ', ')
+       FROM game_broadcasts b WHERE b.game_id = g.id) AS networks
+FROM games g
+JOIN teams h ON h.id = g.home_id
+JOIN teams a ON a.id = g.away_id
+LEFT JOIN live_scores l ON l.game_id = g.id
+LEFT JOIN venues v ON v.id = g.venue_id
+WHERE g.id = %(game_id)s
+"""
+
+
+# Market line at every odds save before kickoff: the median across the books in that save.
+# t = epoch milliseconds and ::float8 numbers, so the rows can go straight to the chart as JSON.
+GAME_LINE_HISTORY_SQL = """
+SELECT s.fetched_at,
+       (extract(epoch FROM s.fetched_at) * 1000)::float8 AS t,
+       count(*) AS books,
+       (percentile_cont(0.5) WITHIN GROUP (ORDER BY s.spread))::float8 AS spread,
+       (percentile_cont(0.5) WITHIN GROUP (ORDER BY s.total))::float8 AS total
+FROM odds_snapshots s
+JOIN games g ON g.id = s.game_id
+WHERE s.game_id = %(game_id)s
+  AND s.fetched_at < g.start_time
+GROUP BY s.fetched_at
+ORDER BY s.fetched_at
+"""
+
+# Our number and pick at every save (pick_log), oldest first; the last row is the current pick.
+GAME_PICKS_SQL = """
+SELECT recorded_at,
+       (extract(epoch FROM recorded_at) * 1000)::float8 AS t,
+       our_spread::float8 AS our_spread, our_total::float8 AS our_total,
+       market_spread::float8 AS market_spread, market_total::float8 AS market_total,
+       books, tier, side, bet_spread::float8 AS bet_spread, bet_price, bet_book,
+       total_side, bet_total::float8 AS bet_total, total_price, total_book
+FROM pick_log
+WHERE game_id = %(game_id)s
+  AND model_version = %(version)s
+ORDER BY recorded_at
+"""
+
+# Every book's line in the last save before kickoff.
+GAME_BOOKS_SQL = """
+SELECT s.book, s.fetched_at, s.spread::float8 AS spread, s.home_price, s.away_price,
+       s.total::float8 AS total, s.over_price, s.under_price
+FROM odds_snapshots s
+WHERE s.game_id = %(game_id)s
+  AND s.fetched_at = (
+        SELECT max(s2.fetched_at)
+        FROM odds_snapshots s2
+        JOIN games g ON g.id = s2.game_id
+        WHERE s2.game_id = %(game_id)s
+          AND s2.fetched_at < g.start_time)
+ORDER BY s.spread NULLS LAST, s.book
+"""
+
+
 # One week's games for one league (FBS only for college) with their latest live snapshot (if any).
 # Which week: the one asked for (season, week, season_type), or when week is NULL, "this week" =
 # the week of the next game that hasn't been over for 24+ hours (12+ for the NFL: Monday night rolls over Tuesday morning).
@@ -2039,6 +2111,28 @@ def team_summary(games):
         "backtest_games": sum(1 for g in games if g["is_backtest"]),
         "live_games": sum(1 for g in games if g["is_backtest"] is False),
     }
+
+
+@app.get("/game/{game_id}")
+def game_page(request: Request, game_id: int):
+    """Everything we store about one game on one page."""
+    with connect() as conn:
+        conn.row_factory = dict_row
+        game = conn.execute(GAME_SQL, {"game_id": game_id}).fetchone()
+        if game is None:
+            raise HTTPException(status_code=404, detail="No such game")
+        version = NFL_MODEL_VERSION if game["league"] == "nfl" else MODEL_VERSION
+        params = {"game_id": game_id, "version": version}
+        history = conn.execute(GAME_LINE_HISTORY_SQL, params).fetchall()
+        ours = conn.execute(GAME_PICKS_SQL, params).fetchall()
+        books = conn.execute(GAME_BOOKS_SQL, params).fetchall()
+    game["local_start"] = game["start_time"].astimezone(viewer_tz(request))
+    add_my_bets([game], request.state.user["id"])
+    return templates.TemplateResponse(
+        request, "game.html",
+        {"active": "", "game": game, "league": game["league"],
+         "history": history, "ours": ours, "books": books},
+    )
 
 
 @app.get("/team")

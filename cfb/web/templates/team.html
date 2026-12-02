@@ -196,7 +196,7 @@
       {%- for g in games %}
       <tr class="game {{ 'is-final' if g.final }}">
         <td class="h-date" data-label="Date">
-          {{ g.local_start.strftime('%a %b %-d') }}
+          <a class="game-link" href="/game/{{ g.game_id }}" title="Game details">{{ g.local_start.strftime('%a %b %-d') }}</a>
           <div class="muted small">
             {%- if g.season_type == 'postseason' %}{{ 'Playoffs' if is_nfl else 'Bowl / playoff' }}{% else %}Week {{ g.week }}{% endif -%}
             {%- if not g.final and not g.state == 'in' and not g.start_time_tbd %} · {{ g.local_start.strftime('%-I:%M %p') }}{% endif -%}

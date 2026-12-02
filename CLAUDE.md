@@ -208,7 +208,13 @@ Store times in UTC; display in the user's local time zone (`TZ` in `.env`).
    `require_login` sets `request.state.tz_name`; `viewer_tz(request)` replaces `LOCAL_TZ` in all 9 kickoff conversions
    (`score_games(tz=)`, `add_team_side(g, tz)`); `POST /api/account/time-zone`; header picker (`base.html`, `site.js`); "times in
    …" labels via `tz_label(request)`. Admin, pick-rule text and week-picker dates stay Mountain (rules, not kickoffs; Postgres
-   session TZ is America/Denver). Next: game page (6), dashboard (7).
+   session TZ is America/Denver).
+16. **Game page (2026-12-02; user typed `GAME_SQL`, `GAME_LINE_HISTORY_SQL`, `GAME_PICKS_SQL`, `GAME_BOOKS_SQL`, `game_page`):**
+   `/game/{id}` (`game.html`, `static/game-chart.js`): scoreboard (live / final, venue, TV), "Our numbers" = last `pick_log` row
+   of the live version (v5 / nfl-v3), line history chart (market median per save before kickoff = step line, our number per
+   save = dots; t = epoch ms and `::float8` so rows go to `tojson`), every book in the last save before kickoff, the
+   viewer's bets. Linked from Scores (time / score), Predictions ("Details"), Results picks and team pages (date).
+   Next: dashboard (7); possible game-page additions: weather, drive form, NFL QBs / injuries.
 
 ## Model
 
