@@ -2,7 +2,7 @@
 import hmac
 import ipaddress
 import os
-from datetime import datetime
+from datetime import datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 from typing import Literal
@@ -17,7 +17,7 @@ from psycopg.errors import UniqueViolation
 from psycopg.rows import dict_row
 from pydantic import BaseModel, Field
 
-from cfb import coordinators, paper, schedule
+from cfb import alerts, coordinators, paper, schedule
 from cfb import settings as app_settings
 from cfb.auth import (
     SESSION_DAYS,
@@ -25,7 +25,9 @@ from cfb.auth import (
     change_password,
     create_session,
     end_session,
+    record_attempt,
     session_user,
+    too_many_failures,
 )
 from cfb.db import connect
 from cfb.model import MODEL_VERSION
@@ -35,6 +37,7 @@ from cfb.nfl_qbs import depth_chart as nfl_depth_chart
 from cfb.nfl_qbs import qb_out_suggestion as nfl_qb_out_suggestion
 from cfb.picks import make_pick, recorded_pick
 from cfb.qbs import qb_out_suggestion
+from cfb.signups import SignupError, approve, create_invite, open_invite, reject, submit
 from cfb.users import UserError, add_user, all_users, reset_password, set_active, set_admin
 
 WEB_DIR = Path(__file__).parent
@@ -115,7 +118,7 @@ async def require_login(request: Request, call_next):
         return RedirectResponse(str(request.url.replace(scheme="https")), status_code=301)
     if request.method == "POST" and not same_origin(request):
         return PlainTextResponse("Forbidden", status_code=403)
-    if path == "/login" or path.startswith("/static/"):
+    if path in ("/login", "/signup") or path.startswith("/static/"):
         return await call_next(request)
     if path == "/metrics":
         return metrics(request)     # its own check: a bearer token, LAN only (no login session)
@@ -1287,6 +1290,28 @@ WHERE c.status = 'pending'
 ORDER BY c.detected_at DESC
 """
 
+
+# Signup requests waiting for an admin (admin page).
+PENDING_SIGNUPS_SQL = """
+SELECT r.id, r.username, r.first_name, r.last_name, r.email, r.created_at, i.note
+FROM signup_requests r
+JOIN signup_invites i ON i.id = r.invite_id
+WHERE r.status = 'pending'
+ORDER BY r.created_at
+"""
+
+# The last 10 invite links and what became of them (admin page).
+RECENT_INVITES_SQL = """
+SELECT i.id, i.note, i.created_at, i.expires_at, i.used_at, i.expires_at < now() AS expired,
+       u.username AS created_by, r.username AS requested, r.status
+FROM signup_invites i
+JOIN users u ON u.id = i.created_by
+LEFT JOIN signup_requests r ON r.invite_id = i.id
+ORDER BY i.created_at DESC
+LIMIT 10
+"""
+
+
 # Coordinator changes the coordinator detector found, waiting for an admin, newest first
 PENDING_COORD_SQL = """
 SELECT c.id, t.school, c.season, c.unit, c.old_names, c.new_names, c.source_title, c.detected_at
@@ -1544,6 +1569,16 @@ class ProfileIn(BaseModel):
     email: str = Field(max_length=254)
 
 
+class InviteIn(BaseModel):
+    """What "Make an invite link" on the admin page sends."""
+    note: str = Field(default="", max_length=80)
+
+
+class SignupDecisionIn(BaseModel):
+    """Approve or reject a signup request (admin page)."""
+    action: Literal["approve", "reject"]
+
+
 class NewUserIn(BaseModel):
     """What the add-account form on the admin page sends."""
     username: str = Field(min_length=2, max_length=40)
@@ -1617,11 +1652,14 @@ def admin_page(request: Request):
         conn.row_factory = dict_row
         pending = conn.execute(PENDING_COACH_SQL).fetchall()
         pending_coords = conn.execute(PENDING_COORD_SQL).fetchall()
+        signups = conn.execute(PENDING_SIGNUPS_SQL).fetchall()
+        invites = conn.execute(RECENT_INVITES_SQL).fetchall()
     return templates.TemplateResponse(
         request,
         "admin.html",
         {"users": all_users(), "status": admin_status(), "pending_coaches": pending,
-         "pending_coordinators": pending_coords, "active": "admin"},
+         "pending_coordinators": pending_coords, "active": "admin",
+         "signups": signups, "invites": invites},
     )
 
 
@@ -1634,6 +1672,33 @@ def admin_add_user(request: Request, form: NewUserIn):
     except UserError as err:
         raise HTTPException(status_code=400, detail=str(err)) from None
     return {"username": form.username.strip(), "password": password}
+
+
+@app.post("/api/admin/invites")
+def admin_make_invite(request: Request, form: InviteIn):
+    """Make a single-use invite link; the page turns the token into the full URL."""
+    require_admin(request)
+    with connect() as conn:
+        token = create_invite(conn, request.state.user["id"], form.note.strip() or None)
+    expires = (datetime.now(viewer_tz(request)) + timedelta(days=7)).strftime("%b %-d")
+    return {"token": token, "expires": expires}
+
+
+@app.post("/api/admin/signups/{request_id}")
+def admin_decide_signup(request: Request, request_id: int, form: SignupDecisionIn):
+    """Approve (create the account) or reject a signup request."""
+    require_admin(request)
+    username = None
+    try:
+        with connect() as conn:
+            if form.action == "approve":
+                username = approve(conn, request_id, request.state.user["id"])
+            else:
+                reject(conn, request_id, request.state.user["id"])
+    except SignupError as err:
+        raise HTTPException(status_code=400, detail=str(err)) from None
+    return {"action": form.action, "username": username}
+
 
 
 @app.post("/api/admin/users/change")
@@ -1825,6 +1890,63 @@ def login_page(request: Request, next_url: str = "/"):
     """The login form."""
     return templates.TemplateResponse(
         request, "login.html", {"error": None, "next_url": safe_next(next_url), "username": ""}
+    )
+
+
+@app.get("/signup")
+def signup_page(request: Request, invite: str = ""):
+    """The signup form for an invite link (no login needed)."""
+    with connect() as conn:
+        invite_ok = open_invite(conn, invite) is not None
+    return templates.TemplateResponse(
+        request, "signup.html",
+        {"invite": invite, "invite_ok": invite_ok, "error": None, "done": False, "form": {}}
+    )
+
+
+@app.post("/signup")
+def signup_submit(
+    request: Request,
+    invite: str = Form(""),
+    username: str = Form(""),
+    password: str = Form(""),
+    confirm_password: str = Form(""),
+    first_name: str = Form(""),
+    last_name: str = Form(""),
+    email: str = Form(""),
+):
+    """Save a signup request from an invite link; an admin approves it on /admin."""
+    form = {"username": username, "first_name": first_name, "last_name": last_name, "email": email}
+    ip = client_ip(request)
+    first, last = first_name.strip()[:40], last_name.strip()[:60]
+    error = None
+    with connect() as conn:
+        if too_many_failures(conn, "(signup)", ip):
+            error = "Too many tries from here. Wait 15 minutes and try again."
+        elif password != confirm_password:
+            error = "The two passwords don't match."
+        elif not first or not last or not email.strip():
+            error = "Please fill in your first name, last name and email."
+        else:
+            try:
+                submit(conn, invite, username, password, first, last, clean_email(email), ip)
+            except SignupError as err:
+                error = str(err)
+            except HTTPException as err:          # clean_email: not an email address
+                error = err.detail
+        if error:
+            conn.rollback()                       # a failed INSERT leaves the transaction unusable
+            record_attempt(conn, "(signup)", ip, False)
+            invite_ok = open_invite(conn, invite) is not None
+    if error:
+        return templates.TemplateResponse(
+            request, "signup.html",
+            {"invite": invite, "invite_ok": invite_ok, "error": error, "done": False, "form": form},
+            status_code=400,
+        )
+    alerts.send("New signup request", f"{username.strip()} ({first} {last}) is waiting on /admin")
+    return templates.TemplateResponse(
+        request, "signup.html", {"invite": "", "invite_ok": False, "error": None, "done": True, "form": {}},
     )
 
 

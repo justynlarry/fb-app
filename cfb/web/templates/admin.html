@@ -96,6 +96,77 @@
 
 </section>
 
+{#- ---------- Signups (2026-12-02; cfb/signups.py): invite links and requests to approve ----------
+    admin_page passes signups (PENDING_SIGNUPS_SQL) and invites (RECENT_INVITES_SQL); both lists, maybe empty. #}
+{%- set signups = signups if signups is defined else [] %}
+{%- set invites = invites if invites is defined else [] %}
+<section class="panel" aria-labelledby="signup-title">
+  <h2 id="signup-title">Signups to approve{% if signups %} <span class="late-tag">{{ signups|length }} waiting</span>{% endif %}</h2>
+  <p class="muted small">Requests from invite links. Approve creates the account with the password they chose (no temporary
+    password); reject keeps the request on record. You get a push when a new one arrives.</p>
+  {%- if signups %}
+  <div class="table-wrap">
+    <table class="stats pending-signups cardify">
+      <thead><tr><th>Name</th><th>Username</th><th>Email</th><th>Invite for</th><th>Asked</th><th></th></tr></thead>
+      <tbody>
+        {%- for r in signups %}
+        <tr data-id="{{ r.id }}">
+          <td class="label">{{ r.first_name }} {{ r.last_name }}</td>
+          <td data-label="Username">{{ r.username }}</td>
+          <td data-label="Email">{{ r.email }}</td>
+          <td data-label="Invite for">{{ r.note or '–' }}</td>
+          <td class="muted small" data-label="Asked">{{ r.created_at.strftime('%b %-d, %-I:%M %p') }}</td>
+          <td class="actions full">
+            <button type="button" class="primary signup-decide" data-action="approve">Approve</button>
+            <button type="button" class="link-button signup-decide" data-action="reject">Reject</button>
+          </td>
+        </tr>
+        {%- endfor %}
+      </tbody>
+    </table>
+  </div>
+  {%- else %}
+  <p class="muted small">Nothing waiting.</p>
+  {%- endif %}
+  <p class="form-message" id="signup-message" role="status"></p>
+
+  <h3 class="sub-title">Invite links</h3>
+  <p class="muted small">Each link works once and expires after 7 days. Send it to one person.</p>
+  <form class="invite-form" id="invite-form">
+    <label class="field">
+      <span>Who is it for? <span class="muted">(only you see this)</span></span>
+      <input type="text" id="invite-note" maxlength="80" placeholder="e.g. Sam from work">
+    </label>
+    <button type="submit" class="primary">Make an invite link</button>
+  </form>
+  <div class="invite-result" id="invite-result" hidden>
+    <input type="text" id="invite-url" readonly aria-label="Invite link">
+    <button type="button" class="toggle" id="invite-copy">Copy</button>
+    <span class="muted small" id="invite-expires"></span>
+  </div>
+  {%- if invites %}
+  <div class="table-wrap">
+    <table class="stats recent-invites cardify">
+      <thead><tr><th>For</th><th>Made</th><th>Status</th></tr></thead>
+      <tbody>
+        {%- for i in invites %}
+        <tr>
+          <td class="label">{{ i.note or '–' }} <span class="muted small">by {{ i.created_by }}</span></td>
+          <td class="muted small" data-label="Made">{{ i.created_at.strftime('%b %-d, %-I:%M %p') }}</td>
+          <td data-label="Status">
+            {%- if i.requested %}{{ i.status|capitalize }}: {{ i.requested }}
+            {%- elif i.used_at %}Used
+            {%- elif i.expired %}<span class="muted">Expired</span>
+            {%- else %}Open until {{ i.expires_at.strftime('%b %-d') }}{% endif %}
+          </td>
+        </tr>
+        {%- endfor %}
+      </tbody>
+    </table>
+  </div>
+  {%- endif %}
+</section>
+
 {%- set pending = pending_coaches if pending_coaches is defined else [] %}
 <section class="panel" aria-labelledby="coach-title">
   <h2 id="coach-title">Coach changes to confirm{% if pending %} <span class="late-tag">{{ pending|length }} waiting</span>{% endif %}</h2>
@@ -683,6 +754,58 @@
         showPassword(res.body.username, res.body.password);
       })
       .catch(function () { say(addMessage, "Couldn't reach the server.", true); });
+  });
+})();
+
+// ---------- Signups: make an invite link, approve / reject requests (2026-12-02) ----------
+(function () {
+  function post(url, body) {
+    return fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+      .then(function (r) {
+        return r.json().catch(function () { return {}; }).then(function (b) {
+          if (!r.ok) throw new Error(typeof b.detail === "string" ? b.detail : "Something went wrong (" + r.status + ").");
+          return b;
+        });
+      });
+  }
+  var form = document.getElementById("invite-form");
+  if (form) {
+    form.addEventListener("submit", function (e) {
+      e.preventDefault();
+      post("/api/admin/invites", { note: document.getElementById("invite-note").value.trim() }).then(function (b) {
+        var url = location.origin + "/signup?invite=" + encodeURIComponent(b.token);
+        document.getElementById("invite-url").value = url;
+        document.getElementById("invite-expires").textContent = "Works once, until " + b.expires;
+        document.getElementById("invite-result").hidden = false;
+        document.getElementById("invite-url").select();
+      }).catch(function (err) { alert(err.message); });
+    });
+    document.getElementById("invite-copy").addEventListener("click", function () {
+      var input = document.getElementById("invite-url");
+      var btn = this;
+      (navigator.clipboard ? navigator.clipboard.writeText(input.value) : Promise.reject()).then(function () {
+        btn.textContent = "Copied";
+      }).catch(function () { input.select(); document.execCommand("copy"); btn.textContent = "Copied"; });
+    });
+  }
+  document.querySelectorAll(".signup-decide").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var row = btn.closest("tr");
+      var action = btn.dataset.action;
+      var who = row.querySelector("td.label").textContent.trim();
+      if (action === "reject" && !confirm("Reject " + who + "'s request?")) return;
+      var msg = document.getElementById("signup-message");
+      row.querySelectorAll("button").forEach(function (b) { b.disabled = true; });
+      post("/api/admin/signups/" + row.dataset.id, { action: action }).then(function (b) {
+        msg.textContent = action === "approve" ? "Approved: " + b.username + " can log in now." : "Rejected " + who + ".";
+        msg.classList.remove("error");
+        row.remove();
+      }).catch(function (err) {
+        msg.textContent = err.message;
+        msg.classList.add("error");
+        row.querySelectorAll("button").forEach(function (b) { b.disabled = false; });
+      });
+    });
   });
 })();
 </script>

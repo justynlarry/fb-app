@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block title %}Log in{% endblock %}
-{% block body_class %}auth{% endblock %}
+{% block body_class %}auth login-page{% endblock %}
 {% block content %}
 {#- Form first in the page (phones: form, then the poster below it; keyboard and screen readers reach the form
     first); on wider screens the grid puts the poster in the left column. -#}
@@ -23,7 +23,7 @@
     </label>
     <button type="submit" class="primary">Log in</button>
   </form>
-  <p class="muted small">Accounts are created by the site owner. Ask them if you need one.</p>
+  <p class="muted small">New here? Accounts are by invite: ask the site owner for an invite link.</p>
 </section>
 <figure class="auth-poster">
   <img src="/static/img/lokis-poster-640.webp?v=2026-12-01a"

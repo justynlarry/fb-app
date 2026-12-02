@@ -225,6 +225,13 @@ Store times in UTC; display in the user's local time zone (`TZ` in `.env`).
    (NULL = not given; unique index on `lower(email)`; email stored lower-case, rough format check, no library). Header and
    home hero show `first_name or username`; account page "Your details" form (hidden while a temporary password is forced).
    Email is private (own account page; admins via SQL); nothing sends email. Another user's details: one-off SQL `UPDATE`.
+19. **Signup by invite (2026-12-02; user typed 047, `cfb/signups.py` and the main.py part; Claude fixed typos when checking and
+   `must_change_password = false` on approval):** /admin "Invite links" makes a single-use link (`/signup?invite=…`, 7 days,
+   only the sha256 stored); `/signup` (no login, Origin check still applies; failures rate-limited as username "(signup)"
+   in `login_attempts`) asks first / last name, email, username, password (all required) → `signup_requests` (password
+   hashed at once) + ntfy push; "Signups to approve" on /admin: approve creates the `users` row, reject keeps the request.
+   The app container needs NTFY_URL (in `.env`; `docker compose up -d app` after it changes). Login page: poster + form
+   centred top to bottom (`body.login-page`).
 
 ## Model
 

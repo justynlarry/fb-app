@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{#- Signup from an invite link (2026-12-02): /signup?invite=<token>.  main.py passes:
+      invite     the token from the link (sent back as a hidden field)
+      invite_ok  the token is unused and not expired (cfb/signups.py open_invite)
+      error      a message for the form, or None
+      done       the request was saved: show the thank-you
+      form       what was typed (refilled after an error; never the password) -#}
+{%- set form = form if form is defined else {} %}
+{% block title %}Request an account{% endblock %}
+{% block body_class %}auth login-page{% endblock %}
+{% block content %}
+<div class="auth-layout">
+<section class="panel auth-panel" aria-labelledby="signup-title">
+  {%- if done %}
+  <h1 id="signup-title">Thanks!</h1>
+  <p>Your request is in. The site owner will look at it soon; once it's approved you can
+    <a href="/login">log in</a> with the username and password you just chose.</p>
+  {%- elif not invite_ok %}
+  <h1 id="signup-title">Invite needed</h1>
+  {%- if error %}<p class="form-message error" role="alert">{{ error }}</p>{% endif %}
+  <p>This link has expired or was already used. Invite links work once, for 7 days.
+    Ask the site owner for a new one.</p>
+  <p class="muted small">Already have an account? <a href="/login">Log in</a>.</p>
+  {%- else %}
+  <h1 id="signup-title">Request an account</h1>
+  {%- if error %}<p class="form-message error" role="alert">{{ error }}</p>{% endif %}
+  <form method="post" action="/signup" class="auth-form">
+    <input type="hidden" name="invite" value="{{ invite }}">
+    <div class="signup-names">
+      <label class="field">
+        <span>First name</span>
+        <input type="text" name="first_name" value="{{ form.first_name or '' }}" maxlength="40" autocomplete="given-name" required>
+      </label>
+      <label class="field">
+        <span>Last name</span>
+        <input type="text" name="last_name" value="{{ form.last_name or '' }}" maxlength="60" autocomplete="family-name" required>
+      </label>
+    </div>
+    <label class="field">
+      <span>Email</span>
+      <input type="email" name="email" value="{{ form.email or '' }}" maxlength="254" autocomplete="email" required>
+    </label>
+    <label class="field">
+      <span>Username <span class="muted">(letters, digits, . - _)</span></span>
+      <input type="text" name="username" value="{{ form.username or '' }}" autocomplete="username"
+             autocapitalize="none" spellcheck="false" minlength="2" maxlength="40" pattern="[A-Za-z0-9._\-]{2,40}" required>
+    </label>
+    <label class="field">
+      <span>Password <span class="muted">(at least 12 characters)</span></span>
+      <input type="password" name="password" autocomplete="new-password" minlength="12" required>
+    </label>
+    <label class="field">
+      <span>Password again</span>
+      <input type="password" name="confirm_password" autocomplete="new-password" minlength="12" required>
+    </label>
+    <button type="submit" class="primary">Request account</button>
+  </form>
+  <p class="muted small">The site owner approves each account. Your email is only seen by you and the site owner.</p>
+  {%- endif %}
+</section>
+<figure class="auth-poster">
+  <img src="/static/img/lokis-poster-640.webp?v=2026-12-01a"
+       srcset="/static/img/lokis-poster-640.webp?v=2026-12-01a 640w, /static/img/lokis-poster-1080.webp?v=2026-12-01a 1080w"
+       sizes="(min-width: 761px) 17rem, min(90vw, 26rem)"
+       width="640" height="974" decoding="async"
+       alt="Loki's Toboggan, Trick Play No. 3: a poster of a football pitch with a set-piece play drawn on it">
+</figure>
+</div>
+{% endblock %}
