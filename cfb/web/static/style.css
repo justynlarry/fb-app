@@ -1437,3 +1437,14 @@ table.scores:not(.predictions):not(.results-picks) tr.fav > :first-child { box-s
 .fav-toggle .fav-icon::before { content: "☆"; color: var(--fav); font-size: 1.1em; line-height: 1; }
 .fav-toggle[aria-pressed="true"] .fav-icon::before { content: "★"; }
 .fav-toggle:disabled { opacity: 0.6; cursor: wait; }
+
+/* ---------- Time zone picker in the header (static/site.js, 2026-12-02) ---------- */
+.tz-picker[hidden] { display: none; }
+.tz-picker select {
+  font: inherit; font-size: 0.85rem; padding: 0.15rem 0.3rem;
+  color: var(--header-text); background: rgb(255 255 255 / 0.08);
+  border: 1px solid rgb(255 255 255 / 0.25); border-radius: 6px; cursor: pointer;
+}
+.tz-picker select option { color: var(--text); background: var(--surface); }
+.tz-picker select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+@media (max-width: 1024px) { .tz-picker select { font-size: 1rem; } }   /* 16 px: no iOS zoom */

@@ -202,7 +202,13 @@ Store times in UTC; display in the user's local time zone (`TZ` in `.env`).
    `favorite_teams` (user_id, team_id); `require_login` puts the viewer's set of (league, school) in
    `request.state.favorites`. Team page ☆ button; ★ via `team_cell(fav=)` on Scores, both Predictions pages, Results picks;
    gold left edge on Scores rows only (elsewhere that edge is the pick tier); "★ My teams" filter (`static/my-teams.js`,
-   class `fav-off`, stacks with the P4 filter / sort / HTMX). Next: time zone per account, then game page (6), dashboard (7).
+   class `fav-off`, stacks with the P4 filter / sort / HTMX). 
+15. **Time zone per account (2026-12-02; Claude typed the Python/SQL at the user's request, rule unchanged):** `users.time_zone`
+   (045, default America/Denver); `main.py TIME_ZONES` (7 US zones, also a Jinja global) ; `session_user` returns it;
+   `require_login` sets `request.state.tz_name`; `viewer_tz(request)` replaces `LOCAL_TZ` in all 9 kickoff conversions
+   (`score_games(tz=)`, `add_team_side(g, tz)`); `POST /api/account/time-zone`; header picker (`base.html`, `site.js`); "times in
+   …" labels via `tz_label(request)`. Admin, pick-rule text and week-picker dates stay Mountain (rules, not kickoffs; Postgres
+   session TZ is America/Denver). Next: game page (6), dashboard (7).
 
 ## Model
 
@@ -958,7 +964,7 @@ Store times in UTC; display in the user's local time zone (`TZ` in `.env`).
   2026-11-28 07:52 MT, a fallback only. Move: `pg_dump -Fc` → fresh devGray db → DROP/CREATE `football` →
   `pg_restore --no-owner`; all 31 tables' row counts matched. Claude Code runs on devGray from 2026-11-28 (memory
   copied from fb-line). The nightly pull needs fb-line running: while it's off, devGray's dumps exist only on devGray.
-- Display time zone: Mountain (`TZ=America/Denver`).
+- Display time zone: Mountain (`TZ=America/Denver`) by default; each user can pick a US zone since 2026-12-02 (`users.time_zone`).
 
 - NFL may be added later. Design every table, query and page to be league-aware:
   `league` column (`'cfb'`/`'nfl'`) on teams and games; our own identity `id` primary keys,

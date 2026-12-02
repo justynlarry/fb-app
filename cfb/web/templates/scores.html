@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block title %}Scores{% endblock %}
-{% from "_macros.html" import league_tabs %}
+{% from "_macros.html" import league_tabs, tz_label %}
 
 {#- Link to one week of the scores page; key = (season, week, season_type) -#}
 {%- macro week_href(key, league) -%}/scores?league={{ league }}&season={{ key[0] }}&week={{ key[1] }}{% if key[2] != 'regular' %}&season_type={{ key[2] }}{% endif %}{%- endmacro -%}
@@ -19,7 +19,7 @@
 <div class="page-head page-head-row">
   <div>
     <h1>{{ 'NFL' if league == 'nfl' else 'FBS' }} Scores{% if nav and nav.shown[1] is not none %} <span class="week-title">· {{ week_label(nav.shown, league) }}, {{ nav.shown[0] }}</span>{% endif %}</h1>
-    <p class="muted">{% if live %}Updates every 30 seconds{% else %}Final scores{% endif %} · times in Mountain</p>
+    <p class="muted">{% if live %}Updates every 30 seconds{% else %}Final scores{% endif %} · times in {{ tz_label(request) }}</p>
   </div>
   <div class="head-actions">
     {{ league_tabs('/scores', league) }}

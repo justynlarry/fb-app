@@ -444,3 +444,10 @@
     {%- if y > 50 -%}own {{ 100 - y }}{%- elif y == 50 -%}50{%- else -%}opp {{ y }}{%- endif -%}
   {%- endif -%}
 {%- endmacro -%}
+
+{#- The viewer's display time zone name, e.g. "Mountain" (request.state.tz_name from require_login, TIME_ZONES from
+    main.py as a template global). Falls back to Mountain. -#}
+{%- macro tz_label(request) -%}
+  {%- set name = request.state.tz_name if request.state.tz_name is defined else 'America/Denver' -%}
+  {{- TIME_ZONES.get(name, 'Mountain') if TIME_ZONES is defined else 'Mountain' -}}
+{%- endmacro -%}

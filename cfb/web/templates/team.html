@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import team_href, team_num, clock_text, yard_text %}
+{% from "_macros.html" import team_href, team_num, clock_text, yard_text, tz_label %}
 {% block title %}{{ team.school }}{% endblock %}
 {% block body_class %}wide{% endblock %}
 
@@ -73,7 +73,7 @@
     <div>
       <h1>{{ team.school }}{% if season %} <span class="week-title">· {{ season }}</span>{% endif %}</h1>
       <p class="muted small">{{ 'NFL' if is_nfl else (team.conference or team.classification or 'College') }}
-        · times in Mountain · our numbers are the raw model (overrides not applied)</p>
+        · times in {{ tz_label(request) }} · our numbers are the raw model (overrides not applied)</p>
     </div>
   </div>
   {%- set favs = request.state.favorites if request.state.favorites is defined else () %}

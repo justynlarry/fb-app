@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_macros.html" import tz_label %}
 {% from "_macros.html" import team_cell, line_text, bet_dialog,
     market_line_cell, market_total_cell, weather_cell, kickoff_cell, pick_cell %}
 {% block title %}Predictions{% endblock %}
@@ -21,7 +22,7 @@
 <div class="page-head page-head-row">
   <div>
     <h1>Our Lines{% if nav and nav.shown[1] is not none %} <span class="week-title">· {{ week_label(nav.shown) }}, {{ nav.shown[0] }}</span>{% endif %}</h1>
-    <p class="muted">Model {{ version }} · ± is our typical miss at this point in the season · times in Mountain</p>
+    <p class="muted">Model {{ version }} · ± is our typical miss at this point in the season · times in {{ tz_label(request) }}</p>
   </div>
   <div class="head-actions">
     <nav class="league-tabs" aria-label="League">

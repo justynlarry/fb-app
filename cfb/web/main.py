@@ -38,10 +38,22 @@ from cfb.users import UserError, add_user, all_users, reset_password, set_active
 
 WEB_DIR = Path(__file__).parent
 LOCAL_TZ = ZoneInfo(os.environ.get("TZ", "America/Denver"))
+# Display time zones a user can pick (users.time_zone): IANA name -> label shown on the pages.
+# Arizona (America/Phoenix) has no daylight saving time, so it isn't the same as Mountain.
+TIME_ZONES = {
+    "America/New_York": "Eastern",
+    "America/Chicago": "Central",
+    "America/Denver": "Mountain",
+    "America/Phoenix": "Arizona",
+    "America/Los_Angeles": "Pacific",
+    "America/Anchorage": "Alaska",
+    "Pacific/Honolulu": "Hawaii",
+}
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 app.mount("/static", StaticFiles(directory=WEB_DIR / "static"), name="static")
 templates = Jinja2Templates(directory=WEB_DIR / "templates")
+templates.env.globals["TIME_ZONES"] = TIME_ZONES     # the header picker and the "times in ..." labels
 
 SESSION_COOKIE = "session"
 DOCKER_NETWORK = ipaddress.ip_network("172.16.0.0/12")   # the cloudflared container lives here
@@ -61,6 +73,11 @@ def same_origin(request):
     if origin is None:
         return False
     return urlsplit(origin).netloc == request.headers.get("host")
+
+
+def viewer_tz(request):
+    """The time zone to show times in for this request's user (Mountain if none)."""
+    return ZoneInfo(getattr(request.state, "tz_name", "America/Denver"))
 
 
 def safe_next(url):
@@ -129,6 +146,7 @@ async def require_login(request: Request, call_next):
     request.state.user = user
     request.state.live = live
     request.state.favorites = favorites
+    request.state.tz_name = user["time_zone"] if user["time_zone"] in TIME_ZONES else "America/Denver"
     return await call_next(request)
 
 
@@ -1350,6 +1368,11 @@ class FavoriteIn(BaseModel):
     favorite: bool
 
 
+class TimeZoneIn(BaseModel):
+    """What the time zone picker in the header sends."""
+    time_zone: str
+
+
 class NewUserIn(BaseModel):
     """What the add-account form on the admin page sends."""
     username: str = Field(min_length=2, max_length=40)
@@ -1604,14 +1627,14 @@ def pick_league(league):
     return league if league in LEAGUES else "cfb"
 
 
-def score_games(league, season=None, week=None, season_type="regular"):
+def score_games(league, season=None, week=None, season_type="regular", tz=LOCAL_TZ):
     """Run SCORES_SQL for one league and week (this week when week is None), with local kickoff times."""
     params = {"league": league, "season": season, "week": week, "season_type": season_type}
     with connect() as conn:
         conn.row_factory = dict_row     # rows come back as dicts: g["away"]
         games = conn.execute(SCORES_SQL, params).fetchall()
     for g in games:
-        g["local_start"] = g["start_time"].astimezone(LOCAL_TZ)
+        g["local_start"] = g["start_time"].astimezone(tz)
     return games
 
 
@@ -1735,7 +1758,7 @@ def scores_page(request: Request, league: str = "cfb", season: int | None = None
     league = pick_league(league)
     if season is None or week is None or season_type not in ("regular", "postseason"):
         season, week, season_type = None, None, "regular"      # anything incomplete: this week
-    games = score_games(league, season, week, season_type)
+    games = score_games(league, season, week, season_type, viewer_tz(request))
     add_my_bets(games, request.state.user["id"])
     with connect() as conn:
         conn.row_factory = dict_row
@@ -1752,7 +1775,7 @@ def scores_page(request: Request, league: str = "cfb", season: int | None = None
 def scores_rows(request: Request, league: str = "cfb"):
     """Just the table rows; HTMX swaps these in every 30 seconds."""
     league = pick_league(league)
-    games = score_games(league)
+    games = score_games(league, tz=viewer_tz(request))
     add_my_bets(games, request.state.user["id"])
     return templates.TemplateResponse(
         request, "_score_rows.html", {"games": games, "league": league}
@@ -1800,7 +1823,7 @@ def predictions_page(request: Request, season: int | None = None, week: int | No
     week_nav = make_week_nav(games, weeks, current, season, week, season_type)
     pick_rates = {r["tier"]: r for r in rates}      # e.g. {"play": {...}, "pass": {...}}
     for g in games:
-        g["local_start"] = g["start_time"].astimezone(LOCAL_TZ)
+        g["local_start"] = g["start_time"].astimezone(viewer_tz(request))
         g["away_p4"] = is_p4(g["away_conference"], g["away"])
         g["home_p4"] = is_p4(g["home_conference"], g["home"])
         if g["started"] and g["rec_tier"] is not None:
@@ -1826,7 +1849,7 @@ def nfl_predictions_page(request, season, week, season_type):
         current = conn.execute(NFL_CURRENT_WEEK_SQL).fetchone()
         rates = conn.execute(NFL_PICK_RATES_SQL, {"version": NFL_MODEL_VERSION, **rules}).fetchall()
     for g in games:
-        g["local_start"] = g["start_time"].astimezone(LOCAL_TZ)
+        g["local_start"] = g["start_time"].astimezone(viewer_tz(request))
         # Same pick as the worker records (picks.record_picks): make_pick() with no opener, so no Caution tier
         # for the NFL. Started games with a saved pick show that pick and its official result instead.
         if g["started"] and g["rec_tier"] is not None:
@@ -1856,11 +1879,11 @@ def grade(value, line):
     return "P"
 
 
-def add_team_side(g):
+def add_team_side(g, tz):
     """Fill in one TEAM_GAMES_SQL row from the team's side: score, result, both lines as the team's
     number (-3 = the team favored by 3), and how the market and our line did.
     Spreads in the DB are home-side numbers (-7 = home by 7), so the away team's number is the opposite."""
-    g["local_start"] = g["start_time"].astimezone(LOCAL_TZ)
+    g["local_start"] = g["start_time"].astimezone(tz)
     sign = 1 if g["is_home"] else -1
 
     # Score from the team's side: final from games, or the live score while it's being played
@@ -2041,7 +2064,7 @@ def team_page(request: Request, name: str, league: str = "cfb", season: int | No
                 TEAM_GAMES_SQL,
                 {"league": league, "season": season, "team_id": team["id"], "version": version},
             ).fetchall()
-    games = [add_team_side(g) for g in games]
+    games = [add_team_side(g, viewer_tz(request)) for g in games]
     return templates.TemplateResponse(
         request,
         "team.html",
@@ -2132,9 +2155,9 @@ def results_page(request: Request, league: str = "cfb", season: int | None = Non
         bettors = conn.execute(RESULTS_BETTORS_SQL, params).fetchall()
         bets = conn.execute(RESULTS_BETS_SQL, params).fetchall()
     for r in recent:
-        r["local_start"] = r["start_time"].astimezone(LOCAL_TZ)
+        r["local_start"] = r["start_time"].astimezone(viewer_tz(request))
     for b in bets:
-        b["local_start"] = b["start_time"].astimezone(LOCAL_TZ)
+        b["local_start"] = b["start_time"].astimezone(viewer_tz(request))
     return templates.TemplateResponse(
         request,
         "results.html",
@@ -2197,7 +2220,7 @@ def bets_page(request: Request, user: str | None = None, league: str | None = No
         bets = conn.execute(BETS_SQL, params).fetchall()
 
     for b in bets:
-        b["local_start"] = b["start_time"].astimezone(LOCAL_TZ)
+        b["local_start"] = b["start_time"].astimezone(viewer_tz(request))
     return templates.TemplateResponse(
         request,
         "bets.html",
@@ -2221,7 +2244,7 @@ def overrides_page(request: Request, game_id: int | None = None, league: str = "
             chart = nfl_depth_chart(current["season"], current["week"], current["season_type"])
             for team in chart:
                 if team["game"]:
-                    team["game"]["local_start"] = team["game"]["start_time"].astimezone(LOCAL_TZ)
+                    team["game"]["local_start"] = team["game"]["start_time"].astimezone(viewer_tz(request))
         return templates.TemplateResponse(
             request,
             "overrides.html",
@@ -2273,7 +2296,7 @@ def overrides_page(request: Request, game_id: int | None = None, league: str = "
         except Exception as err:
             print(f"Drive form not shown: {err!r}")
     for row in games + overrides + injury_games:                       # changed: + injury_games
-        row["local_start"] = row["start_time"].astimezone(LOCAL_TZ)
+        row["local_start"] = row["start_time"].astimezone(viewer_tz(request))
     return templates.TemplateResponse(
         request,
         "overrides.html",
@@ -2376,6 +2399,19 @@ def set_favorite(request: Request, team_id: int, form: FavoriteIn):
                 params,
             )
     return {"team_id": team_id, "favorite": form.favorite}
+
+
+@app.post("/api/account/time-zone")
+def save_time_zone(request: Request, form: TimeZoneIn):
+    """Save the logged-in user's display time zone."""
+    if form.time_zone not in TIME_ZONES:
+        raise HTTPException(status_code=400, detail="Unknown time zone.")
+    with connect() as conn:
+        conn.execute(
+            "UPDATE users SET time_zone = %(time_zone)s WHERE id = %(user_id)s",
+            {"time_zone": form.time_zone, "user_id": request.state.user["id"]},
+        )
+    return {"time_zone": form.time_zone}
 
 
 @app.post("/api/overrides")

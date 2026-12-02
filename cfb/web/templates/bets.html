@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import team_name, money, bet_text %}
+{% from "_macros.html" import team_name, money, bet_text, tz_label %}
 {% block title %}{{ 'My bets' if is_me else owner.username ~ "'s bets" }}{% endblock %}
 {% block body_class %}wide{% endblock %}
 
@@ -28,7 +28,7 @@
   <div>
     <h1>{{ 'My bets' if is_me else owner.username ~ "'s bets" }}</h1>
     <p class="muted">{% if chosen is defined and chosen %}<strong>{{ week_label(chosen) }}</strong> · {% endif %}Bets {{ 'you' if is_me else 'they' }} actually placed, graded from the final score
-      {%- if owner.unit_size %} · 1 unit = {{ money(owner.unit_size) }}{% endif %} · times in Mountain</p>
+      {%- if owner.unit_size %} · 1 unit = {{ money(owner.unit_size) }}{% endif %} · times in {{ tz_label(request) }}</p>
   </div>
   <div class="head-actions">
   {%- set weeks = weeks if weeks is defined else [] %}

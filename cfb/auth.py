@@ -52,7 +52,7 @@ def session_user(conn, token):
         return None
     row = conn.execute(
         """
-        SELECT u.id, u.username, u.is_admin, u.must_change_password
+        SELECT u.id, u.username, u.is_admin, u.must_change_password, u.time_zone
         FROM sessions s
         JOIN users u ON u.id = s.user_id
         WHERE s.token_hash = %s
@@ -68,6 +68,7 @@ def session_user(conn, token):
         "username": row[1],
         "is_admin": row[2],
         "must_change_password": row[3],
+        "time_zone": row[4],
     }
 
 

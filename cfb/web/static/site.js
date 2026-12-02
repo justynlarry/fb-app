@@ -100,3 +100,30 @@
     if (busy === 0) finish();
   });
 })();
+
+// ---------- Time zone picker ----------
+// Saved to the account (POST /api/account/time-zone), so it follows you to every device; then reload so every
+// kickoff time is redrawn in the new zone.
+(function () {
+  document.addEventListener("DOMContentLoaded", () => {
+    const select = document.getElementById("tz-select");
+    if (!select) return;
+    select.closest(".tz-picker").hidden = false;
+    let saved = select.value;
+    select.addEventListener("change", () => {
+      select.disabled = true;
+      fetch("/api/account/time-zone", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ time_zone: select.value })
+      }).then((r) => {
+        if (!r.ok) throw new Error(r.status);
+        location.reload();
+      }).catch(() => {
+        select.value = saved;
+        select.disabled = false;
+        select.title = "Couldn't save the time zone, try again";
+      });
+    });
+  });
+})();
