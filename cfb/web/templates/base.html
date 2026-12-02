@@ -6,8 +6,9 @@
   <title>{% block title %}Home{% endblock %} · Loki's Toboggan</title>
   <link rel="icon" type="image/webp" href="/static/img/lokis-toboggan-icon.webp?v=2026-11-30a">
   <link rel="apple-touch-icon" href="/static/img/lokis-toboggan-icon.webp?v=2026-11-30a">
-  <link rel="stylesheet" href="/static/style.css?v=2026-12-01n">
+  <link rel="stylesheet" href="/static/style.css?v=2026-12-02a">
   <script src="/static/htmx.min.js" defer></script>
+  <script src="/static/team-search.js?v=2026-12-02a" defer></script>
 </head>
 <body class="{% block body_class %}{% endblock %}">
   <header class="site-header">
@@ -28,6 +29,12 @@
       <a href="/admin" class="{{ 'active' if active == 'admin' }}">Admin</a>
       {%- endif %}
     </nav>
+    <form class="team-search" action="/team" method="get" role="search" autocomplete="off">
+      <input type="search" name="name" placeholder="Find a team" aria-label="Find a team" required minlength="2"
+             role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="team-search-list">
+      <input type="hidden" name="league" value="cfb">
+      <ul class="team-search-list" id="team-search-list" role="listbox" hidden></ul>
+    </form>
     <div class="site-user">
       <a href="/account/password" title="Change password">{{ user.username }}</a>
       <form method="post" action="/logout">

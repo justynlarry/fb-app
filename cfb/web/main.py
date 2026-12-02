@@ -1270,6 +1270,17 @@ ORDER BY g.id,
 """
 
 
+# Search bar by team.
+TEAM_SEARCH_SQL = """
+SELECT league, school
+FROM teams
+WHERE school ILIKE %(pattern)s
+  AND (league = 'nfl' OR classification = 'fbs')
+ORDER BY school ILIKE %(prefix)s DESC, league, school
+LIMIT 10
+"""
+
+
 class OverrideIn(BaseModel):
     """What the overrides form sends."""
     game_id: int
@@ -1661,6 +1672,20 @@ def password_change(
     return templates.TemplateResponse(
         request, "password.html", {"error": None, "done": True, "forced": False}
     )
+
+
+@app.get("/api/teams")
+def team_search(q: str = ""):
+    """Teams whose name contains q (FBS and NFL only), for the header search box."""
+    q = q.strip()
+    if len(q) < 2:
+        return []
+    with connect() as conn:
+        conn.row_factory = dict_row
+        rows = conn.execute(
+            TEAM_SEARCH_SQL, {"pattern": f"%{q}%", "prefix": f"{q}%"}
+        ).fetchall()
+    return rows
 
 
 @app.get("/")

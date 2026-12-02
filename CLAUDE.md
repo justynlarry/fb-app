@@ -184,6 +184,9 @@ Store times in UTC; display in the user's local time zone (`TZ` in `.env`).
    `pick_log`), `WEEK_GAME_IDS_SQL`; every Results query takes `%(game_ids)s` (NULL = all weeks; the recent-picks and
    bets lists use the 21-day window only then). Pick rules stay all-time. Weeks sum exactly to All weeks (checked). Login redirect now keeps the query string
    (`require_login` → `next_url`; `safe_next` unchanged).
+12. **Team search (2026-12-02; user typed `TEAM_SEARCH_SQL` + `GET /api/teams?q=`, Claude fixed the `%(patters)s` typo):**
+   header box (`base.html` `.team-search`, `static/team-search.js`): FBS + NFL names containing q (2+ chars, prefix
+   matches first, 10 max); arrows / Enter / click open `/team`. Without JS the form GETs `/team` (exact name only).
 
 ## Model
 
