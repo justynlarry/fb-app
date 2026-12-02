@@ -81,9 +81,17 @@
   <button type="button" class="toggle" data-p4="2" aria-pressed="false"><span class="p4-chip">P4</span> vs <span class="p4-chip">P4</span> <span class="count">{{ p4_counts[2] }}</span></button>
   <button type="button" class="toggle" data-p4="1" aria-pressed="false"><span class="p4-chip">P4</span> vs non-P4 <span class="count">{{ p4_counts[1] }}</span></button>
   <button type="button" class="toggle" data-p4="0" aria-pressed="false">No P4 <span class="count">{{ p4_counts[0] }}</span></button>
+  {%- set favs = request.state.favorites if request.state.favorites is defined else () %}
+  {%- set fc = namespace(n=0) %}{% for g in games %}{% if ('cfb', g.away) in favs or ('cfb', g.home) in favs %}{% set fc.n = fc.n + 1 %}{% endif %}{% endfor %}
+  {%- set n_fav = fc.n %}
+  {%- if n_fav %}
+  <span class="filter-sep" aria-hidden="true"></span>
+  <button type="button" class="toggle fav-filter" id="fav-filter" aria-pressed="false"><span aria-hidden="true">★</span> My teams <span class="count">{{ n_fav }}</span></button>
+  {%- endif %}
 </div>
 {%- endif %}
 
+{%- set favs = request.state.favorites if request.state.favorites is defined else () %}
 <div class="table-wrap sticky-wrap">
   <table class="scores predictions show-market" id="predictions">
     <thead>
@@ -111,19 +119,22 @@
       {#- Pick: tier, side and best number from cfb/picks.py make_pick(), the one place for the rule
            (PICK_RATES_SQL repeats it for the backtest rates). The worker records the same pick. #}
       {%- set tier = g.pick.tier %}
+      {%- set away_fav = ('cfb', g.away) in favs %}
+      {%- set home_fav = ('cfb', g.home) in favs %}
       {%- set has_open = g.open_spread is defined and g.open_spread is not none %}
       {%- set has_otot = g.open_total is defined and g.open_total is not none %}
       {%- set has_mtotal = g.market_total is not none %}
       {%- set tdiff = (g.total|float - g.market_total|float) if has_mtotal else 0 %}
       {%- set n_books = g.books_count if (g.books_count is defined and g.books_count) else none %}
-      <tr class="game {{ 'pick-' ~ tier if tier }} {{ 'big-gap' if tier == 'play' and g.pick.gap is not none and g.pick.gap|float >= 5 }} {{ 'started' if g.started is defined and g.started }}"
+      <tr class="game {{ 'pick-' ~ tier if tier }} {{ 'big-gap' if tier == 'play' and g.pick.gap is not none and g.pick.gap|float >= 5 }} {{ 'started' if g.started is defined and g.started }} {{ 'fav' if away_fav or home_fav }}"
           data-order="{{ loop.index }}" data-away="{{ g.away }}" data-home="{{ g.home }}"
+          data-fav="{{ 1 if away_fav or home_fav else 0 }}"
           data-p4="{{ (1 if g.away_p4 else 0) + (1 if g.home_p4 else 0) }}"
           data-tier="{{ {'play': 0, 'caution': 1, 'pass': 2}.get(tier, '') }}"
           data-gap="{{ g.pick.gap if g.pick.gap is not none else '' }}"
           data-tgap="{{ g.pick.total_gap if g.pick.total_gap is not none else (tdiff|abs if has_mtotal else '') }}">
-        {{ team_cell(g.away, g.away_espn_id, g.away_rank, g.away_record, g.away_conf_record, p4=g.away_p4) }}
-        {{ team_cell(g.home, g.home_espn_id, g.home_rank, g.home_record, g.home_conf_record, p4=g.home_p4) }}
+        {{ team_cell(g.away, g.away_espn_id, g.away_rank, g.away_record, g.away_conf_record, p4=g.away_p4, fav=away_fav) }}
+        {{ team_cell(g.home, g.home_espn_id, g.home_rank, g.home_record, g.home_conf_record, p4=g.home_p4, fav=home_fav) }}
         {{ kickoff_cell(g, state, g.pick, 'cfb') }}
         <td class="our-line" data-label="Our line">
           <strong>{{ line_text(g.spread, g.home, g.away) }}</strong>
@@ -191,6 +202,7 @@
 {{ bet_dialog(bettable_books) }}
 <script src="/static/predictions-sort.js?v=2026-11-18" defer></script>
 <script src="/static/predictions-filter.js?v=2026-12-01a" defer></script>
+<script src="/static/my-teams.js?v=2026-12-02a" defer></script>
 <script src="/static/bet-form.js?v=2026-11-18b" defer></script>
 <script>
   // Market columns and picks are shown by default; "Hide" is remembered in this browser.

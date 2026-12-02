@@ -430,14 +430,17 @@
       </tr>
     </thead>
     <tbody>
+      {%- set favs = request.state.favorites if request.state.favorites is defined else () %}
       {%- for p in recent %}
       {%- set pick_home = p.side == 'home' %}
       {%- set is_bet = p.tier in ('play', 'caution') %}
       {%- set is_lean = p.tier == 'pass' and p.side and p.bet_spread is not none %}
-      <tr class="{{ 'pick-play' if p.tier == 'play' }}{{ 'pick-pass' if is_lean }}">
+      {%- set away_fav = (league, p.away) in favs %}
+      {%- set home_fav = (league, p.home) in favs %}
+      <tr class="{{ 'pick-play' if p.tier == 'play' }}{{ 'pick-pass' if is_lean }}{{ ' fav' if away_fav or home_fav }}">
         <td class="kickoff">{{ p.local_start.strftime('%a %b %-d') }}<div class="muted small">{{ p.local_start.strftime('%-I:%M %p') }}</div></td>
-        {{ team_cell(p.away, p.away_espn_id, none, none, none, league=league) }}
-        {{ team_cell(p.home, p.home_espn_id, none, none, none, league=league) }}
+        {{ team_cell(p.away, p.away_espn_id, none, none, none, league=league, fav=away_fav) }}
+        {{ team_cell(p.home, p.home_espn_id, none, none, none, league=league, fav=home_fav) }}
         <td class="pick full" data-label="Pick or lean (last before kickoff)">
           {%- if is_bet and p.bet_spread is not none %}
           <div class="pick-main">

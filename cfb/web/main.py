@@ -105,9 +105,12 @@ async def require_login(request: Request, call_next):
     with connect() as conn:
         user = session_user(conn, request.cookies.get(SESSION_COOKIE))
         live = {}
+        favorites = set()
         if user is not None:
             rows = conn.execute(LIVE_NOW_SQL).fetchall()
             live = {league: games for league, games in rows}
+            fav_rows = conn.execute(FAVORITES_SQL, {"user_id": user["id"]}).fetchall()
+            favorites = {(league, school) for league, school in fav_rows}
 
     if user is None:
         if request.headers.get("hx-request"):
@@ -125,6 +128,7 @@ async def require_login(request: Request, call_next):
 
     request.state.user = user
     request.state.live = live
+    request.state.favorites = favorites
     return await call_next(request)
 
 
@@ -163,6 +167,15 @@ LIVE_NOW_SQL = """
     WHERE l.state = 'in'
       AND l.updated_at > now() - interval '15 minutes'
     GROUP BY g.league
+"""
+
+# The logged-in user's starred teams, as (league, school) pairs.  Pages match them by name,
+# which is unique per league (teams has UNIQUE (league, school)).
+FAVORITES_SQL = """
+    SELECT t.league, t.school
+    FROM favorite_teams f
+    JOIN teams t ON t.id = f.team_id
+    WHERE f.user_id = %(user_id)s
 """
 
 
@@ -1332,6 +1345,11 @@ class BetSettingsIn(BaseModel):
     share_bets: bool
 
 
+class FavoriteIn(BaseModel):
+    """What the star button on the team page sends."""
+    favorite: bool
+
+
 class NewUserIn(BaseModel):
     """What the add-account form on the admin page sends."""
     username: str = Field(min_length=2, max_length=40)
@@ -2333,6 +2351,31 @@ def save_bet_settings(request: Request, form: BetSettingsIn):
             params,
         )
     return {"saved": True}
+
+
+@app.post("/api/favorites/{team_id}")
+def set_favorite(request: Request, team_id: int, form: FavoriteIn):
+    """Star or unstar a team for the logged-in user."""
+    params = {"user_id": request.state.user["id"], "team_id": team_id}
+    with connect() as conn:
+        team = conn.execute("SELECT id FROM teams WHERE id = %(team_id)s", params).fetchone()
+        if team is None:
+            raise HTTPException(status_code=404, detail="No such team.")
+        if form.favorite:
+            conn.execute(
+                """
+                INSERT INTO favorite_teams (user_id, team_id)
+                VALUES (%(user_id)s, %(team_id)s)
+                ON CONFLICT DO NOTHING
+                """,
+                params,
+            )
+        else:
+            conn.execute(
+                "DELETE FROM favorite_teams WHERE user_id = %(user_id)s AND team_id = %(team_id)s",
+                params,
+            )
+    return {"team_id": team_id, "favorite": form.favorite}
 
 
 @app.post("/api/overrides")

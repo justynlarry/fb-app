@@ -26,7 +26,8 @@
 {%- endmacro -%}
 
 {#- p4 = show a "P4" chip after the name (college predictions page) -#}
-{%- macro team_cell(name, espn_id, rank, record, conf_record, has_ball=false, won=false, league='cfb', p4=false) -%}
+{#- fav: the viewer starred this team (request.state.favorites, a set of (league, school)). -#}
+{%- macro team_cell(name, espn_id, rank, record, conf_record, has_ball=false, won=false, league='cfb', p4=false, fav=false) -%}
   <td class="team {{ 'winner' if won }}"{% if league == 'nfl' %} title="{{ name }}"{% endif %}>
     <div class="team-cell">
       {%- if espn_id %}
@@ -38,6 +39,7 @@
         <div class="team-name">
           {%- if rank %}<span class="rank">{{ rank }}</span>{% endif -%}
           <a class="team-link" href="{{ team_href(name, league) }}">{{ team_name(name, league) }}</a>
+          {%- if fav %} <span class="fav-star" title="One of your teams" aria-label="one of your teams">★</span>{% endif -%}
           {%- if p4 %} <span class="p4-chip" title="Power 4: SEC, Big Ten, Big 12, ACC or Notre Dame">P4</span>{% endif -%}
           {%- if has_ball %} <span class="ball" title="Has the ball">🏈</span>{% endif -%}
         </div>

@@ -76,8 +76,16 @@
         · times in Mountain · our numbers are the raw model (overrides not applied)</p>
     </div>
   </div>
-  {%- if seasons %}
+  {%- set favs = request.state.favorites if request.state.favorites is defined else () %}
+  {%- set is_fav = (league, team.school) in favs %}
   <div class="head-actions">
+    {#- static/my-teams.js unhides it and saves the change (POST /api/favorites/{id}). #}
+    <button type="button" class="toggle fav-toggle" id="fav-toggle" data-team="{{ team.id }}"
+            aria-pressed="{{ 'true' if is_fav else 'false' }}" hidden>
+      <span class="fav-icon" aria-hidden="true"></span>
+      <span class="fav-label">{{ 'One of my teams' if is_fav else 'Add to my teams' }}</span>
+    </button>
+  {%- if seasons %}
     <label class="sort-control">Season
       <select id="season-select">
         {%- for y in seasons %}
@@ -85,8 +93,8 @@
         {%- endfor %}
       </select>
     </label>
-  </div>
   {%- endif %}
+  </div>
 </div>
 
 {%- if games %}
@@ -306,6 +314,7 @@
   line was on against the close and whether it won (not a bet).
 </p>
 
+<script src="/static/my-teams.js?v=2026-12-02a" defer></script>
 <script>
   document.getElementById('season-select')?.addEventListener('change', e => { window.location = e.target.value; });
 </script>

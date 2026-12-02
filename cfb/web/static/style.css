@@ -1420,3 +1420,20 @@ a.team-link:hover, a.team-link:focus-visible { text-decoration: underline; }
   position: absolute !important; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0;
   overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
 }
+
+/* ---------- Favourite teams (static/my-teams.js, 2026-12-02) ----------
+   ★ beside a starred team's name everywhere.  Scores rows also get a gold left edge (the predictions and Results tables
+   already use that edge for the pick tier, so they show the star only).  "My teams" filter hides the rest. */
+:root { --fav: #b7791f; }                                    /* 3.6:1 on white: a large symbol, not text */
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --fav: #f2c14e; } }
+:root[data-theme="dark"] { --fav: #f2c14e; }
+.fav-star { color: var(--fav); font-size: 0.9em; }
+table.scores:not(.predictions):not(.results-picks) tr.fav > :first-child { box-shadow: inset 3px 0 0 var(--fav); }
+.fav-off { display: none !important; }
+.filter-sep { width: 1px; align-self: stretch; background: var(--border); margin: 0 0.25rem; }
+.fav-filter[aria-pressed="true"] { background: var(--fav); border-color: var(--fav); color: #1a1d23; }
+.fav-toggle { display: inline-flex; align-items: center; gap: 0.4rem; cursor: pointer; }
+.fav-toggle[hidden] { display: none; }
+.fav-toggle .fav-icon::before { content: "☆"; color: var(--fav); font-size: 1.1em; line-height: 1; }
+.fav-toggle[aria-pressed="true"] .fav-icon::before { content: "★"; }
+.fav-toggle:disabled { opacity: 0.6; cursor: wait; }

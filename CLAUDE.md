@@ -196,6 +196,13 @@ Store times in UTC; display in the user's local time zone (`TZ` in `.env`).
    (`scripts/make-app-icons.sh`). Sticky column names: Results picks, team games, My bets (`sticky-wrap`). Trial look: page
    titles in Barlow Condensed (`static/fonts`, OFL, self-hosted) on a pitch band (`.page-head(-row)::before`, brightness 0.4 =
    white 7:1 over the pitch lines). Live dot on "Scores" reads `request.state.live` ({league: games in progress}).
+   **A top-level `{% set %}` in base.html leaks into every page's blocks** (it broke Scores' own `live` flag): prefix
+   base.html variables (`nav_live`).
+14. **Favourite teams (2026-12-02; user typed 044, `FAVORITES_SQL`, `FavoriteIn`, `POST /api/favorites/{team_id}`):** table
+   `favorite_teams` (user_id, team_id); `require_login` puts the viewer's set of (league, school) in
+   `request.state.favorites`. Team page ☆ button; ★ via `team_cell(fav=)` on Scores, both Predictions pages, Results picks;
+   gold left edge on Scores rows only (elsewhere that edge is the pick tier); "★ My teams" filter (`static/my-teams.js`,
+   class `fav-off`, stacks with the P4 filter / sort / HTMX). Next: time zone per account, then game page (6), dashboard (7).
 
 ## Model
 

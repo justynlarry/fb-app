@@ -45,6 +45,15 @@
   </div>
 </div>
 
+{#- "My teams" filter (static/my-teams.js): only when the viewer starred a team playing this week. #}
+{%- set favs = request.state.favorites if request.state.favorites is defined else () %}
+{%- set fc = namespace(n=0) %}{% for g in games %}{% if (league, g.away) in favs or (league, g.home) in favs %}{% set fc.n = fc.n + 1 %}{% endif %}{% endfor %}
+{%- if fc.n %}
+<div class="matchup-filter" role="group" aria-label="Show games">
+  <span class="muted small">Show</span>
+  <button type="button" class="toggle fav-filter" id="fav-filter" aria-pressed="false"><span aria-hidden="true">★</span> My teams <span class="count">{{ fc.n }}</span></button>
+</div>
+{%- endif %}
 <div class="table-wrap scores-wrap">
   <table class="scores">
     <thead>
@@ -65,6 +74,7 @@
   </table>
 </div>
 
+<script src="/static/my-teams.js?v=2026-12-02a" defer></script>
 <script>
   // Week picker: go to the chosen week
   (function () {

@@ -60,6 +60,15 @@
 <p class="muted small sort-note" id="sort-note" hidden>Sorted Play, then Pass, then by how far we are from the line.
   Every pick in a tier has the same backtest record, and a bigger gap is not a safer pick.</p>
 
+{%- set favs = request.state.favorites if request.state.favorites is defined else () %}
+{%- set fc = namespace(n=0) %}{% for g in games %}{% if ('nfl', g.away) in favs or ('nfl', g.home) in favs %}{% set fc.n = fc.n + 1 %}{% endif %}{% endfor %}
+{%- set n_fav = fc.n %}
+{%- if n_fav %}
+<div class="matchup-filter" role="group" aria-label="Show games">
+  <span class="muted small">Show</span>
+  <button type="button" class="toggle fav-filter" id="fav-filter" aria-pressed="false"><span aria-hidden="true">★</span> My teams <span class="count">{{ n_fav }}</span></button>
+</div>
+{%- endif %}
 <div class="table-wrap sticky-wrap">
   <table class="scores predictions nfl show-market" id="predictions">
     <thead>
@@ -90,14 +99,17 @@
       {%- set tier = pk.tier %}
       {%- set has_mtotal = has_ours and g.market_total is not none %}
       {%- set tdiff = (g.total|float - g.market_total|float) if has_mtotal else 0 %}
+      {%- set away_fav = ('nfl', g.away) in favs %}
+      {%- set home_fav = ('nfl', g.home) in favs %}
 
-      <tr class="game {{ 'pick-' ~ tier if tier }} {{ 'big-gap' if tier == 'play' and pk.gap is not none and pk.gap|float >= 5 }} {{ 'started' if g.started }}"
+      <tr class="game {{ 'pick-' ~ tier if tier }} {{ 'big-gap' if tier == 'play' and pk.gap is not none and pk.gap|float >= 5 }} {{ 'started' if g.started }} {{ 'fav' if away_fav or home_fav }}"
           data-order="{{ loop.index }}" data-away="{{ g.away }}" data-home="{{ g.home }}"
+          data-fav="{{ 1 if away_fav or home_fav else 0 }}"
           data-tier="{{ {'play': 0, 'caution': 1, 'pass': 2}.get(tier, '') }}"
           data-gap="{{ pk.gap if pk.gap is not none else '' }}"
           data-tgap="{{ pk.total_gap if pk.total_gap is not none else (tdiff|abs if has_mtotal else '') }}">
-        {{ team_cell(g.away, g.away_espn_id, none, g.away_record, none, league='nfl') }}
-        {{ team_cell(g.home, g.home_espn_id, none, g.home_record, none, league='nfl') }}
+        {{ team_cell(g.away, g.away_espn_id, none, g.away_record, none, league='nfl', fav=away_fav) }}
+        {{ team_cell(g.home, g.home_espn_id, none, g.home_record, none, league='nfl', fav=home_fav) }}
         {{ kickoff_cell(g, state, pk, 'nfl') }}
         <td class="qbs" data-label="Starting QBs">
           {%- if g.away_qb or g.home_qb -%}
@@ -172,6 +184,7 @@
 {{ bet_dialog(bettable_books) }}
 <script src="/static/predictions-sort.js?v=2026-11-18" defer></script>
 <script src="/static/bet-form.js?v=2026-11-18b" defer></script>
+<script src="/static/my-teams.js?v=2026-12-02a" defer></script>
 <script>
   // Market columns and picks are shown by default; "Hide" is remembered in this browser (shared with the college page).
   (function () {
