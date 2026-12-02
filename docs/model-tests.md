@@ -1514,7 +1514,7 @@ the DB; Stage 2 needs the live tag, built only if Stage 1 passes.
 - **Unchanged:** nfl-v3-wk's Stage 1 gate (≥ 1 SE) and nfl-v3-ss's Stage 2 sign check.
 - If an item is dropped (e.g. a Stage 1 fails), the bar stays 2.24.
 
-### NFL plan of 2 (DRAFTED 2026-12-01 at the user's request; NOT approved, NOT run): T-SPOT and T-CPOE
+### NFL plan of 2 (pre-registered 2026-12-01, approved by the user with body clock for Pacific and Mountain teams; NOT run): T-SPOT and T-CPOE
 Ideas from the 2026-12-01 data inventory (CLAUDE.md, NFL drives): the two cheapest untested NFL inputs. Nothing has been
 looked at for either question (no results, lines or model output by rest, travel or CPOE). Both are backtest tests of
 the live model's inputs, so they are **not** in the 2027 NFL family; this plan has 2 judged items.
@@ -1529,7 +1529,9 @@ the live model's inputs, so they are **not** in the 2027 NFL family; this plan h
 - **Reported, not judged:** both coefficients (points per unit); the Monday-line check where Monday lines exist (2023–25,
   picksfootball): slope at Monday and the line move toward us, as T-OPEN; ATS 3+ at the close.
 - **No variants after results** (other cut-offs, other K, interactions, other seasons).
-- **When:** once each, after T-TOP (end of the Dec 7 queue), only if approved before then. Separate scripts, read-only.
+- **When:** once each, after T-TOP (end of the Dec 7 queue). Separate scripts, read-only.
+- **Decided by the user before any run (2026-12-01):** short week ≤ 5 days and bye ≥ 12 days as drafted; body clock
+  widened from Pacific-only to Pacific and Mountain teams.
 
 #### T-SPOT: rest, byes and body clock
 - **Question:** do NFL schedule spots move a team's points beyond what nfl-v3 knows? Expected: little (the college
@@ -1540,8 +1542,8 @@ the live model's inputs, so they are **not** in the 2027 NFL family; this plan h
   Central: CHI, DAL, GB, HOU, KC, MIN, NO, TEN; the rest Eastern), written into the script before running.
 - **Columns (fixed now), each for the team and its opponent (`opp_` prefix), 6 in all:**
   - `short_week` = rest ≤ 5 days; `off_bye` = rest ≥ 12 days;
-  - `body_clock` = the team's home zone is Pacific, the game's zone (the home team's, non-neutral games only) is
-    Eastern, and kickoff is before 14:00 Eastern.
+  - `body_clock` = the team's home zone is Pacific or Mountain, the game's zone (the home team's, non-neutral games
+    only) is Eastern, and kickoff is before 14:00 Eastern.
 - **Candidate:** nfl-v3 + those 6 columns, same LinearRegression points model.
 
 #### T-CPOE: QB accuracy in the starting-QB adjustment

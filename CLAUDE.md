@@ -762,8 +762,8 @@ Store times in UTC; display in the user's local time zone (`TZ` in `.env`).
     3+ above the Bovada open → over at the open, all regular-season weeks, 698 games; same rules as H-OVER), frozen
     2026-12-01. Then **H-AVAIL** (college availability reports, DiD: T1 |Bovada close − open|, T2 slope at the close, 1.96
     each; 269 treated games), frozen 2026-12-01. Then **T-TOP** (possession share, accuracy rule, approved 2026-12-01).
-    Then the P4 Pass-lean candidate. **Drafted, not approved (2026-12-01):** NFL plan of 2, T-SPOT (rest / bye / body clock)
-    and T-CPOE (QB accuracy in the QB adjustment), NFL accuracy rule on 2021–25 (model-tests.md §9, end).
+    Then the P4 Pass-lean candidate. Then the **NFL plan of 2** (approved 2026-12-01): T-SPOT (rest ≤ 5 / bye ≥ 12 / body clock for
+    Pacific and Mountain teams) and T-CPOE (QB accuracy in the QB adjustment), NFL accuracy rule on 2021–25 (model-tests.md §9, end).
     **2027 season plan: `docs/plan-2027.md`** (DRAFT 2026-11-18): frozen `v6` = v5 + T1 + T-OCDC (+ coach career if 5A
     Confirmed), one no-harm check in August, paper models v6-ht4 / v6-ht2b / v5, betting rules, judged items, open decisions.
     Amended 2026-11-16, before any 2026 result: graded at the **Bovada open**, mixed open reported beside it.
