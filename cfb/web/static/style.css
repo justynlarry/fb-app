@@ -1537,16 +1537,10 @@ body.login-page .auth-layout { margin-top: 1.5rem; margin-bottom: 1.5rem; }
 .invite-result input { flex: 1 1 22rem; font: inherit; font-size: 0.85rem; padding: 0.4rem 0.55rem;
   border: 1px solid var(--border); border-radius: 6px; background: var(--bg); color: var(--text); }
 
-/* ---------- Login / signup background: the 50-yard line (2026-12-02, user's picture) ----------
-   login-50-yard-line.webp = football_50_yard_line.jpg as WebP (740x506, 41 KB). Small for a full screen, so it is
-   blurred a touch and darkened: the softness reads as depth of field. Fixed behind everything under the header; the
-   form card and poster keep their own backgrounds, so text contrast is unchanged. */
-body.login-page { position: relative; isolation: isolate; background: #10240f; }
-body.login-page::before {
-  content: ""; position: fixed; inset: -12px; z-index: -1;
-  background: url("/static/img/login-50-yard-line.webp?v=2026-12-02a") center 65% / cover no-repeat;
-  filter: brightness(0.55) saturate(1.05) blur(3px);
-}
+/* ---------- Login / signup background: solid deep pitch green (2026-12-02, user: no picture) ----------
+   #1d3a27 ≈ the page-title bands (pitch at brightness 0.4), so the front door matches the rest of the site; the poster's
+   bright green stands out from it by lightness, and the header's gold line sits on it cleanly.  Same in both themes. */
+body.login-page { background: #1d3a27; }
 
 /* ---------- Sunset gold accent (2026-12-02 trial, from the 50-yard line photo's evening light) ----------
    Decoration only, and only on the dark surfaces (header, page-title band): gold text on white would need a dark
