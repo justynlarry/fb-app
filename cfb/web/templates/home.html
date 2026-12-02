@@ -1,0 +1,140 @@
+{% extends "base.html" %}
+{% from "_macros.html" import team_name, team_href, side_number, book_name, price_text, bet_text, money, tz_label %}
+{#- Home dashboard (2026-12-02): "/".  main.py home_page passes (each a list, often empty):
+      live    DASH_LIVE_SQL     games in progress, both leagues
+      teams   DASH_TEAMS_SQL    each starred team's next game (or one from the last 24 h)
+      plays   DASH_PLAYS_SQL    Play / Caution picks for the next 8 days (latest pick_log row per game)
+      record  DASH_RECORD_SQL   graded Play + Caution spreads, last 7 days, per league and Early / Late
+      bets    DASH_BETS_SQL     the viewer's bets not graded yet
+    Times arrive in Postgres' zone; .astimezone(tz) puts them in the viewer's (tz from the route). -#}
+{%- set live = live if live is defined else [] %}
+{%- set teams = teams if teams is defined else [] %}
+{%- set plays = plays if plays is defined else [] %}
+{%- set record = record if record is defined else [] %}
+{%- set bets = bets if bets is defined else [] %}
+{%- set user = request.state.user %}
+{%- set lg_name = {'cfb': 'College', 'nfl': 'NFL'} %}
+
+{% block title %}Home{% endblock %}
+
+{%- macro logo(espn_id, league, size=24) -%}
+  {%- if espn_id -%}
+  <img class="logo" alt="" loading="lazy" width="{{ size }}" height="{{ size }}"
+       src="https://a.espncdn.com/combiner/i?img=/i/teamlogos/{{ 'nfl' if league == 'nfl' else 'ncaa' }}/500/{{ espn_id }}.png&h={{ size * 2 }}&w={{ size * 2 }}"
+       onerror="this.style.visibility='hidden'">
+  {%- endif -%}
+{%- endmacro -%}
+
+{% block content %}
+<div class="page-head page-head-row">
+  <div>
+    <h1>Hi, {{ user.username }}</h1>
+    <p class="muted">{{ now_local.strftime('%A, %B %-d') if now_local is defined else '' }} · times in {{ tz_label(request) }}</p>
+  </div>
+  <div class="head-actions">
+    <a class="toggle" href="/scores">Scores</a>
+    <a class="toggle" href="/predictions">Predictions</a>
+    <a class="toggle" href="/results">Results</a>
+  </div>
+</div>
+
+{#- ---------- Live now ---------- #}
+{%- if live %}
+<h2 class="section-title"><span class="live-dot" aria-hidden="true"></span> Live now</h2>
+<div class="dash-grid">
+  {%- for g in live %}
+  <a class="dash-card dash-game" href="/game/{{ g.game_id }}">
+    <div class="dash-row">{{ logo(g.away_espn_id, g.league) }}<span class="dash-team">{{ team_name(g.away, g.league) }}</span><span class="dash-score">{{ g.away_score if g.away_score is not none else '' }}</span></div>
+    <div class="dash-row">{{ logo(g.home_espn_id, g.league) }}<span class="dash-team">{{ team_name(g.home, g.league) }}</span><span class="dash-score">{{ g.home_score if g.home_score is not none else '' }}</span></div>
+    <div class="dash-meta">{{ lg_name[g.league] }} · {{ g.status_detail or 'Live' }}</div>
+  </a>
+  {%- endfor %}
+</div>
+{%- endif %}
+
+{#- ---------- My teams ---------- #}
+<h2 class="section-title"><span class="fav-star" aria-hidden="true">★</span> My teams</h2>
+{%- if teams %}
+<div class="dash-grid">
+  {%- for t in teams %}
+  {%- set at_home = t.team == t.home %}
+  {%- set opp = t.away if at_home else t.home %}
+  {%- set when = t.start_time.astimezone(tz) %}
+  {%- set state = t.state or 'pre' %}
+  <a class="dash-card dash-game" href="/game/{{ t.game_id }}">
+    <div class="dash-row">{{ logo(t.home_espn_id if at_home else t.away_espn_id, t.league) }}<span class="dash-team"><strong>{{ team_name(t.team, t.league) }}</strong></span>
+      {%- if state != 'pre' %}<span class="dash-score">{{ t.home_score if at_home else t.away_score }}</span>{% endif %}</div>
+    <div class="dash-row">{{ logo(t.away_espn_id if at_home else t.home_espn_id, t.league) }}<span class="dash-team">{{ 'vs' if at_home else 'at' }} {{ team_name(opp, t.league) }}</span>
+      {%- if state != 'pre' %}<span class="dash-score">{{ t.away_score if at_home else t.home_score }}</span>{% endif %}</div>
+    <div class="dash-meta">
+      {%- if state == 'in' %}<span class="live-dot" aria-hidden="true"></span> {{ t.status_detail or 'Live' }}
+      {%- elif state == 'post' %}Final · {{ when.strftime('%a %b %-d') }}
+      {%- else %}{{ when.strftime('%a %b %-d') }}{{ '' if t.start_time_tbd else when.strftime(' · %-I:%M %p') }}{% endif %}
+    </div>
+  </a>
+  {%- endfor %}
+</div>
+{%- else %}
+<p class="muted">No games coming up for your teams{{ '' }}. Star a team with the <strong>☆ Add to my teams</strong> button on its
+  team page (use the <em>Find a team</em> box at the top).</p>
+{%- endif %}
+
+{#- ---------- This week's plays ---------- #}
+<h2 class="section-title">Plays, next 8 days</h2>
+{%- if plays %}
+<div class="table-wrap">
+  <table class="stats dash-plays cardify">
+    <thead><tr><th>Kickoff</th><th>Game</th><th>Pick</th><th class="num">Gap</th></tr></thead>
+    <tbody>
+      {%- for p in plays %}
+      {%- set when = p.start_time.astimezone(tz) %}
+      <tr class="pick-{{ p.tier }}">
+        <td data-label="Kickoff">{{ when.strftime('%a %-I:%M %p') }} <span class="muted small">{{ lg_name[p.league] }}</span></td>
+        <td class="label"><a class="game-link" href="/game/{{ p.game_id }}">{{ team_name(p.away, p.league) }} at {{ team_name(p.home, p.league) }}</a></td>
+        <td data-label="Pick">
+          {%- if p.side and p.bet_spread is not none %}<strong>{{ team_name(p[p.side], p.league) }} {{ side_number(p.bet_spread, p.side == 'home') }}</strong>{% endif %}
+          {%- if p.bet_book %} <span class="muted small">{{ book_name(p.bet_book) }} {{ price_text(p.bet_price) }}</span>{% endif %}
+          <span class="tier tier-{{ p.tier }}">{{ p.tier|capitalize }}</span>
+        </td>
+        <td class="num" data-label="Gap">{{ '%.1f'|format(p.gap) if p.gap is not none else '' }}</td>
+      </tr>
+      {%- endfor %}
+    </tbody>
+  </table>
+</div>
+<p class="muted small">The latest saved pick for each game; it can change until kickoff. Bigger gaps are not safer picks.</p>
+{%- else %}
+<p class="muted">No Play or Caution picks in the next 8 days yet.</p>
+{%- endif %}
+
+{#- ---------- Last 7 days ---------- #}
+<h2 class="section-title">Last 7 days · Play + Caution spreads</h2>
+{%- if record %}
+<div class="cards dash-record">
+  {%- for r in record %}
+  <div class="card">
+    <div class="card-label">{{ lg_name[r.league] }} · {{ 'Early (bet time)' if r.taken == 'first' else 'Late (last before kickoff)' }}</div>
+    <div class="card-value">{{ r.wins }}–{{ r.losses }}{% if r.pushes %}–{{ r.pushes }}{% endif %}</div>
+    <div class="card-sub {{ 'good-text' if r.units > 0 }}">{{ '%+.1f'|format(r.units) }} units at the best price anywhere</div>
+  </div>
+  {%- endfor %}
+</div>
+<p class="muted small">Full record, per tier and at the books you can bet: <a href="/results">Results</a>.</p>
+{%- else %}
+<p class="muted">No graded picks in the last 7 days.</p>
+{%- endif %}
+
+{#- ---------- Open bets ---------- #}
+<h2 class="section-title">Your open bets</h2>
+{%- if bets %}
+<ul class="game-bets">
+  {%- for b in bets %}
+  {%- set when = b.start_time.astimezone(tz) %}
+  <li><a class="game-link" href="/game/{{ b.game_id }}"><strong>{{ bet_text(b) }}</strong></a> {{ price_text(b.price) }}
+    · {{ book_name(b.book) }} · {{ money(b.stake) }} <span class="muted small">· {{ when.strftime('%a %b %-d, %-I:%M %p') }}</span></li>
+  {%- endfor %}
+</ul>
+{%- else %}
+<p class="muted">No open bets. <a href="/bets">My bets</a> has your record.</p>
+{%- endif %}
+{% endblock %}

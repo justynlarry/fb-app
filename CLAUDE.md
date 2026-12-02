@@ -214,7 +214,12 @@ Store times in UTC; display in the user's local time zone (`TZ` in `.env`).
    of the live version (v5 / nfl-v3), line history chart (market median per save before kickoff = step line, our number per
    save = dots; t = epoch ms and `::float8` so rows go to `tojson`), every book in the last save before kickoff, the
    viewer's bets. Linked from Scores (time / score), Predictions ("Details"), Results picks and team pages (date).
-   Next: dashboard (7); possible game-page additions: weather, drive form, NFL QBs / injuries.
+   Possible game-page additions: weather, drive form, NFL QBs / injuries.
+17. **Home dashboard (2026-12-02; user typed the five `DASH_*_SQL` queries and `home()`):** `/` (was a redirect to /scores;
+   the manifest's start_url too) = `home.html`: live games (both leagues), each starred team's next game or last 24 h, Play +
+   Caution picks for the next 8 days (latest `pick_log` row per game, tier filter outside the DISTINCT ON), last 7 days'
+   Play + Caution spread record per league Early / Late with units (best price anywhere), the viewer's ungraded bets.
+   ~80 ms warm.
 
 ## Model
 

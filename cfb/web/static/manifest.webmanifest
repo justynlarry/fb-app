@@ -2,7 +2,7 @@
   "name": "Loki's Toboggan",
   "short_name": "Loki's",
   "description": "College football and NFL lines, picks and live scores.",
-  "start_url": "/scores",
+  "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "background_color": "#1a1d23",

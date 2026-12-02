@@ -269,6 +269,97 @@ ORDER BY s.spread NULLS LAST, s.book
 """
 
 
+# ---- Home dashboard ----
+# Games in progress right now, both leagues.
+DASH_LIVE_SQL = """
+SELECT g.id AS game_id, g.league, a.school AS away, h.school AS home,
+       a.espn_id AS away_espn_id, h.espn_id AS home_espn_id,
+       l.away_score, l.home_score, l.status_detail
+FROM live_scores l
+JOIN games g ON g.id = l.game_id
+JOIN teams a ON a.id = g.away_id
+JOIN teams h ON h.id = g.home_id
+WHERE l.state = 'in'
+  AND l.updated_at > now() - interval '15 minutes'
+ORDER BY g.league, g.start_time, a.school
+"""
+
+# Each starred team's next game, or one that started in the last 24 hours (so last night's result shows).
+DASH_TEAMS_SQL = """
+SELECT DISTINCT ON (f.team_id)
+       t.league, t.school AS team, g.id AS game_id, g.start_time, g.start_time_tbd,
+       a.school AS away, h.school AS home,
+       a.espn_id AS away_espn_id, h.espn_id AS home_espn_id,
+       COALESCE(l.state, CASE WHEN g.completed THEN 'post' END) AS state,
+       COALESCE(l.away_score, g.away_points) AS away_score,
+       COALESCE(l.home_score, g.home_points) AS home_score,
+       l.status_detail
+FROM favorite_teams f
+JOIN teams t ON t.id = f.team_id
+JOIN games g ON t.id IN (g.home_id, g.away_id)
+JOIN teams a ON a.id = g.away_id
+JOIN teams h ON h.id = g.home_id
+LEFT JOIN live_scores l ON l.game_id = g.id
+WHERE f.user_id = %(user_id)s
+  AND g.start_time > now() - interval '1 day'
+ORDER BY f.team_id, g.start_time
+"""
+
+# Play / Caution picks for the next 8 days: the latest pick_log row per game, both live models.
+DASH_PLAYS_SQL = """
+SELECT *
+FROM (
+    SELECT DISTINCT ON (p.game_id)
+           p.game_id, g.league, g.start_time, p.tier, p.side,
+           p.bet_spread::float8 AS bet_spread, p.bet_price, p.bet_book,
+           abs(p.our_spread - p.market_spread)::float8 AS gap,
+           a.school AS away, h.school AS home,
+           a.espn_id AS away_espn_id, h.espn_id AS home_espn_id
+    FROM pick_log p
+    JOIN games g ON g.id = p.game_id
+    JOIN teams a ON a.id = g.away_id
+    JOIN teams h ON h.id = g.home_id
+    WHERE p.model_version = ANY(%(versions)s)
+      AND g.start_time > now()
+      AND g.start_time < now() + interval '8 days'
+    ORDER BY p.game_id, p.recorded_at DESC
+) latest
+WHERE tier IN ('play', 'caution')
+ORDER BY start_time, away
+"""
+
+# Graded Play + Caution spread picks from the last 7 days, per league, Early ('first') and Late ('last').
+DASH_RECORD_SQL = """
+SELECT g.league, r.taken,
+       count(*) FILTER (WHERE r.spread_outcome = 'win') AS wins,
+       count(*) FILTER (WHERE r.spread_outcome = 'loss') AS losses,
+       count(*) FILTER (WHERE r.spread_outcome = 'push') AS pushes,
+       coalesce(sum(r.spread_units), 0)::float8 AS units
+FROM pick_results r
+JOIN games g ON g.id = r.game_id
+WHERE r.model_version = ANY(%(versions)s)
+  AND r.tier IN ('play', 'caution')
+  AND r.start_time > now() - interval '7 days'
+  AND r.spread_outcome IS NOT NULL
+GROUP BY g.league, r.taken
+ORDER BY g.league, r.taken
+"""
+
+# The viewer's bets that aren't graded yet.
+DASH_BETS_SQL = """
+SELECT r.game_id, r.bet_type, r.side, r.line, r.price, r.book, r.stake, r.league, r.start_time,
+       h.school AS home, a.school AS away
+FROM bet_results r
+JOIN games g ON g.id = r.game_id
+JOIN teams h ON h.id = g.home_id
+JOIN teams a ON a.id = g.away_id
+WHERE r.user_id = %(user_id)s
+  AND r.removed_at IS NULL
+  AND r.outcome IS NULL
+ORDER BY r.start_time
+"""
+
+
 # One week's games for one league (FBS only for college) with their latest live snapshot (if any).
 # Which week: the one asked for (season, week, season_type), or when week is NULL, "this week" =
 # the week of the next game that hasn't been over for 24+ hours (12+ for the NFL: Monday night rolls over Tuesday morning).
@@ -1819,8 +1910,22 @@ def team_search(q: str = ""):
 
 
 @app.get("/")
-def home():
-    return RedirectResponse("/scores")
+def home(request: Request):
+    """Home dashboard: live games, your teams, this week's plays, the last 7 days, your open bets."""
+    tz = viewer_tz(request)
+    params = {"versions": [MODEL_VERSION, NFL_MODEL_VERSION], "user_id": request.state.user["id"]}
+    with connect() as conn:
+        conn.row_factory = dict_row
+        live = conn.execute(DASH_LIVE_SQL, params).fetchall()
+        teams = conn.execute(DASH_TEAMS_SQL, params).fetchall()
+        plays = conn.execute(DASH_PLAYS_SQL, params).fetchall()
+        record = conn.execute(DASH_RECORD_SQL, params).fetchall()
+        bets = conn.execute(DASH_BETS_SQL, params).fetchall()
+    return templates.TemplateResponse(
+        request, "home.html",
+        {"active": "home", "tz": tz, "now_local": datetime.now(tz),
+         "live": live, "teams": teams, "plays": plays, "record": record, "bets": bets},
+    )
 
 
 @app.get("/scores")
