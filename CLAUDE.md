@@ -253,6 +253,11 @@ Store times in UTC; display in the user's local time zone (`TZ` in `.env`).
    **Layout check 2026-12-02:** Playwright image (`mcr.microsoft.com/playwright/python:v1.49.0-noble`, user pulled it)
    screenshots 16 pages at 390 (light + dark) / 820 / 1440 px with a temporary admin session (ended afterwards): no
    sideways overflow anywhere.
+   **`scripts/check-layout.sh [phone|tablet|desktop]`** (+ `scripts/check_layout.py`, Claude typed it at the user's
+   request) reruns that check after any CSS/template change: temporary session for the first active admin (token in a
+   700 temp dir, session ended by a trap), screenshots in git-ignored `layout-shots/`, exit 1 on any overflow or redirect.
+   **Results fold-up sections:** `<details class="fold" open data-phone=…>`; at ≤900 px only the summary boxes and
+   "By tier" start open (Picks too when one week is chosen). Phone page 54,800 → 2,500 px. Desktop unchanged.
 
 ## Model
 

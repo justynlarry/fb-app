@@ -1649,3 +1649,20 @@ a.bc-title:hover { text-decoration: underline; }
   .dash-plays.cardify tr.pick-play { box-shadow: inset 4px 0 0 var(--pick); }
   .dash-plays.cardify tr.pick-caution { box-shadow: inset 4px 0 0 var(--caution); }
 }
+
+/* ---------- Fold-up sections (2026-12-02): Results page ----------
+   <details class="fold" open data-phone="open|closed"><summary><h2 class="section-title">…</h2></summary> … </details>
+   Open by default; results.html folds the data-phone="closed" ones at 900 px and below. */
+details.fold > summary { list-style: none; cursor: pointer; }
+details.fold > summary::-webkit-details-marker { display: none; }
+details.fold > summary .section-title { display: flex; align-items: center; gap: 0.45rem; }
+details.fold > summary .section-title::before {
+  content: ""; flex: none; width: 0.5rem; height: 0.5rem; margin-left: 0.1rem;
+  border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted);
+  transform: rotate(-45deg); transition: transform 0.15s ease;
+}
+details.fold[open] > summary .section-title::before { transform: rotate(45deg) translate(-2px, -2px); }
+details.fold > summary:hover .section-title { color: var(--pick); }
+details.fold > summary:focus-visible { outline: 2px solid var(--pick); outline-offset: 3px; border-radius: 4px; }
+details.fold:not([open]) > summary .section-title { margin-bottom: 0.4rem; }
+@media (prefers-reduced-motion: reduce) { details.fold > summary .section-title::before { transition: none; } }

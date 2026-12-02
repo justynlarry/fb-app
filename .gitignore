@@ -39,3 +39,6 @@ reference/clean/
 
 # --- Third-party papers (copyrighted; personal copies only) ---
 docs/*.pdf
+
+# --- Layout check screenshots (scripts/check-layout.sh) ---
+layout-shots/
