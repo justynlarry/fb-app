@@ -158,7 +158,8 @@
         {{ market_total_cell(g.market_total, g.open_total if has_otot else none) }}
 
         {#- Pick: tier, side, best number and the O/U, from make_pick() (or the saved pick once started) #}
-        {{ pick_cell(g, g.pick, state, rates, rules, 'cfb', g.open_spread if has_open else none, steep, 'Nov 12') }}
+        {{ pick_cell(g, g.pick, state, rates, rules, 'cfb', g.open_spread if has_open else none, steep, 'Nov 12',
+                    moves.get(g.game_id) if moves is defined else none) }}
       </tr>
       {%- else %}
       <tr><td colspan="9" class="empty">No predictions for this week{{ '' if nav and nav.is_past else ' yet' }}.</td></tr>

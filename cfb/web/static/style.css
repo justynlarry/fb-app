@@ -1626,3 +1626,7 @@ a.bc-title:hover { text-decoration: underline; }
   .bracket, .bracket.bracket-4 { grid-template-columns: minmax(0, 1fr); }
   .bc-numbers { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* ---------- Line-move watch (2026-12-02): market moved 1+ point since we first flagged the game ---------- */
+.move-chip { white-space: nowrap; }
+.move-line { margin-top: 0.2rem; }

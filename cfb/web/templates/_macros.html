@@ -328,12 +328,24 @@
         </td>
 {%- endmacro -%}
 
+{#- Line-move watch (main.py LINE_MOVES_SQL): the market line moved 1+ point since we first flagged this game
+    Play / Caution. m.toward > 0 = toward our number (the side we took then), < 0 = against. Display only. -#}
+{%- macro move_chip(m, home, away) -%}
+  {%- if m -%}
+    {%- set t = m.toward|float -%}
+    {%- set fs = m.first_spread|float -%}{%- set ns = m.now_spread|float -%}
+    <span class="chip move-chip {{ 'chip-toward' if t > 0 else 'chip-against' }}"
+          title="Since we first flagged it ({{ m.first_at.strftime('%a %b %-d') }}): market {{ line_text(fs, home, away) }} → now {{ line_text(ns, home, away) }} (median of books)">
+      {{- '▲' if t > 0 else '▼' }} {{ '%g'|format(t|abs|round(1)) }} {{ 'our way' if t > 0 else 'against' }} since flagged</span>
+  {%- endif -%}
+{%- endmacro -%}
+
 {#- Pick cell: which side, how sure (backtest record for that kind of pick), and the O/U.
     Games that have started show the pick saved before kickoff (pk.recorded) with its result.
     open_spread: the opener the tier rule uses (college: Bovada); none for the NFL (no Caution tier there).
     steep: {weeks played: calibration factor} for the "≈ effective" note (college v6 only).
     track_from: when pick saving began for this league ("Nov 12"). -#}
-{%- macro pick_cell(g, pk, state, rates, rules, league='cfb', open_spread=none, steep={}, track_from='Nov 12') -%}
+{%- macro pick_cell(g, pk, state, rates, rules, league='cfb', open_spread=none, steep={}, track_from='Nov 12', move=none) -%}
   {%- set tier = pk.tier %}
   {%- set started = g.started is defined and g.started %}
   {%- set is_final = state == 'post' and g.away_score is not none %}
@@ -406,6 +418,7 @@
             </div>
           {%- else -%}<span class="muted">{{ 'no market line yet' if g.spread is not none else '–' }}</span>{%- endif -%}
 
+          {%- if move and not started %}<div class="move-line small">{{ move_chip(move, g.home, g.away) }}</div>{% endif %}
           {%- if pk.total_side %}
             <div class="pick-total small bet">
               <span class="tier tier-info">Info</span>

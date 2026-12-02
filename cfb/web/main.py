@@ -2096,6 +2096,40 @@ def team_search(q: str = ""):
     return rows
 
 
+# Line-move watch (2026-12-02): unstarted games we flagged Play or Caution, where the market line (median of books,
+# market_now) has moved 1+ point since the FIRST time we flagged them. toward > 0 = the line moved toward our number
+# (side = the side we took then); < 0 = against us. Shown on the home page and the Our Lines pages; display only.
+LINE_MOVES_SQL = """
+WITH first_flag AS (
+    SELECT DISTINCT ON (pl.game_id)
+           pl.game_id, pl.recorded_at, pl.tier, pl.side, pl.market_spread
+    FROM pick_log pl
+    JOIN games g ON g.id = pl.game_id
+    WHERE pl.model_version = ANY(%(versions)s)
+      AND pl.tier IN ('play', 'caution')
+      AND pl.market_spread IS NOT NULL
+      AND g.start_time > now()
+    ORDER BY pl.game_id, pl.recorded_at
+)
+SELECT f.game_id,
+       f.recorded_at AS first_at,
+       f.tier AS first_tier,
+       f.side,
+       f.market_spread AS first_spread,
+       mn.spread::numeric AS now_spread,
+       (f.market_spread - mn.spread::numeric) * CASE WHEN f.side = 'home' THEN 1 ELSE -1 END AS toward
+FROM first_flag f
+JOIN market_now mn ON mn.game_id = f.game_id
+WHERE abs(f.market_spread - mn.spread::numeric) >= 1
+"""
+
+
+def line_moves(conn):
+    """{game_id: row} for unstarted Play/Caution games whose line moved 1+ point since we first flagged them."""
+    rows = conn.execute(LINE_MOVES_SQL, {"versions": [MODEL_VERSION, NFL_MODEL_VERSION]}).fetchall()
+    return {r["game_id"]: r for r in rows}
+
+
 @app.get("/")
 def home(request: Request):
     """Home dashboard: live games, your teams, this week's plays, the last 7 days, your open bets."""
@@ -2108,10 +2142,11 @@ def home(request: Request):
         plays = conn.execute(DASH_PLAYS_SQL, params).fetchall()
         record = conn.execute(DASH_RECORD_SQL, params).fetchall()
         bets = conn.execute(DASH_BETS_SQL, params).fetchall()
+        moves = line_moves(conn)
     return templates.TemplateResponse(
         request, "home.html",
         {"active": "home", "tz": tz, "now_local": datetime.now(tz),
-         "live": live, "teams": teams, "plays": plays, "record": record, "bets": bets},
+         "live": live, "teams": teams, "plays": plays, "record": record, "bets": bets, "moves": moves},
     )
 
 
@@ -2222,6 +2257,7 @@ def predictions_page(request: Request, season: int | None = None, week: int | No
         weeks = conn.execute(PREDICTION_WEEKS_SQL, {"league": "cfb"}).fetchall()
         current = conn.execute(f"WITH {CURRENT_WEEK_CTE} SELECT season, week, season_type FROM current_week",
                                {"league": "cfb"}).fetchone()
+        moves = line_moves(conn)
     week_nav = make_week_nav(games, weeks, current, season, week, season_type)
     pick_rates = {r["tier"]: r for r in rates}      # e.g. {"play": {...}, "pass": {...}}
     add_college_picks(request, games, rules)
@@ -2229,7 +2265,8 @@ def predictions_page(request: Request, season: int | None = None, week: int | No
         request,
         "predictions.html",
         {"games": games, "pick_rates": pick_rates, "version": MODEL_VERSION, "active": "predictions",
-         "week_nav": week_nav, "league": "cfb", "bettable_books": rules["bettable_books"], "rules": rules},
+         "week_nav": week_nav, "league": "cfb", "bettable_books": rules["bettable_books"], "rules": rules,
+         "moves": moves},
     )
 
 
@@ -2243,6 +2280,7 @@ def nfl_predictions_page(request, season, week, season_type):
         weeks = conn.execute(PREDICTION_WEEKS_SQL, {"league": "nfl"}).fetchall()
         current = conn.execute(NFL_CURRENT_WEEK_SQL).fetchone()
         rates = conn.execute(NFL_PICK_RATES_SQL, {"version": NFL_MODEL_VERSION, **rules}).fetchall()
+        moves = line_moves(conn)
     for g in games:
         g["local_start"] = g["start_time"].astimezone(viewer_tz(request))
         # Same pick as the worker records (picks.record_picks): make_pick() with no opener, so no Caution tier
@@ -2258,7 +2296,7 @@ def nfl_predictions_page(request, season, week, season_type):
         "nfl_predictions.html",
         {"games": games, "version": NFL_MODEL_VERSION, "active": "predictions", "league": "nfl",
          "bettable_books": rules["bettable_books"], "rules": rules,
-         "pick_rates": {r["tier"]: r for r in rates},
+         "pick_rates": {r["tier"]: r for r in rates}, "moves": moves,
          "week_nav": make_week_nav(games, weeks, current, season, week, season_type)},
     )
 

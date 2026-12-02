@@ -245,6 +245,10 @@ Store times in UTC; display in the user's local time zone (`TZ` in `.env`).
    `add_college_picks()` is shared with `predictions_page` (one place for "the pick shown is the pick recorded").
    Linked from Our Lines (college). **Trial:** header `#1d3a27` (dark `#132a1b`), dark mode tinted green (block at the end
    of style.css). **Scores card:** the pitch picture behind the rows is gone (user); it stays on the page-title band.
+   **Line-move watch (same day, Claude keyed it at the user's request):** `LINE_MOVES_SQL` / `line_moves(conn)`: unstarted
+   games first flagged Play/Caution in `pick_log` (live versions) whose `market_now` median moved 1+ pt since that first
+   flag; `toward` > 0 = toward our side then. `move_chip` macro: home "Plays" column "Line since flagged", and in
+   `pick_cell(move=)` on both Our Lines pages (unstarted only). Display only.
 
 ## Model
 

@@ -146,7 +146,8 @@
         {{ market_line_cell(g.spread, g.market_spread, g.get('open_spread'), g.home, g.away, g.get('books_count'), g.started) }}
         {{ market_total_cell(g.market_total, g.get('open_total')) }}
 
-        {{ pick_cell(g, pk, state, pick_rates if pick_rates is defined else {}, rules, 'nfl', track_from='Nov 18') }}
+        {{ pick_cell(g, pk, state, pick_rates if pick_rates is defined else {}, rules, 'nfl', track_from='Nov 18',
+                    move=moves.get(g.game_id) if moves is defined else none) }}
       </tr>
       {%- else %}
       <tr><td colspan="10" class="empty">No NFL games for this week.</td></tr>
