@@ -1,0 +1,162 @@
+{% extends "base.html" %}
+{% from "_macros.html" import tz_label, team_href, team_name, line_text, side_number, price_text, book_name,
+    result_badge, provisional_outcome, lean_badge %}
+{% block title %}Bowls &amp; Playoff{% endblock %}
+
+{#- Bowls and CFP bracket (2026-12-02). bowls_page passes:
+      season, rounds = [[first round], [quarterfinals], [semifinals], [championship]] (cfp_round()),
+      bowls = every other postseason game, all as PREDICTIONS_SQL rows with local_start / *_p4 / pick added
+      (add_college_picks), pick_rates, rules, version.
+    Same rows and pick rule as Our Lines, so a game shows the same line and pick on both pages. -#}
+
+{#- Bowl name from CFBD's notes: "College Football Playoff Quarterfinal at the Rose Bowl Presented by X" -> "Rose Bowl" -#}
+{%- macro bowl_name(notes) -%}
+  {%- set n = notes or '' -%}
+  {%- if ' at the ' in n -%}{{ n.split(' at the ')[1].split(' Presented by')[0] }}
+  {%- elif 'National Championship' in n -%}National Championship
+  {%- else -%}{{ n.split(' Presented by')[0] or 'Bowl game' }}
+  {%- endif -%}
+{%- endmacro -%}
+
+{#- One team line inside a card: logo, rank, name, score -#}
+{%- macro team_row(name, espn_id, rank, score, won, fav, p4) -%}
+  <div class="bc-team {{ 'winner' if won }}">
+    {%- if espn_id %}
+    <img class="logo" alt="" loading="lazy" width="22" height="22"
+         src="https://a.espncdn.com/combiner/i?img=/i/teamlogos/ncaa/500/{{ espn_id }}.png&h=44&w=44"
+         onerror="this.style.visibility='hidden'">
+    {%- else %}<span class="logo"></span>{% endif %}
+    <span class="bc-name">
+      {%- if rank %}<span class="rank">{{ rank }}</span>{% endif -%}
+      <a class="team-link" href="{{ team_href(name) }}">{{ team_name(name) }}</a>
+      {%- if fav %} <span class="fav-star" title="One of your teams" aria-label="one of your teams">★</span>{% endif -%}
+      {%- if p4 %} <span class="p4-chip" title="Power 4: SEC, Big Ten, Big 12, ACC or Notre Dame">P4</span>{% endif -%}
+    </span>
+    {%- if score is not none %}<span class="bc-score">{{ score }}</span>{% endif %}
+  </div>
+{%- endmacro -%}
+
+{%- macro game_card(g, label) -%}
+  {%- set favs = request.state.favorites if request.state.favorites is defined else () %}
+  {%- set pk = g.pick %}
+  {%- set state = g.state or 'pre' %}
+  {%- set started = g.started is defined and g.started %}
+  {%- set is_final = state == 'post' and g.away_score is not none %}
+  {%- set away_fav = ('cfb', g.away) in favs %}
+  {%- set home_fav = ('cfb', g.home) in favs %}
+  {%- set pick_home = pk.side == 'home' %}
+  {%- set pick_team = g.home if pick_home else g.away %}
+  {%- set number = pk.bet_spread if pk.bet_spread is not none else g.market_spread %}
+  <article class="bowl-card {{ 'pick-' ~ pk.tier if pk.tier in ('play', 'caution') }} {{ 'fav' if away_fav or home_fav }}">
+    <header class="bc-head">
+      <a class="bc-title" href="/game/{{ g.game_id }}">{{ label }}</a>
+      <span class="bc-when">
+        {%- if is_final %}Final
+        {%- elif state == 'in' %}<span class="live-dot"></span>{{ g.status_detail or 'Live' }}
+        {%- elif g.start_time_tbd %}{{ g.local_start.strftime('%a %b %-d') }} · TBD
+        {%- else %}{{ g.local_start.strftime('%a %b %-d · %-I:%M %p') }}{% endif -%}
+      </span>
+    </header>
+    {%- set away_won = is_final and g.away_score > g.home_score %}
+    {%- set home_won = is_final and g.home_score > g.away_score %}
+    {{ team_row(g.away, g.away_espn_id, g.away_rank, g.away_score if (started or is_final) else none, away_won, away_fav, g.away_p4) }}
+    {{ team_row(g.home, g.home_espn_id, g.home_rank, g.home_score if (started or is_final) else none, home_won, home_fav, g.home_p4) }}
+    <dl class="bc-numbers">
+      <div><dt>Our line</dt><dd>{{ line_text(g.spread, g.home, g.away) }}{% if g.adjustment_notes %} <span class="adj-badge" title="{{ g.adjustment_notes }}">adj</span>{% endif %}</dd></div>
+      <div><dt>Our O/U</dt><dd>{{ '%.1f'|format(g.total|float) if g.total is not none else '–' }}</dd></div>
+      <div><dt>Market</dt><dd>{{ line_text(g.market_spread, g.home, g.away) if g.market_spread is not none else 'no line yet' }}</dd></div>
+      <div><dt>Market O/U</dt><dd>{{ '%g'|format(g.market_total|float) if g.market_total is not none else '–' }}</dd></div>
+    </dl>
+    <div class="bc-pick">
+      {%- if pk.tier in ('play', 'caution') %}
+        <span class="tier tier-{{ pk.tier }}">{{ 'Play' if pk.tier == 'play' else 'Caution' }}</span>
+        <strong>{{ pick_team }} {{ side_number(number, pick_home) if number is not none else '' }}</strong>
+        {%- if pk.bet_spread is not none %} <span class="price">{{ price_text(pk.bet_price) }}</span> <span class="book">{{ book_name(pk.bet_book) }}</span>{% endif %}
+        {%- if started and pk.recorded %} {{ result_badge(pk.outcome, pk.units, provisional_outcome(is_final, g, pk.side, pk.bet_spread, 'spread')) }}
+        {%- elif started %} {{ lean_badge(provisional_outcome(is_final, g, pk.side, g.market_spread, 'spread')) }}{% endif %}
+        {%- if not started and pk.gap is not none %}<span class="muted small"> · {{ '%.1f'|format(pk.gap|float) }} off</span>{% endif %}
+      {%- elif pk.tier == 'pass' %}
+        <span class="tier tier-pass">Pass</span>
+        {%- if pk.gap is not none and pk.gap|float >= 0.5 %}
+          <span class="muted small">lean {{ pick_team }}, {{ '%.1f'|format(pk.gap|float) }} off</span>
+          {%- if started %} {{ lean_badge(provisional_outcome(is_final, g, pk.side, g.market_spread, 'spread')) }}{% endif %}
+        {%- else %}<span class="muted small">we agree with the market</span>{% endif %}
+      {%- else %}<span class="muted small">no pick until there's a market line</span>
+      {%- endif %}
+    </div>
+  </article>
+{%- endmacro -%}
+
+{%- macro tbd_card(round_name) -%}
+  <article class="bowl-card bc-tbd" aria-label="{{ round_name }} game not set yet">
+    <header class="bc-head"><span class="bc-title">{{ round_name }}</span></header>
+    <div class="bc-team"><span class="logo"></span><span class="bc-name muted">To be decided</span></div>
+    <div class="bc-team"><span class="logo"></span><span class="bc-name muted">To be decided</span></div>
+  </article>
+{%- endmacro -%}
+
+{% block content %}
+{%- set round_names = ['First Round', 'Quarterfinals', 'Semifinals', 'Championship'] %}
+{#- 12-team playoff from 2024; before that, semifinals and the final only -#}
+{%- set slots = [4, 4, 2, 1] if season >= 2024 else [0, 0, 2, 1] %}
+{%- set n_cfp = rounds|map('length')|sum %}
+<div class="page-head page-head-row">
+  <div>
+    <h1>Bowls &amp; Playoff <span class="week-title">· {{ season }}</span></h1>
+    <p class="muted">Model {{ version }} · same lines and picks as Our Lines · times in {{ tz_label(request) }}</p>
+  </div>
+  <div class="head-actions">
+    <a class="toggle" href="/predictions?season={{ season }}&week=1&season_type=postseason">Full table</a>
+  </div>
+</div>
+
+{%- if not n_cfp and not bowls %}
+<div class="card bowls-empty">
+  <p><strong>No bowl games with predictions yet.</strong></p>
+  <p class="muted">The playoff field and bowl matchups are announced on selection Sunday after conference championship
+    weekend. Games appear here the morning after CFBD lists them, once the 5 AM update has predicted them.</p>
+</div>
+{%- else %}
+
+<h2 class="section-title">College Football Playoff</h2>
+<div class="bracket{{ ' bracket-4' if season < 2024 }}">
+  {%- for i in range(4) if slots[i] %}
+  <section class="bracket-round" aria-label="{{ round_names[i] }}">
+    <h3 class="bracket-round-title">{{ round_names[i] }}</h3>
+    <div class="bracket-games">
+      {%- for g in rounds[i] %}
+        {%- set where = bowl_name(g.game_notes) %}
+        {#- first round = on campus: "at Oregon"; later rounds = the bowl that hosts it -#}
+        {{ game_card(g, ('at ' ~ g.home) if i == 0 else (where if where != round_names[i] else round_names[i])) }}
+      {%- endfor %}
+      {%- for _ in range(slots[i] - rounds[i]|length) %}{{ tbd_card(round_names[i]) }}{% endfor %}
+    </div>
+  </section>
+  {%- endfor %}
+</div>
+
+<h2 class="section-title">Bowl games <span class="muted small">· {{ bowls|length }}</span></h2>
+{%- if bowls %}
+<div class="bowl-grid">
+  {%- for g in bowls %}{{ game_card(g, bowl_name(g.game_notes)) }}{% endfor %}
+</div>
+{%- else %}
+<p class="muted">No other bowl games with predictions yet.</p>
+{%- endif %}
+{%- endif %}
+
+<div class="legend">
+  <p class="muted small">
+    Picks follow the same rule as Our Lines: <span class="tier tier-play">Play</span> {{ '%g'|format(rules.play_gap) }}+ points off
+    the current line with the market not moving against us, <span class="tier tier-caution">Caution</span> {{ '%g'|format(rules.play_gap) }}+
+    apart but the line has moved the other way, <span class="tier tier-pass">Pass</span> under {{ '%g'|format(rules.play_gap) }}.
+    Finished games show the pick recorded before kickoff, graded with units; a Pass shows whether our lean was right.
+  </p>
+  <p class="muted small">
+    <strong>Bowls are harder.</strong> Opt-outs, coaching changes and long layoffs aren't in the model. In the 2018–25
+    backtest our bowl lines missed the closing line by more than in late regular-season weeks (+0.9 points), the line
+    moved more than twice as far from open to close, and gaps still 3+ at the close went 47.3% (n = 131). Check news
+    before betting a bowl. Bowls are kept out of the main Results record (they have their own row there); playoff games count.
+  </p>
+</div>
+{% endblock %}

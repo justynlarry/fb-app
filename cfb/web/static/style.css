@@ -1620,3 +1620,51 @@ body.login-page { background: #1d3a27; }
   --rank-text: #0f1712;
 }
 :root[data-theme="dark"] .scores-wrap { --row-rgb: 22 33 26; }
+
+/* ---------- Bowls & Playoff page (2026-12-02): bowls.html ----------
+   CFP rounds as columns (cards spread out vertically so later rounds sit between the games that feed them), bowls as a
+   card grid.  Pick tiers use the predictions page's left edge: blue Play, amber Caution; favourites a gold edge. */
+.bracket { display: grid; grid-template-columns: repeat(4, minmax(15rem, 1fr)); gap: 0.9rem; align-items: stretch; }
+.bracket.bracket-4 { grid-template-columns: repeat(2, minmax(15rem, 22rem)); }
+.bracket-round { display: flex; flex-direction: column; min-width: 0; }
+.bracket-round-title { margin: 0 0 0.5rem; font-size: 0.78rem; font-weight: 700; text-transform: uppercase;
+  letter-spacing: 0.06em; color: var(--muted); }
+.bracket-games { display: flex; flex-direction: column; justify-content: space-around; gap: 0.75rem; flex: 1; }
+.bowl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(17.5rem, 1fr)); gap: 0.75rem; }
+.bowl-card {
+  background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+  padding: 0.6rem 0.75rem 0.65rem; box-shadow: inset 4px 0 0 transparent;
+  display: flex; flex-direction: column; gap: 0.3rem; min-width: 0;
+}
+.bowl-card.pick-play { box-shadow: inset 4px 0 0 var(--pick); background: var(--pick-bg); }
+.bowl-card.pick-caution { box-shadow: inset 4px 0 0 var(--caution); }
+.bowl-card.fav { border-color: var(--fav); }
+.bowl-card.bc-tbd { border-style: dashed; background: transparent; }
+.bc-head { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; flex-wrap: wrap;
+  margin-bottom: 0.15rem; }
+.bc-title { font-weight: 700; font-size: 0.88rem; color: var(--text); text-decoration: none; }
+a.bc-title:hover { text-decoration: underline; }
+.bc-when { font-size: 0.78rem; color: var(--muted); white-space: nowrap; }
+.bc-team { display: flex; align-items: center; gap: 0.5rem; min-height: 1.6rem; }
+.bc-team .logo { width: 22px; height: 22px; }
+.bc-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bc-name .team-link { color: var(--text); text-decoration: none; }
+.bc-name .team-link:hover { text-decoration: underline; }
+.bc-score { font-weight: 700; font-variant-numeric: tabular-nums; }
+.bc-team.winner .bc-name, .bc-team.winner .bc-score { font-weight: 700; color: var(--winner); }
+.bc-numbers { display: grid; grid-template-columns: 1fr 1fr; gap: 0.1rem 0.75rem; margin: 0.25rem 0 0;
+  padding-top: 0.35rem; border-top: 1px solid var(--border); font-size: 0.82rem; }
+.bc-numbers div { display: flex; justify-content: space-between; gap: 0.4rem; min-width: 0; }
+.bc-numbers dt { color: var(--muted); white-space: nowrap; }
+.bc-numbers dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bc-pick { font-size: 0.85rem; display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem; }
+.bowl-card.pick-play .bc-pick strong { color: var(--pick); }
+.bowls-empty p { margin: 0.25rem 0; }
+@media (max-width: 1100px) {
+  .bracket { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+  .bracket, .bracket.bracket-4 { grid-template-columns: minmax(0, 1fr); }
+  .bc-numbers { grid-template-columns: minmax(0, 1fr); }
+}
