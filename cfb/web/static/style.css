@@ -1552,15 +1552,15 @@ body.login-page::before {
    Decoration only, and only on the dark surfaces (header, page-title band): gold text on white would need a dark
    brown that looks like the Caution tier, and the favourites star already owns gold on light backgrounds.
    Red stays the "live" colour (live dot, clock, errors); blue stays our pick. */
-:root { --gold: #f2b84b; --sunset: #f07f3c; }
+:root { --gold: #f2b84b; --sunset: #f07f3c; --nav-green: #4fca73; }   /* nav-green: grass, 8.6:1 on the header */
 .site-header {
   border-bottom: 2px solid transparent;
   border-image: linear-gradient(90deg, transparent 0%, var(--gold) 25%, var(--sunset) 70%, transparent 100%) 1;
 }
 .brand { color: var(--gold); }                                   /* 9.8:1 on the header */
-.site-header nav a.active { border-bottom-color: var(--gold); }
+.site-header nav a.active { border-bottom-color: var(--nav-green); }    /* user 2026-12-02: green, not gold */
 .team-search input:focus, .menu-toggle:focus-visible, .tz-picker select:focus-visible { outline-color: var(--gold); }
-@media (max-width: 1024px) { .site-menu nav a.active { border-left-color: var(--gold); } }
+@media (max-width: 1024px) { .site-menu nav a.active { border-left-color: var(--nav-green); } }
 /* Title band: a low sun glow top right and a gold edge along the bottom (::after sits over the picture, under the text;
    the glow is faint enough that white text stays 7:1+ and the muted line 5:1+ at its brightest point). */
 .page-head-row::after, .page-head::after {
@@ -1568,4 +1568,14 @@ body.login-page::before {
   background:
     radial-gradient(ellipse 55% 140% at 92% -30%, rgb(242 184 75 / 0.22), transparent 70%),
     linear-gradient(90deg, var(--gold), var(--sunset)) bottom / 100% 3px no-repeat;
+}
+
+/* ---------- Taller header (2026-12-02, user): more padding, a slightly larger logo and site name ---------- */
+.site-header { padding: 1.1rem 1.25rem; }
+.brand { font-size: 1.12rem; }
+.brand-logo { width: 40px; height: 40px; border-radius: 8px; }
+@media (max-width: 1024px) {
+  .site-header { padding: 0.9rem 1rem; }
+  .brand-logo { width: 36px; height: 36px; }
+  .site-menu { margin-bottom: -0.9rem; }      /* the open menu still runs to the header's bottom edge */
 }
