@@ -550,6 +550,8 @@ SELECT g.id AS game_id,
        h.conference AS home_conference,
        g.start_time,
        g.start_time_tbd,
+       g.notes AS game_notes,
+       g.is_cfp,
        p.spread AS model_spread,
        p.total AS model_total,
        (p.away_points + COALESCE(adj.away_adj, 0))
@@ -2180,6 +2182,29 @@ def make_week_nav(games, weeks, current, season, week, season_type):
     }
 
 
+def add_college_picks(request, games, rules):
+    """Local kickoff, Power 4 flags and the pick for each PREDICTIONS_SQL row (predictions and bowls pages)."""
+    for g in games:
+        g["local_start"] = g["start_time"].astimezone(viewer_tz(request))
+        g["away_p4"] = is_p4(g["away_conference"], g["away"])
+        g["home_p4"] = is_p4(g["home_conference"], g["home"])
+        if g["started"] and g["rec_tier"] is not None:
+            g["pick"] = recorded_pick(g)    # what we actually picked before kickoff
+        else:
+            g["pick"] = make_pick(g, rules)        # same rule the worker uses to record picks
+
+
+CFP_ROUNDS = ["First Round", "Quarterfinal", "Semifinal", "National Championship"]
+
+
+def cfp_round(notes):
+    """Which CFP round (0-3) a game is, from CFBD's notes; None if the name isn't there."""
+    for i, name in enumerate(CFP_ROUNDS):
+        if name.lower() in (notes or "").lower():
+            return i
+    return None
+
+
 @app.get("/predictions")
 def predictions_page(request: Request, season: int | None = None, week: int | None = None,
                      season_type: str = "regular", league: str = "cfb"):
@@ -2199,14 +2224,7 @@ def predictions_page(request: Request, season: int | None = None, week: int | No
                                {"league": "cfb"}).fetchone()
     week_nav = make_week_nav(games, weeks, current, season, week, season_type)
     pick_rates = {r["tier"]: r for r in rates}      # e.g. {"play": {...}, "pass": {...}}
-    for g in games:
-        g["local_start"] = g["start_time"].astimezone(viewer_tz(request))
-        g["away_p4"] = is_p4(g["away_conference"], g["away"])
-        g["home_p4"] = is_p4(g["home_conference"], g["home"])
-        if g["started"] and g["rec_tier"] is not None:
-            g["pick"] = recorded_pick(g)    # what we actually picked before kickoff
-        else:
-            g["pick"] = make_pick(g, rules)        # same rule the worker uses to record picks
+    add_college_picks(request, games, rules)
     return templates.TemplateResponse(
         request,
         "predictions.html",
@@ -2242,6 +2260,35 @@ def nfl_predictions_page(request, season, week, season_type):
          "bettable_books": rules["bettable_books"], "rules": rules,
          "pick_rates": {r["tier"]: r for r in rates},
          "week_nav": make_week_nav(games, weeks, current, season, week, season_type)},
+    )
+
+
+@app.get("/bowls")
+def bowls_page(request: Request, season: int | None = None):
+    """CFP bracket and bowl games with our lines and picks (college). ?season=2027 for another season."""
+    if season is None:
+        today = datetime.now()
+        season = today.year if today.month >= 8 else today.year - 1    # January bowls belong to last fall
+    rules = app_settings.get_all()
+    params = {"version": MODEL_VERSION, "season": season, "week": 1, "season_type": "postseason"}
+    with connect() as conn:
+        conn.row_factory = dict_row
+        games = conn.execute(PREDICTIONS_SQL, params).fetchall()
+        rates = conn.execute(PICK_RATES_SQL, {"version": MODEL_VERSION, **rules}).fetchall()
+    add_college_picks(request, games, rules)
+    rounds = [[], [], [], []]
+    bowls = []
+    for g in games:
+        r = cfp_round(g["game_notes"]) if g["is_cfp"] else None
+        if r is None:
+            bowls.append(g)
+        else:
+            rounds[r].append(g)
+    return templates.TemplateResponse(
+        request,
+        "bowls.html",
+        {"season": season, "rounds": rounds, "bowls": bowls, "version": MODEL_VERSION,
+         "pick_rates": {r["tier"]: r for r in rates}, "rules": rules, "active": "predictions"},
     )
 
 

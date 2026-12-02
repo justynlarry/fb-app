@@ -238,6 +238,14 @@ Store times in UTC; display in the user's local time zone (`TZ` in `.env`).
    finished run in 24 h failed or hung `alerts.HUNG_HOURS`+ (recovered failures don't count, like the digest), and
    `backup_problem()` (alerts' newest-dump age/size rules; ./backups mounted read-only into the app too). ~1 ms.
 
+21. **Bowls & Playoff page + green header (2026-12-02; Claude keyed the Python/SQL at the user's request, rule unchanged):**
+   `/bowls[?season=]` (`bowls.html`): CFP bracket (rounds from `cfp_round(notes)`, `CFP_ROUNDS`; dashed TBD slots, 4/4/2/1
+   from 2024, 2/1 before) + bowl card grid. Rows = `PREDICTIONS_SQL` (now also `game_notes`, `is_cfp`) for week 1
+   postseason (CFBD files every postseason game as week 1), live predictions only, so past seasons are empty.
+   `add_college_picks()` is shared with `predictions_page` (one place for "the pick shown is the pick recorded").
+   Linked from Our Lines (college). **Trial:** header `#1d3a27` (dark `#132a1b`), dark mode tinted green (block at the end
+   of style.css). **Scores card:** the pitch picture behind the rows is gone (user); it stays on the page-title band.
+
 ## Model
 
 - **Goal: our own independent line, not a copy of the market.** Market lines (CFBD `lines`,
