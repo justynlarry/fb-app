@@ -430,3 +430,15 @@
           {%- endif %}
         </td>
 {%- endmacro -%}
+
+{#- Seconds as M:SS (possession time), or – when unknown -#}
+{%- macro clock_text(seconds) -%}
+  {%- if seconds is none -%}–{%- else -%}{%- set s = seconds|float|round|int -%}{{ s // 60 }}:{{ '%02d'|format(s % 60) }}{%- endif -%}
+{%- endmacro -%}
+
+{#- Yards to goal as a field spot: 73 -> "own 27", 40 -> "opp 40" -#}
+{%- macro yard_text(ytg) -%}
+  {%- if ytg is none -%}–{%- else -%}{%- set y = ytg|float|round|int -%}
+    {%- if y > 50 -%}own {{ 100 - y }}{%- elif y == 50 -%}50{%- else -%}opp {{ y }}{%- endif -%}
+  {%- endif -%}
+{%- endmacro -%}

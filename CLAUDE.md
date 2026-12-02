@@ -128,7 +128,9 @@ Store times in UTC; display in the user's local time zone (`TZ` in `.env`).
    caches `/static/` for 4 h, including a 404 (the logo showed as a broken image until `?v=` was added).
    **Scores card background (2026-11-30):** `lokis-pitch-landscape.webp` (pitch only, rotated; `scripts/make-pitch-bg.sh`,
    ImageMagick) as `.scores-wrap::before`, darkened/blurred, rows rgba; tune the custom properties at the top of that CSS
-   block. Inside the card light-mode `--muted` is `#454b59` (contrast 4.5:1+ over the see-through rows).
+   block. Inside the card light-mode `--muted` is `#454b59` (contrast 4.5:1+ over the see-through rows). **More prominent (2026-12-01, user):** filter brightness 0.8 / saturate 0.85 / blur 1.5px, rows 0.80
+   (dark 0.86), hover 0.72 (dark 0.84); worst-case muted text over the picture's lightest and darkest pixels ≥ 4.7:1
+   (checked with ImageMagick samples); `--pitch-under` #2f693a.
 10. **Cosmetics + Power 4 (2026-12-01; user typed the Python/SQL, Claude fixed it when checking and typed the
    `tier_table` removal and bets `TemplateResponse` keys at the user's request, rule unchanged):** day bars green on
    predictions (`.predictions` vars), navy on scores (`.scores-wrap --day-rgb/--day-text`). Phone cards (≤900 px):
@@ -139,6 +141,25 @@ Store times in UTC; display in the user's local time zone (`TZ` in `.env`).
    (`team_cell(p4=)`) and filter bar (`static/predictions-filter.js`, rows `data-p4` = 0/1/2). My bets week picker
    (`BET_WEEKS_SQL`, `?league=&season=&week=`, college and NFL weeks listed apart; cards follow the week). Scores: the
    viewer's own bets under each game (`SCORE_BETS_SQL`, `add_my_bets` in both `scores_page` and `scores_rows`).
+11. **Drive stats on pages (2026-12-01; Claude keyed all of it, Python/SQL included, at the user's request, rule
+   unchanged):** team page (college): "Drives" cards (possession, defense time, last-3 possession, turnover margin with
+   points off them, three-and-outs, opponents' start) via `drive_summary()` + a Drives column (CTE `drv` in `TEAM_GAMES_SQL`,
+   filtered by `game_id = ANY(ARRAY(...))`: a plain or LATERAL join to the view read every drive, +1.8 s). Overrides (college): collapsible "Drive form" panel, one card per game this
+   week, each team season vs last 3 (`DRIVE_FORM_SQL`, own connection/try), "Possession swing" when last-3 possession
+   differs from the season by 3+ min. Macros `clock_text`, `yard_text` in `_macros.html`. `043_drive_views_speed.sql`
+   (applied live): same views rewritten so a `game_id` filter reaches the drives index (1–3 ms per game instead of
+   0.3–0.9 s); identical rows except one junk 2016 game (tie in `drive_number`, now broken by `id`). Display only.
+   **Card charts (same day, user's design):** faint SVG charts behind team-page cards (`team_charts()` /
+   `chart_points()` in main.py, macros `chart_line` / `chart_bars` / `chart_record` in team.html, CSS "Team page card
+   charts"): possession per game (centred on 30:00), running turnover margin (centred on 0), three-and-outs bars, and a
+   W/L strip on Record (both leagues). 3+ games only; every point has a hover tooltip. Green / red (user's request)
+   = chart-only `--chart-good` / `--chart-bad` (light #11683f / #ef6a3a, dark #5ee09a / #ff6b5b; colour-blind ΔE ≥ 11),
+   not the site's `--toward` / `--against` (ΔE 0.9 for deuteranopes in light mode); W/L also by shape (filled / ring).
+   Dots: possession 30+ min, turnover margin ahead/behind, bars: forced more three-and-outs than we had.
+   The three drive cards draw their chart under the text (`.chart-below`, taller card, full strength); only the
+   Record strip sits behind its card's text. Possession card:
+   offense and defense side by side, same size, each with last 3. Average miss card explains itself, "too few games
+   to judge" under 10.
 7. **Team history page (2026-11-26, Claude typed the Python/SQL at the user's request, rule unchanged):** `/team?league=&name=
    [&season=]` (`TEAM_GAMES_SQL`, `TEAM_SEASONS_SQL`, `add_team_side`, `team_summary`, `team.html`); every `team_cell`
    name links there (`team_href`). Our line = live prediction if any, else the current version's backtest replay (tagged

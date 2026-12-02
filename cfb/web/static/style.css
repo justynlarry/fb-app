@@ -241,14 +241,14 @@ tbody tr:last-child td { border-bottom: none; }
    stay crisp. No opacity on the table, rows or card. Image: scripts/make-pitch-bg.sh.
    Tune here: --pitch-filter and the *-a alphas. The *-rgb values are this theme's row colours. */
 .scores-wrap {
-  --pitch-filter: brightness(0.55) saturate(0.6) blur(2px);
-  --pitch-under: #28472e;            /* ≈ the darkened pitch: fills blur edges and scrolled-off areas */
+  --pitch-filter: brightness(0.8) saturate(0.85) blur(1.5px);   /* 2026-12-01: was 0.55 / 0.6 / 2px (user: more prominent) */
+  --pitch-under: #2f693a;            /* ≈ the filtered pitch (image average × the filter): fills blur edges and scrolled-off areas */
   --row-rgb: 255 255 255;            /* --surface */
   --day-rgb: 30 58 110;              /* navy day bars (2026-12-01); white text: 11:1 */
   --day-text: #ffffff;
   --live-rgb: 251 234 234;           /* --accent-soft */
-  --row-a: 0.92;
-  --row-hover-a: 0.80;
+  --row-a: 0.80;                     /* worst-case muted text over the picture 5.8:1 (was 0.92) */
+  --row-hover-a: 0.72;               /* 4.8:1 */
   --day-a: 0.95;
   --head-a: 0.97;
   --muted: #454b59;                  /* 4.5:1+ over the see-through rows (#6b7280 drops to 3.1) */
@@ -262,7 +262,9 @@ tbody tr:last-child td { border-bottom: none; }
     --day-rgb: 36 59 99;             /* navy, a little lighter than the dark rows; text 9:1 */
     --day-text: #e7e9ee;
     --live-rgb: 42 23 22;
-    --muted: #9aa1ad;                /* unchanged: 5.6:1 at worst */
+    --muted: #9aa1ad;                /* 4.9:1 at worst over the picture with the rows below */
+    --row-a: 0.86;                   /* dark rows let less through: at 0.80 muted text fell to 4.3:1 */
+    --row-hover-a: 0.84;             /* 4.7:1 */
   }
 }
 /* inset 0, not a bleed: on desktop the card scrolls sideways when the table is wider than the
@@ -1112,3 +1114,62 @@ a.team-link:hover, a.team-link:focus-visible { text-decoration: underline; }
 .avail-team { margin: 0.2rem 0; font-size: 0.8rem; color: var(--muted); }
 .avail-list { margin: 0 0 0.3rem; padding-left: 1.1rem; }
 .avail-list strong { font-variant-numeric: tabular-nums; }
+
+/* Drive stats: team page cards/column and the college "Drive form" panel on /overrides */
+.drive-cards { margin-top: -0.25rem; }
+.history td.h-drives { font-variant-numeric: tabular-nums; min-width: 9rem; }
+.drive-form { width: 100%; max-width: 24rem; border-collapse: collapse; font-size: 0.85rem; font-variant-numeric: tabular-nums; }
+.drive-form th, .drive-form td { padding: 0.15rem 0.4rem; border-bottom: 1px solid var(--border); text-align: right; }
+.drive-form thead th { font-weight: 600; color: var(--muted); font-size: 0.75rem; }
+.drive-form tbody th { text-align: left; font-weight: 500; }
+.drive-trend { margin: 0.3rem 0 0; color: var(--caution); font-weight: 600; }
+
+/* Team page card charts: a faint chart behind the card's numbers (macros chart_line / chart_bars / chart_record in
+   team.html).  The text sits above it and lets the pointer through, so every point's tooltip works over the text. */
+.card.has-chart { position: relative; overflow: hidden; }
+.card.has-chart > :not(.card-chart) { position: relative; z-index: 1; pointer-events: none; }
+.card-chart { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 58%; z-index: 0; overflow: visible; }
+.card-chart .chart-mid { stroke: var(--border); stroke-width: 1px; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; }
+.card-chart .chart-line { fill: none; stroke: var(--muted); stroke-opacity: 0.45; stroke-width: 2px;
+  stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.card-chart .chart-dot { stroke: var(--muted); stroke-opacity: 0.6; stroke-width: 5px; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.card-chart .chart-bar { stroke: var(--muted); stroke-opacity: 0.35; stroke-width: 7px; stroke-linecap: butt; vector-effect: non-scaling-stroke; }
+.card-chart .chart-latest { stroke: var(--text); stroke-opacity: 0.85; }
+.card-chart .chart-dot.chart-latest { stroke-width: 8px; }
+.card-chart .chart-hit { stroke: transparent; stroke-width: 16px; vector-effect: non-scaling-stroke; pointer-events: stroke; }
+.card-chart g:hover .chart-dot, .card-chart g:hover .chart-bar { stroke: var(--text); stroke-opacity: 1; }
+.card-strip { height: 1.1rem; bottom: 0.45rem; left: auto; right: 0.6rem; width: 55%; }
+.card-strip .chart-hit-area { fill: transparent; }
+.card-chart .chart-dot.tone-good, .card-chart .chart-bar.tone-good { stroke: var(--chart-good); stroke-opacity: 0.75; }
+.card-chart .chart-dot.tone-bad, .card-chart .chart-bar.tone-bad { stroke: var(--chart-bad); stroke-opacity: 0.75; }
+.card-chart .chart-bar.tone-good, .card-chart .chart-bar.tone-bad { stroke-opacity: 0.5; }
+.card-chart .chart-latest.tone-good, .card-chart .chart-latest.tone-bad { stroke-opacity: 1; }
+.card-chart g:hover .tone-good { stroke: var(--chart-good); }
+.card-chart g:hover .tone-bad { stroke: var(--chart-bad); }
+.card-strip .strip-win { fill: var(--chart-good); fill-opacity: 0.85; }
+.card-strip .strip-loss { fill: none; stroke: var(--chart-bad); stroke-opacity: 0.9; stroke-width: 1.4; }
+.key-good { color: var(--chart-good); }
+.key-bad { color: var(--chart-bad); }
+.card-strip .strip-tie { stroke: var(--text); stroke-opacity: 0.55; stroke-width: 1.5; }
+.card-strip g:hover circle { fill-opacity: 1; stroke-opacity: 1; }
+/* Chart green / red: checked for colour-blind separation (OKLab ΔE, Machado 2009): light deutan 25 / protan 12,
+   dark deutan 11 / protan 24 (the site's --toward / --against are 0.9 apart for deuteranopes in light mode). */
+:root { --chart-good: #11683f; --chart-bad: #ef6a3a; }
+@media (prefers-color-scheme: dark) { :root { --chart-good: #5ee09a; --chart-bad: #ff6b5b; } }
+.card-label-note { text-transform: none; letter-spacing: 0; font-weight: 500; }
+.split-values { display: grid; grid-template-columns: 1fr 1fr; gap: 0 1rem; }
+.split-label { font-size: 0.75rem; color: var(--muted); margin-top: 0.2rem; }
+.chart-key { margin-top: 0.15rem; }
+@media (min-width: 40rem) { .drive-cards .possession-card { grid-column: span 2; } }
+
+/* Possession, turnovers and three-and-outs: the chart sits under the text (not behind it), at the bottom of a taller
+   card, so it can be drawn at full strength.  Cards in a row stretch to the same height; margin-top: auto lines the
+   charts up along the bottom. */
+.card.chart-below { display: flex; flex-direction: column; }
+.card.chart-below > :not(.card-chart) { pointer-events: auto; }
+.card.chart-below .card-chart { position: static; display: block; height: 4.5rem; margin-top: auto; padding-top: 0.6rem; }
+.card.chart-below .chart-line { stroke-opacity: 0.8; }
+.card.chart-below .chart-dot { stroke-opacity: 0.9; }
+.card.chart-below .chart-bar { stroke-opacity: 0.6; }
+.card.chart-below .chart-dot.tone-good, .card.chart-below .chart-dot.tone-bad { stroke-opacity: 1; }
+.card.chart-below .chart-bar.tone-good, .card.chart-below .chart-bar.tone-bad { stroke-opacity: 0.85; }

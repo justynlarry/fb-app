@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import team_href, team_num %}
+{% from "_macros.html" import team_href, team_num, clock_text, yard_text %}
 {% block title %}{{ team.school }}{% endblock %}
 {% block body_class %}wide{% endblock %}
 
@@ -12,6 +12,53 @@
 {%- endmacro -%}
 
 {%- macro record(w, l, p=0) -%}{{ w }}–{{ l }}{% if p %}–{{ p }}{% endif %}{%- endmacro -%}
+
+{#- Small charts drawn behind a card (points from main.py chart_points: a 100 x 30 box, y 27 = low, 3 = high).
+    Decorative behind the numbers; each point has a hover tooltip, and the games table below has every value.
+    The box stretches with the card (preserveAspectRatio none), so strokes use non-scaling-stroke and dots are
+    zero-length round-capped lines: they stay round at any card width. -#}
+{%- macro chart_line(points, midline) -%}
+  {%- if points %}
+  <svg class="card-chart" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true">
+    {%- if midline %}<line class="chart-mid" x1="0" y1="15" x2="100" y2="15"/>{% endif %}
+    <polyline class="chart-line" points="{% for p in points %}{{ p.x }},{{ p.y }} {% endfor %}"/>
+    {%- for p in points %}
+    <g><title>{{ p.label }}</title>
+      <line class="chart-hit" x1="{{ p.x }}" y1="0" x2="{{ p.x }}" y2="30"/>
+      <line class="chart-dot {{ 'tone-' ~ p.tone if p.tone }} {{ 'chart-latest' if loop.last }}" x1="{{ p.x }}" y1="{{ p.y }}" x2="{{ p.x }}" y2="{{ p.y }}"/>
+    </g>
+    {%- endfor %}
+  </svg>
+  {%- endif %}
+{%- endmacro -%}
+{%- macro chart_bars(points) -%}
+  {%- if points %}
+  <svg class="card-chart" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true">
+    {%- for p in points %}
+    <g><title>{{ p.label }}</title>
+      <line class="chart-hit" x1="{{ p.x }}" y1="0" x2="{{ p.x }}" y2="30"/>
+      <line class="chart-bar {{ 'tone-' ~ p.tone if p.tone }} {{ 'chart-latest' if loop.last }}" x1="{{ p.x }}" y1="27" x2="{{ p.x }}" y2="{{ [p.y, 26]|min }}"/>
+    </g>
+    {%- endfor %}
+  </svg>
+  {%- endif %}
+{%- endmacro -%}
+{#- W/L strip: green filled dot = win, red ring = loss, dash = tie (shape repeats what the color says) -#}
+{%- macro chart_record(results) -%}
+  {%- if results %}
+  <svg class="card-chart card-strip" viewBox="0 0 {{ results|length * 10 }} 10" preserveAspectRatio="xMinYMax meet" aria-hidden="true">
+    {%- for r in results %}
+    {%- set cx = loop.index0 * 10 + 5 %}
+    <g><title>{{ r.label }}</title>
+      <rect class="chart-hit-area" x="{{ cx - 5 }}" y="0" width="10" height="10"/>
+      {%- if r.result == 'W' %}<circle class="strip-win" cx="{{ cx }}" cy="5" r="3.2"/>
+      {%- elif r.result == 'L' %}<circle class="strip-loss" cx="{{ cx }}" cy="5" r="2.6"/>
+      {%- else %}<line class="strip-tie" x1="{{ cx - 3 }}" y1="5" x2="{{ cx + 3 }}" y2="5"/>{% endif %}
+    </g>
+    {%- endfor %}
+  </svg>
+  {%- endif %}
+{%- endmacro -%}
 
 {% block content %}
 {%- set is_nfl = league == 'nfl' %}
@@ -44,10 +91,11 @@
 
 {%- if games %}
 <div class="cards">
-  <div class="card">
+  <div class="card {{ 'has-chart' if charts.record }}">
+    {{ chart_record(charts.record) }}
     <div class="card-label">Record</div>
     <div class="card-value">{{ record(s.wins, s.losses, s.ties) }}</div>
-    <div class="card-sub">games played</div>
+    <div class="card-sub">games played{% if charts.record %} · <span class="key-good">●</span> win <span class="key-bad">○</span> loss{% endif %}</div>
   </div>
   <div class="card">
     <div class="card-label">Against the spread</div>
@@ -62,9 +110,48 @@
   <div class="card">
     <div class="card-label">Average miss</div>
     <div class="card-value">{% if s.our_miss is not none %}{{ '%.1f'|format(s.our_miss) }}{% else %}–{% endif %}</div>
-    <div class="card-sub">{% if s.market_miss is not none %}market {{ '%.1f'|format(s.market_miss) }} · {{ s.compared }} games{% else %}no games to compare{% endif %}</div>
+    <div class="card-sub">how far our line was from the final margin (lower is better)
+      {%- if s.market_miss is not none %} · market {{ '%.1f'|format(s.market_miss) }} · {{ s.compared }} game{{ 's' if s.compared != 1 }}
+        {%- if s.compared < 10 %} · too few games to judge{% endif %}
+      {%- else %} · no games to compare{% endif %}</div>
   </div>
 </div>
+{%- if not is_nfl and s.drive_games %}
+{#- Drive stats (view team_game_drives, CFBD /drives): display only, not a model input -#}
+<div class="cards drive-cards">
+  <div class="card possession-card {{ 'has-chart chart-below' if charts.possession }}">
+    <div class="card-label">Time of possession <span class="card-label-note">(avg per game)</span></div>
+    <div class="split-values">
+      <div>
+        <div class="split-label">Offense</div>
+        <div class="card-value">{{ clock_text(s.possession) }}</div>
+        {%- if s.possession_last3 is not none %}<div class="card-sub">last 3: {{ clock_text(s.possession_last3) }}</div>{% endif %}
+      </div>
+      <div>
+        <div class="split-label">Defense on the field</div>
+        <div class="card-value">{{ clock_text(s.defense_time) }}</div>
+        {%- if s.defense_last3 is not none %}<div class="card-sub">last 3: {{ clock_text(s.defense_last3) }}</div>{% endif %}
+      </div>
+    </div>
+    {%- if charts.possession %}<div class="card-sub chart-key">line: offense each game, middle = 30:00 · <span class="key-good">●</span> 30+ min <span class="key-bad">●</span> less</div>{% endif %}
+    {{ chart_line(charts.possession, true) }}
+  </div>
+  <div class="card {{ 'has-chart chart-below' if charts.turnovers }}">
+    <div class="card-label">Turnovers</div>
+    <div class="card-value">{{ '%+d'|format(s.takeaways - s.giveaways) }}</div>
+    <div class="card-sub">{{ s.giveaways }} given, {{ s.takeaways }} taken · points off them: {{ s.pts_off_ga }} allowed, {{ s.pts_off_ta }} scored
+      {%- if charts.turnovers %} · line: running margin, middle = 0 (<span class="key-good">●</span> ahead <span class="key-bad">●</span> behind){% endif %}</div>
+    {{ chart_line(charts.turnovers, true) }}
+  </div>
+  <div class="card {{ 'has-chart chart-below' if charts.three_and_outs }}">
+    <div class="card-label">Three-and-outs</div>
+    <div class="card-value">{{ '%.1f'|format(s.tao) }}</div>
+    <div class="card-sub">per game · forced {{ '%.1f'|format(s.forced_tao) }} · opponents start at {{ yard_text(s.opp_start) }}
+      {%- if charts.three_and_outs %} · bars: each game (<span class="key-good">■</span> forced more than we had <span class="key-bad">■</span> fewer){% endif %}</div>
+    {{ chart_bars(charts.three_and_outs) }}
+  </div>
+</div>
+{%- endif %}
 <p class="muted small team-note">
   {%- if s.backtest_games and s.live_games -%}
     {{ s.live_games }} of our lines were made before kickoff (live); {{ s.backtest_games }} are backtest replays.
@@ -77,6 +164,7 @@
   {%- if not is_nfl and season == 2020 %} 2020 (COVID) is left out of the backtest's judging.{% endif %}
   {%- if is_nfl and season == 2020 %} 2020 had no crowds (home field ≈ 0).{% endif %}
   {%- if not is_nfl %} Only games involving an FBS team are stored.{% endif %}
+  {%- if not is_nfl and s.drive_games and s.timed_games < s.drive_games %} Possession times leave out {{ s.drive_games - s.timed_games }} game{{ 's' if s.drive_games - s.timed_games != 1 }} whose drive times don't add up to a full game.{% endif %}
 </p>
 {%- endif %}
 
@@ -92,6 +180,7 @@
         <th>Miss: ours / market</th>
         <th>O/U: market · ours</th>
         <th>Final total</th>
+        {%- if not is_nfl %}<th>Drives</th>{% endif %}
         <th>Our picks</th>
       </tr>
     </thead>
@@ -167,6 +256,15 @@
             {%- endif -%}
           {%- else -%}<span class="muted">–</span>{%- endif -%}
         </td>
+        {%- if not is_nfl %}
+        <td class="h-drives" data-label="Drives">
+          {%- if g.dr_tao is not none -%}
+            {%- if g.dr_time_ok -%}<strong>{{ clock_text(g.dr_possession_s) }}</strong> <span class="muted small">possession</span>
+            {%- else -%}<span class="muted small" title="CFBD's drive times for this game don't add up to a full game">possession –</span>{%- endif %}
+            <div class="muted small">3&amp;O {{ g.dr_tao }} · giveaways {{ g.dr_giveaways }}{% if g.dr_pts_off_ga %} ({{ g.dr_pts_off_ga }} pts){% endif %} · takeaways {{ g.dr_takeaways }}</div>
+          {%- else -%}<span class="muted">–</span>{%- endif -%}
+        </td>
+        {%- endif %}
         <td class="h-picks" data-label="Our picks">
           {%- if g.tier -%}
             {#- A pick saved before kickoff (live, 2026 on): its official result -#}
@@ -190,7 +288,7 @@
         </td>
       </tr>
       {%- else %}
-      <tr><td colspan="9" class="empty">No games stored for {{ team.school }}{{ ' in ' ~ season if season }}.</td></tr>
+      <tr><td colspan="{{ 9 if is_nfl else 10 }}" class="empty">No games stored for {{ team.school }}{{ ' in ' ~ season if season }}.</td></tr>
       {%- endfor %}
     </tbody>
   </table>
@@ -201,7 +299,10 @@
   {{ team.school }} cover it. "Miss" = how far each line was from the final margin (green when ours was closer). "Final total" = points scored, and how far over or under the closing total.
   {% if is_nfl %}The NFL open is the books' median from Monday 6 AM of game week (Nov 17, 2026 on); earlier closes are nflverse's line.
   {% else %}The open is Bovada's opener (2019 on); the close is the average of the stored books, or our odds feed's median from Nov 2026.{% endif %}
-  "Our picks" shows the pick saved before kickoff with its official result (2026 on); for other games, which side our
+  {% if not is_nfl %}"Drives" = {{ team.school }}'s time of possession, three-and-outs (punt after 3 or fewer plays), giveaways
+  (with the points the other team scored on the play or its next drive) and takeaways, from CFBD's drive data; shown
+  for reference, not used by the model.
+  {% endif %}"Our picks" shows the pick saved before kickoff with its official result (2026 on); for other games, which side our
   line was on against the close and whether it won (not a bet).
 </p>
 

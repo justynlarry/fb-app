@@ -575,6 +575,11 @@ market AS (
     FROM lines l
     JOIN tg ON tg.id = l.game_id
     GROUP BY l.game_id
+),
+drv AS (                -- college drive stats for these games (view team_game_drives); the ANY(ARRAY(...))
+    SELECT d.*          -- filter lets the view use the drives index (a plain join read every drive: +1.8 s)
+    FROM team_game_drives d
+    WHERE d.game_id = ANY(ARRAY(SELECT id FROM tg))
 )
 SELECT tg.id AS game_id, tg.season, tg.week, tg.season_type, tg.start_time, tg.start_time_tbd,
        tg.neutral_site, tg.completed,
@@ -589,9 +594,16 @@ SELECT tg.id AS game_id, tg.season, tg.week, tg.season_type, tg.start_time, tg.s
        COALESCE(m.open_total, op.total) AS open_total,
        p.spread AS our_spread, p.total AS our_total, p.model_version, p.is_backtest,
        r.tier, r.side, r.bet_spread, r.spread_outcome, r.spread_units,
-       r.total_side, r.bet_total, r.total_outcome, r.total_units
+       r.total_side, r.bet_total, r.total_outcome, r.total_units,
+       dr.time_ok AS dr_time_ok, dr.possession_s AS dr_possession_s, dr.defense_s AS dr_defense_s,
+       dr.three_and_outs AS dr_tao, dr.forced_three_and_outs AS dr_forced_tao,
+       dr.giveaways AS dr_giveaways, dr.takeaways AS dr_takeaways,
+       dr.opp_avg_start_ytg AS dr_opp_start, dr.opp_short_fields AS dr_opp_short,
+       dr.points_off_giveaways AS dr_pts_off_ga, dro.points_off_giveaways AS dr_pts_off_ta
 FROM tg
 JOIN teams opp ON opp.id = CASE WHEN tg.home_id = %(team_id)s THEN tg.away_id ELSE tg.home_id END
+LEFT JOIN drv dr ON dr.game_id = tg.id AND dr.team_id = %(team_id)s
+LEFT JOIN drv dro ON dro.game_id = tg.id AND dro.team_id <> %(team_id)s   -- opponent: its points off giveaways = ours off takeaways
 LEFT JOIN market m ON m.game_id = tg.id
 LEFT JOIN market_now mn ON mn.game_id = tg.id
 LEFT JOIN LATERAL (     -- NFL open: first 4+-book save from Monday 6 AM Mountain of game week, before kickoff
@@ -1173,6 +1185,50 @@ WHERE o.active
   AND g.league = %(league)s
   AND g.start_time > now() - interval '7 days'
 ORDER BY g.start_time, a.school
+"""
+
+# College "Drive form" panel on /overrides: for each team in the given (upcoming) games, its averages per game this
+# season and over its last 3 games, from view team_game_drives (CFBD /drives).  Possession times only from games whose
+# drive times add up (time_ok).  The ANY(ARRAY(...)) line lets the view use the drives index (56 ms for 11 games).
+DRIVE_FORM_SQL = """
+WITH upcoming AS (
+    SELECT g.id AS upcoming_id, g.season, g.start_time, x.team_id
+    FROM games g
+    CROSS JOIN LATERAL (VALUES (g.away_id), (g.home_id)) AS x (team_id)
+    WHERE g.id = ANY(%(game_ids)s)
+),
+played AS (
+    SELECT u.upcoming_id, u.team_id, g.id AS game_id,
+           row_number() OVER (PARTITION BY u.upcoming_id, u.team_id ORDER BY g.start_time DESC) AS n_back
+    FROM upcoming u
+    JOIN games g ON g.league = 'cfb'
+                AND g.season = u.season
+                AND g.start_time < u.start_time
+                AND u.team_id IN (g.home_id, g.away_id)
+),
+form AS (
+    SELECT p.upcoming_id, p.n_back, d.*
+    FROM played p
+    JOIN team_game_drives d ON d.game_id = p.game_id AND d.team_id = p.team_id
+    WHERE d.game_id = ANY(ARRAY(SELECT game_id FROM played))
+)
+SELECT upcoming_id AS game_id,
+       team_id,
+       count(*) AS games,
+       avg(possession_s) FILTER (WHERE time_ok) AS possession_s,
+       avg(defense_s) FILTER (WHERE time_ok) AS defense_s,
+       avg(possession_s) FILTER (WHERE time_ok AND n_back <= 3) AS possession_s_last3,
+       avg(defense_s) FILTER (WHERE time_ok AND n_back <= 3) AS defense_s_last3,
+       avg(three_and_outs) AS three_and_outs,
+       avg(three_and_outs) FILTER (WHERE n_back <= 3) AS three_and_outs_last3,
+       avg(giveaways) AS giveaways,
+       avg(giveaways) FILTER (WHERE n_back <= 3) AS giveaways_last3,
+       avg(takeaways) AS takeaways,
+       avg(points_off_giveaways) AS points_off_giveaways,
+       avg(points_off_giveaways) FILTER (WHERE n_back <= 3) AS points_off_giveaways_last3,
+       avg(opp_avg_start_ytg) AS opp_start_ytg
+FROM form
+GROUP BY upcoming_id, team_id
 """
 
 
@@ -1788,13 +1844,107 @@ def add_team_side(g):
     return g
 
 
+def drive_summary(games):
+    """Season drive stats for the team page (college, from team_game_drives): averages per game.
+    Possession times come only from games whose drive times add up (dr_time_ok); 'last 3' = the latest 3 such games."""
+    def mean(values):
+        values = [float(v) for v in values if v is not None]
+        return sum(values) / len(values) if values else None
+
+    with_drives = [g for g in games if g["dr_tao"] is not None]
+    timed = [g for g in with_drives if g["dr_time_ok"]]
+    last3 = timed[-3:]                  # games come in kickoff order
+    return {
+        "drive_games": len(with_drives),
+        "timed_games": len(timed),
+        "possession": mean(g["dr_possession_s"] for g in timed),
+        "defense_time": mean(g["dr_defense_s"] for g in timed),
+        "possession_last3": mean(g["dr_possession_s"] for g in last3) if len(last3) == 3 else None,
+        "defense_last3": mean(g["dr_defense_s"] for g in last3) if len(last3) == 3 else None,
+        "tao": mean(g["dr_tao"] for g in with_drives),
+        "forced_tao": mean(g["dr_forced_tao"] for g in with_drives),
+        "giveaways": sum(g["dr_giveaways"] for g in with_drives),
+        "takeaways": sum(g["dr_takeaways"] for g in with_drives),
+        "pts_off_ga": sum(g["dr_pts_off_ga"] for g in with_drives),
+        "pts_off_ta": sum(g["dr_pts_off_ta"] or 0 for g in with_drives),
+        "opp_start": mean(g["dr_opp_start"] for g in with_drives),
+    }
+
+
+def chart_points(values, labels, tones, lo, hi):
+    """Positions for a small chart drawn behind a team-page card, in a 100 x 30 box (x 4..96, y 27 = lo, 3 = hi).
+    tones: 'good' / 'bad' / None per point (green / red / gray).  None for fewer than 3 points: not a trend."""
+    if len(values) < 3:
+        return None
+    last = len(values) - 1
+    return [
+        {"x": round(4 + 92 * i / last, 2), "y": round(27 - 24 * (v - lo) / (hi - lo), 2), "label": label, "tone": tone}
+        for i, (v, label, tone) in enumerate(zip(values, labels, tones))
+    ]
+
+
+def tone(value):
+    """'good' above 0, 'bad' below, None at 0: the colour of a chart point."""
+    return "good" if value > 0 else ("bad" if value < 0 else None)
+
+
+def team_charts(games):
+    """The four card charts on the team page, from games already loaded (kickoff order, played games only):
+    possession per game (centred on 30:00), running turnover margin (centred on 0), three-and-outs per game (bars),
+    and the W/L record (dots).  Every point carries a label for its hover tooltip."""
+    def clock(s):
+        s = round(float(s))
+        return f"{s // 60}:{s % 60:02d}"
+
+    def game_name(g):
+        when = "Bowl" if g["season_type"] == "postseason" else f"Wk {g['week']}"
+        where = "vs" if (g["is_home"] or g["neutral_site"]) else "@"
+        return f"{when} {where} {g['opponent']}"
+
+    played = [g for g in games if g["final"]]
+    drives = [g for g in played if g["dr_tao"] is not None]
+    timed = [g for g in drives if g["dr_time_ok"]]
+
+    possession = [float(g["dr_possession_s"]) for g in timed]
+    reach = max([abs(v - 1800) for v in possession] + [240]) + 60          # at least ±4 min, so small swings stay small
+    margins, running = [], 0
+    for g in drives:
+        running += g["dr_takeaways"] - g["dr_giveaways"]
+        margins.append(running)
+    margin_reach = max([abs(m) for m in margins] + [2]) + 0.5
+    tao = [g["dr_tao"] for g in drives]
+
+    return {
+        "possession": chart_points(
+            possession,
+            [f"{game_name(g)}: offense {clock(g['dr_possession_s'])}, defense {clock(g['dr_defense_s'])}" for g in timed],
+            ["good" if v >= 1800 else "bad" for v in possession],           # held the ball 30+ minutes
+            1800 - reach, 1800 + reach),
+        "turnovers": chart_points(
+            margins,
+            [f"{game_name(g)}: {g['dr_takeaways']} taken, {g['dr_giveaways']} given · season {m:+d}"
+             for g, m in zip(drives, margins)],
+            [tone(m) for m in margins],
+            -margin_reach, margin_reach),
+        "three_and_outs": chart_points(
+            tao,
+            [f"{game_name(g)}: {g['dr_tao']} three-and-outs (forced {g['dr_forced_tao']})" for g in drives],
+            [tone(g["dr_forced_tao"] - g["dr_tao"]) for g in drives],     # forced more than it had = good
+            0, max(tao + [3]) + 0.5),
+        "record": [{"result": g["result"], "label": f"{game_name(g)}: {g['result']} {g['us']}–{g['them']}"}
+                   for g in played] if len(played) >= 3 else None,
+    }
+
+
 def team_summary(games):
     """Season totals for the team page: record, cover record vs the market, our side's record, average misses."""
     def count(key, value):
         return sum(1 for g in games if g[key] == value)
 
     both = [g for g in games if g["our_miss"] is not None and g["market_miss"] is not None]
+    drives = drive_summary(games)
     return {
+        **drives,
         "wins": count("result", "W"), "losses": count("result", "L"), "ties": count("result", "T"),
         "ats_w": count("ats", "W"), "ats_l": count("ats", "L"), "ats_p": count("ats", "P"),
         "side_w": count("our_side_result", "W"), "side_l": count("our_side_result", "L"),
@@ -1836,7 +1986,7 @@ def team_page(request: Request, name: str, league: str = "cfb", season: int | No
         request,
         "team.html",
         {"team": team, "league": league, "season": season, "seasons": seasons, "games": games,
-         "summary": team_summary(games), "version": version, "active": "predictions"},
+         "summary": team_summary(games), "charts": team_charts(games), "version": version, "active": "predictions"},
     )
 
 
@@ -2053,6 +2203,15 @@ def overrides_page(request: Request, game_id: int | None = None, league: str = "
                     NFL_AVAILABILITY_SQL, {"game_ids": [g["game_id"] for g in injury_games]}).fetchall()
         except Exception as err:
             print(f"NFL availability not shown: {err!r}")
+    drive_form = []
+    if league == "cfb" and games:       # own connection: a problem here never breaks the overrides form
+        try:
+            with connect() as conn:
+                conn.row_factory = dict_row
+                drive_form = conn.execute(
+                    DRIVE_FORM_SQL, {"game_ids": [g["game_id"] for g in games]}).fetchall()
+        except Exception as err:
+            print(f"Drive form not shown: {err!r}")
     for row in games + overrides + injury_games:                       # changed: + injury_games
         row["local_start"] = row["start_time"].astimezone(LOCAL_TZ)
     return templates.TemplateResponse(
@@ -2060,7 +2219,8 @@ def overrides_page(request: Request, game_id: int | None = None, league: str = "
         "overrides.html",
         {"games": games, "overrides": overrides, "selected_game": game_id,
          "active": "overrides", "league": league, "view": "games",
-         "injury_games": injury_games, "injuries": injuries, "availability": availability},
+         "injury_games": injury_games, "injuries": injuries, "availability": availability,
+         "drive_form": drive_form},
     )
 
 

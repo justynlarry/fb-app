@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block title %}Overrides{% endblock %}
-{% from "_macros.html" import league_tabs, line_text, qb_status_badge %}
+{% from "_macros.html" import league_tabs, line_text, qb_status_badge, clock_text, yard_text %}
 {% block content %}
 {%- set league = league | default('cfb') %}
 {%- set is_nfl = league == 'nfl' %}
@@ -276,6 +276,73 @@
     {%- endif %}
   </details>
   {%- endif %}
+  {%- endfor %}
+</section>
+{%- endif %}
+
+{#- ---- College drive form: each team's possession, three-and-outs and giveaways, season vs last 3 games
+     (DRIVE_FORM_SQL over view team_game_drives).  Display only; the model doesn't use it. #}
+{%- set drive_form = drive_form if drive_form is defined else [] %}
+{%- if not is_nfl and drive_form %}
+{%- macro per_game(v) -%}{% if v is none %}–{% else %}{{ '%.1f'|format(v|float) }}{% endif %}{%- endmacro -%}
+{%- macro trend_text(f) -%}
+  {%- if f and f.possession_s is not none and f.possession_s_last3 is not none -%}
+    {%- set diff = f.possession_s_last3|float - f.possession_s|float -%}
+    {%- if diff|abs >= 180 -%}possession {{ 'up' if diff > 0 else 'down' }} {{ clock_text(diff|abs) }} a game over the last 3{%- endif -%}
+  {%- endif -%}
+{%- endmacro -%}
+{%- macro form_table(f) -%}
+  {%- if f %}
+  <table class="drive-form">
+    <thead><tr><th></th><th>Season <span class="muted">({{ f.games }})</span></th><th>Last 3</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">Time of possession</th><td>{{ clock_text(f.possession_s) }}</td><td>{{ clock_text(f.possession_s_last3) }}</td></tr>
+      <tr><th scope="row">Defense on the field</th><td>{{ clock_text(f.defense_s) }}</td><td>{{ clock_text(f.defense_s_last3) }}</td></tr>
+      <tr><th scope="row">Three-and-outs</th><td>{{ per_game(f.three_and_outs) }}</td><td>{{ per_game(f.three_and_outs_last3) }}</td></tr>
+      <tr><th scope="row">Giveaways</th><td>{{ per_game(f.giveaways) }}</td><td>{{ per_game(f.giveaways_last3) }}</td></tr>
+      <tr><th scope="row">Points allowed off them</th><td>{{ per_game(f.points_off_giveaways) }}</td><td>{{ per_game(f.points_off_giveaways_last3) }}</td></tr>
+      <tr><th scope="row">Takeaways</th><td>{{ per_game(f.takeaways) }}</td><td class="muted">–</td></tr>
+      <tr><th scope="row">Opponents start at</th><td>{{ yard_text(f.opp_start_ytg) }}</td><td class="muted">–</td></tr>
+    </tbody>
+  </table>
+  {%- set t = trend_text(f) %}
+  {%- if t %}<p class="drive-trend small">{{ t }}</p>{% endif %}
+  {%- else %}
+  <p class="muted small">No drive data yet this season.</p>
+  {%- endif %}
+{%- endmacro -%}
+<section class="panel injury-panel" aria-labelledby="drive-title">
+  <h2 id="drive-title">Drive form</h2>
+  <p class="muted small">
+    Per game, this season and over the last 3 games, from CFBD's drive data (refreshed each morning). Possession times
+    count only games whose drive times add up to a full game. "Points allowed off them" = points the other team scored
+    on the giveaway itself or on its next drive. A sudden change, such as after a coordinator change, is worth a look:
+    the model's ratings catch up over a few weeks. <strong>Display only</strong>: the model doesn't use these numbers
+    (possession share is a registered test, T-TOP, after Dec 7). Games with a 3+ minute swing in possession are marked.
+  </p>
+  {%- for og in games %}
+  {%- set fa = drive_form | selectattr('game_id', 'equalto', og.game_id) | selectattr('team_id', 'equalto', og.away_id) | first %}
+  {%- set fh = drive_form | selectattr('game_id', 'equalto', og.game_id) | selectattr('team_id', 'equalto', og.home_id) | first %}
+  {%- set swing = trend_text(fa) or trend_text(fh) %}
+  <details class="inj-game {{ 'inj-flagged' if swing }}" id="drive-{{ og.game_id }}" {{ 'open' if selected_game == og.game_id }}>
+    <summary>
+      <span class="inj-matchup"><strong>{{ og.away }} at {{ og.home }}</strong>
+        <span class="muted small">{{ og.local_start.strftime('%a %-I:%M %p') }}</span></span>
+      <span class="inj-lines small">possession {{ og.away }} {{ clock_text(fa.possession_s if fa else none) }}
+        · {{ og.home }} {{ clock_text(fh.possession_s if fh else none) }}
+        {%- if swing %} <span class="news-flag">Possession swing</span>{% endif %}</span>
+    </summary>
+    <div class="inj-teams">
+      <div>
+        <h3 class="inj-team">{{ og.away }} <span class="muted small">(visitor)</span></h3>
+        {{ form_table(fa) }}
+      </div>
+      <div>
+        <h3 class="inj-team">{{ og.home }} <span class="muted small">(home)</span></h3>
+        {{ form_table(fh) }}
+      </div>
+    </div>
+  </details>
   {%- endfor %}
 </section>
 {%- endif %}
