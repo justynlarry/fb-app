@@ -78,7 +78,8 @@
         </select>
       </label>
       {%- endif %}
-      <a href="/account/password" title="Change password">{{ user.username }}</a>
+      {#- first_name (users.first_name, set on the account page); the username until one is set #}
+      <a href="/account/password" title="Your account (signed in as {{ user.username }})">{{ user.first_name or user.username }}</a>
       <form method="post" action="/logout">
         <button type="submit" class="link-button">Log out</button>
       </form>

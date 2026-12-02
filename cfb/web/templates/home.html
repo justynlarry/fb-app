@@ -28,7 +28,7 @@
 {% block content %}
 <div class="page-head page-head-row">
   <div>
-    <h1>Hi, {{ user.username }}</h1>
+    <h1>Hi, {{ user.first_name or user.username }}</h1>
     <p class="muted">{{ now_local.strftime('%A, %B %-d') if now_local is defined else '' }} · times in {{ tz_label(request) }}</p>
   </div>
   <div class="head-actions">

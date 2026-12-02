@@ -220,6 +220,11 @@ Store times in UTC; display in the user's local time zone (`TZ` in `.env`).
    Caution picks for the next 8 days (latest `pick_log` row per game, tier filter outside the DISTINCT ON), last 7 days'
    Play + Caution spread record per league Early / Late with units (best price anywhere), the viewer's ungraded bets.
    ~80 ms warm.
+18. **Names and email (2026-12-02; user typed 046, auth.py, `ProfileIn`, `clean_email`, `POST /api/account/profile`; Claude
+   fixed a stray colon, dict lines pasted into the SQL, and applied 046):** `users.first_name`, `last_name`, `email`
+   (NULL = not given; unique index on `lower(email)`; email stored lower-case, rough format check, no library). Header and
+   home hero show `first_name or username`; account page "Your details" form (hidden while a temporary password is forced).
+   Email is private (own account page; admins via SQL); nothing sends email. Another user's details: one-off SQL `UPDATE`.
 
 ## Model
 

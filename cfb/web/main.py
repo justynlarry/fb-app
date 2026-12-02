@@ -13,6 +13,7 @@ from fastapi import FastAPI, Form, HTTPException, Request
 from fastapi.responses import PlainTextResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from psycopg.errors import UniqueViolation
 from psycopg.rows import dict_row
 from pydantic import BaseModel, Field
 
@@ -1536,6 +1537,13 @@ class TimeZoneIn(BaseModel):
     time_zone: str
 
 
+class ProfileIn(BaseModel):
+    """What the "Your details" form on the account page sends (blank fields = not given)."""
+    first_name: str = Field(max_length=40)
+    last_name: str = Field(max_length=60)
+    email: str = Field(max_length=254)
+
+
 class NewUserIn(BaseModel):
     """What the add-account form on the admin page sends."""
     username: str = Field(min_length=2, max_length=40)
@@ -1926,6 +1934,21 @@ def home(request: Request):
         {"active": "home", "tz": tz, "now_local": datetime.now(tz),
          "live": live, "teams": teams, "plays": plays, "record": record, "bets": bets},
     )
+
+
+def clean_email(value):
+    """A trimmed, lower-case email, or None if blank.  A rough check that catches typos, not a full RFC parser."""
+    email = value.strip().lower()
+    if not email:
+        return None
+    local, at, domain = email.partition("@")
+    looks_ok = (
+        local and at and "@" not in domain and " " not in email
+        and "." in domain and not domain.startswith(".") and not domain.endswith(".")
+    )
+    if not looks_ok:
+        raise HTTPException(status_code=400, detail="That doesn't look like an email address.")
+    return email
 
 
 @app.get("/scores")
@@ -2611,6 +2634,30 @@ def save_time_zone(request: Request, form: TimeZoneIn):
             {"time_zone": form.time_zone, "user_id": request.state.user["id"]},
         )
     return {"time_zone": form.time_zone}
+
+
+@app.post("/api/account/profile")
+def save_profile(request: Request, form: ProfileIn):
+    """Save your first name, last name, and email (blank = not given)."""
+    params = {
+        "first_name": form.first_name.strip() or None,
+        "last_name": form.last_name.strip() or None,
+        "email": clean_email(form.email),
+        "user_id": request.state.user["id"],
+    }
+    try:
+        with connect() as conn:
+            conn.execute(
+                """
+                UPDATE users
+                SET first_name = %(first_name)s, last_name = %(last_name)s, email = %(email)s
+                WHERE id = %(user_id)s
+                """,
+                params,
+            )
+    except UniqueViolation:
+        raise HTTPException(status_code=400, detail="Another account already uses that email.")
+    return {"saved": True}
 
 
 @app.post("/api/overrides")
