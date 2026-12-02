@@ -1589,3 +1589,34 @@ body.login-page { background: #1d3a27; }
 .admin-todo h2 .nav-badge { margin-left: 0; box-shadow: none; }
 .admin-todo ul { margin: 0.4rem 0 0; padding-left: 1.2rem; }
 .admin-todo li { margin: 0.25rem 0; }
+
+/* ---------- Pitch green header + green-tinted dark mode (2026-12-02 trial, user) ----------
+   Header = the login page's #1d3a27 (light) / a deeper #132a1b (dark).  On #1d3a27: header text 11.6:1, gold 7.0:1,
+   nav-green underline 5.9:1.  Dark mode's charcoal greys become very dark greens; every dark-mode text colour keeps
+   4.9:1+ on the new day bars and 5.4:1+ on cards (muted 6.4:1 on cards, 7.0:1 on the page).  Light mode's page and cards
+   are unchanged.  To revert: delete this block and the two theme-color metas' new values in base.html. */
+:root { --header-bg: #1d3a27; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --header-bg: #132a1b;
+    --bg: #0f1712;
+    --surface: #16211a;
+    --border: #26352b;
+    --day-bg: #1d2a21;
+    --neutral-bg: #233229;
+    --pip-off: #34443a;
+    --rank-text: #0f1712;
+  }
+  :root:not([data-theme="light"]) .scores-wrap { --row-rgb: 22 33 26; }
+}
+:root[data-theme="dark"] {
+  --header-bg: #132a1b;
+  --bg: #0f1712;
+  --surface: #16211a;
+  --border: #26352b;
+  --day-bg: #1d2a21;
+  --neutral-bg: #233229;
+  --pip-off: #34443a;
+  --rank-text: #0f1712;
+}
+:root[data-theme="dark"] .scores-wrap { --row-rgb: 22 33 26; }
