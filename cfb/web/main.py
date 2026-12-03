@@ -1749,6 +1749,60 @@ ORDER BY 1
 
 GROUPINGS = {"all": "'all'", "season": "season", "weeks": "weeks_bucket"}
 
+
+# NBA backtest (nba-v1, 2016-2026), the same columns as BACKTEST_SQL so backtest.html can show it. Graded against the
+# Kaggle closing line only: backtest_games averages every stored line, and the NBA's include the 2017 ESPN consensus,
+# whose spreads are often the wrong sign. No opening lines in the history, so no open / line-moved columns.
+# No-crowd games (2020 bubble from July 30, all of 2020-21) are left out unless include_no_crowd, as the
+# registered backtest judged them (model-tests.md 13). weeks_bucket = first week of each band: 0, 1-2, 3-5, 6-11, 12-19, 20+.
+NBA_BACKTEST_SQL = """
+WITH bt AS (
+    SELECT g.season,
+           CASE WHEN p.weeks_played = 0 THEN 0 WHEN p.weeks_played <= 2 THEN 1 WHEN p.weeks_played <= 5 THEN 3
+                WHEN p.weeks_played <= 11 THEN 6 WHEN p.weeks_played <= 19 THEN 12 ELSE 20 END AS weeks_bucket,
+           (g.away_points - g.home_points)::numeric AS result,
+           (g.home_points + g.away_points)::numeric AS actual_total,
+           p.spread AS model_spread, p.total AS model_total,
+           k.spread AS close_spread, k.over_under AS close_total
+    FROM predictions p
+    JOIN games g ON g.id = p.game_id
+    JOIN lines k ON k.game_id = p.game_id AND k.provider = 'kaggle'
+    WHERE p.model_version = %(version)s
+      AND p.is_backtest
+      AND g.completed
+      AND k.spread IS NOT NULL
+      AND (%(include_no_crowd)s OR NOT (g.season = 2021 OR (g.season = 2020 AND g.start_time >= '2020-07-30')))
+),
+graded AS (
+    SELECT bt.*,
+           model_spread - close_spread AS spread_diff,
+           model_total - close_total AS total_diff,
+           CASE WHEN result = close_spread THEN NULL
+                WHEN model_spread < close_spread THEN result < close_spread
+                ELSE result > close_spread END AS spread_win,
+           CASE WHEN actual_total = close_total THEN NULL
+                WHEN model_total > close_total THEN actual_total > close_total
+                ELSE actual_total < close_total END AS total_win
+    FROM bt
+)
+SELECT {group_by} AS label,
+       count(*) AS games,
+       avg(abs(result - model_spread))       AS model_spread_miss,
+       avg(abs(result - close_spread))       AS market_spread_miss,
+       avg(abs(actual_total - model_total))  AS model_total_miss,
+       avg(abs(actual_total - close_total))  AS market_total_miss,
+       count(*) FILTER (WHERE abs(spread_diff) >= 3 AND spread_win)     AS ats3_w,
+       count(*) FILTER (WHERE abs(spread_diff) >= 3 AND NOT spread_win) AS ats3_l,
+       count(*) FILTER (WHERE abs(spread_diff) >= 5 AND spread_win)     AS ats5_w,
+       count(*) FILTER (WHERE abs(spread_diff) >= 5 AND NOT spread_win) AS ats5_l,
+       count(*) FILTER (WHERE abs(total_diff) >= 3 AND total_win)       AS ou3_w,
+       count(*) FILTER (WHERE abs(total_diff) >= 3 AND NOT total_win)   AS ou3_l
+FROM graded
+GROUP BY 1
+ORDER BY 1
+"""
+
+
 # "This week" (same 12-hour rule as the predictions page), shared by the overrides queries
 CURRENT_WEEK_CTE = """
 current_week AS (
@@ -2260,6 +2314,16 @@ def backtest_summary(group, include_2020, version=MODEL_VERSION):
         conn.row_factory = dict_row
         return conn.execute(
             sql, {"version": version, "include_2020": include_2020}
+        ).fetchall()
+
+
+def nba_backtest_summary(group, include_no_crowd):
+    """NBA backtest results for one grouping ('all', 'season', or 'weeks'), graded at the Kaggle close."""
+    sql = NBA_BACKTEST_SQL.format(group_by=GROUPINGS[group])
+    with connect() as conn:
+        conn.row_factory = dict_row
+        return conn.execute(
+            sql, {"version": NBA_MODEL_VERSION, "include_no_crowd": include_no_crowd}
         ).fetchall()
 
 
@@ -2990,6 +3054,19 @@ def team_page(request: Request, name: str, league: str = "cfb", season: int | No
 @app.get("/backtest")
 def backtest_page(request: Request, league: str = "cfb"):
     """How the model would have done, walk-forward, vs. the market (?league=nfl for the NFL)."""
+    if league == "nba":
+        return templates.TemplateResponse(
+            request,
+            "backtest.html",
+            {
+                "overall": nba_backtest_summary("all", include_no_crowd=False),
+                "seasons": nba_backtest_summary("season", include_no_crowd=True),
+                "weeks": nba_backtest_summary("weeks", include_no_crowd=False),
+                "version": NBA_MODEL_VERSION,
+                "active": "backtest",
+                "league": "nba",
+            },
+        )
     league = pick_league(league)
     version = NFL_MODEL_VERSION if league == "nfl" else MODEL_VERSION
     return templates.TemplateResponse(

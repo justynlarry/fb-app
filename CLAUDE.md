@@ -395,6 +395,11 @@ Store times in UTC; display in the user's local time zone (`TZ` in `.env`).
      version per league. **Fixed same day:** ESPN names the book "DraftKings" or "Draft Kings" (26 games had both), so
      `save_espn_lines`' per-book comparison logged a repeat row when the spelling flipped: `espn.PROVIDER_NAMES` maps
      spellings to one name; the 39 old-spelling rows were renamed and the 34 repeat rows deleted (user, 2026-12-03).
+   - **NBA Backtest tab (2026-12-03; user typed `NBA_BACKTEST_SQL`, `nba_backtest_summary` and the `backtest_page` branch,
+     Claude fixed typos when checking and keyed backtest.html):** `/backtest?league=nba`. Own query (not `backtest_games`,
+     which averages every line incl. the bad 2017 ESPN consensus): Kaggle close only, same columns as `BACKTEST_SQL`;
+     no-crowd games out of the summary / week bands, in the season table (marked); week bands 0, 1–2, 3–5, 6–11, 12–19, 20+.
+     12,038 judged games = the registered backtest. Open / line-moved columns college only (`has_open` in backtest.html).
 
 ## Model
 

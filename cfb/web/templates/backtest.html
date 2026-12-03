@@ -41,6 +41,10 @@
 
 {%- macro season_label(v) -%}{{ v }}{% if v == 2020 %} <span class="muted small">COVID</span>{% endif %}{%- endmacro -%}
 {%- macro weeks_label(v) -%}{{ '6+' if v == 6 else v }}{%- endmacro -%}
+{#- NBA: seasons named by the year they end (2016 = 2015-16); week bands start at 0, 1, 3, 6, 12, 20 (main.py NBA_BACKTEST_SQL) -#}
+{%- macro nba_season_label(v) -%}{{ v - 1 }}–{{ '%02d'|format(v % 100) }}
+  {%- if v == 2020 %} <span class="muted small">bubble from July 30</span>{% elif v == 2021 %} <span class="muted small">no crowds</span>{% endif %}{%- endmacro -%}
+{%- macro nba_weeks_label(v) -%}{{ {0: '0', 1: '1–2', 3: '3–5', 6: '6–11', 12: '12–19', 20: '20+'}.get(v, v) }}{%- endmacro -%}
 
 {%- macro table_head(first, with_open, show_clv=true) -%}
   <thead>
@@ -72,21 +76,24 @@
 {% block content %}
 {%- set league = league | default('cfb') %}
 {%- set is_nfl = league == 'nfl' %}
+{%- set is_nba = league == 'nba' %}
+{#- Only college has opening lines in its history: line-moved and at-the-open columns are college only -#}
+{%- set has_open = league == 'cfb' %}
 <div class="page-head page-head-row">
   <div>
-    <h1>{{ 'NFL ' if is_nfl }}Backtest</h1>
+    <h1>{{ 'NFL ' if is_nfl }}{{ 'NBA ' if is_nba }}Backtest</h1>
     <p class="muted">
       Model {{ version }} · every game predicted walk-forward, using only data from before kickoff ·
-      {{ 'market = nflverse closing line' if is_nfl else 'lines are the average across sportsbooks' }} ·
+      {{ 'market = nflverse closing line' if is_nfl else ('market = Kaggle closing line' if is_nba else 'lines are the average across sportsbooks') }} ·
       <span class="good-text">green</span> = at or above the 52.4% needed to break even at −110
     </p>
   </div>
-  {{ league_tabs('/backtest', league) }}
+  {{ league_tabs('/backtest', league, nba=true) }}
 </div>
 
 {%- set o = overall[0] if overall else none %}
 {%- if o %}
-<section class="cards" aria-label="Summary, excluding 2020">
+<section class="cards" aria-label="Summary, excluding {{ 'no-crowd games' if is_nba else '2020' }}">
   <div class="card">
     <div class="card-label">Spread miss</div>
     <div class="card-value">{{ miss(o.model_spread_miss) }}</div>
@@ -112,14 +119,14 @@
     <div class="card-value {{ pct_class(o.ou3_w, o.ou3_l) }}">{{ pct(o.ou3_w, o.ou3_l) }}</div>
     <div class="card-sub">{{ o.ou3_w }}–{{ o.ou3_l }}</div>
   </div>
-  {%- if not is_nfl %}
+  {%- if has_open %}
   <div class="card highlight">
     <div class="card-label">Line moved toward us</div>
     <div class="card-value {{ pct_class(o.clv_w, o.clv_l) }}">{{ pct(o.clv_w, o.clv_l) }}</div>
     <div class="card-sub">{{ o.clv_w }}–{{ o.clv_l }} · we differed from the open by 3+</div>
   </div>
   {%- endif %}
-  {%- if o.open3_w is defined and not is_nfl %}
+  {%- if o.open3_w is defined and has_open %}
   <div class="card highlight">
     <div class="card-label">ATS at the open, differ 3+</div>
     <div class="card-value {{ pct_class(o.open3_w, o.open3_l) }}">{{ pct(o.open3_w, o.open3_l) }}</div>
@@ -132,6 +139,14 @@
   close, with no book or time, and its source changes in 2023 and 2025. There's no NFL opening line in this data, so
   there are no line-moved or at-the-open columns, and these results measure accuracy at the close, not betting edge.
   The Monday-line tests (T-OPEN, T-OPEN-B) used separate line files; see docs/model-tests.md section 9.</p>
+{%- elif is_nba %}
+<p class="muted small">Seasons are named by the year they end (2016 = 2015–16); regular season only. The summary and the
+  week bands leave out games without crowds (the 2020 bubble from July 30 and all of 2020–21): predicted, but not used
+  to train the model or judge it. The market is the Kaggle closing-line set (sources it lists: Sportsbook Review Online,
+  ESPN, Sportsbook Review). The history has no opening lines, so there are no line-moved or at-the-open columns, and
+  these results measure accuracy at the close: nba-v1 trails the close every season and is tracked on paper only. The
+  line-move result (the line moves toward our number, S-MOVE-B) came from timed moneylines; see docs/model-tests.md
+  section 13.</p>
 {%- else %}
 <p class="muted small">Summary excludes 2020 (COVID season). "Line moved toward us" = closing line value:
   when we disagreed with the <em>opening</em> line, how often the market moved our way by kickoff.
@@ -145,17 +160,18 @@
 <h2>By season</h2>
 <div class="table-wrap">
   <table class="stats">
-    {{ table_head("Season", seasons and seasons[0].open3_w is defined and not is_nfl, not is_nfl) }}
-    <tbody>{{ stat_rows(seasons, season_label, not is_nfl) }}</tbody>
+    {{ table_head("Season", seasons and seasons[0].open3_w is defined and has_open, has_open) }}
+    <tbody>{{ stat_rows(seasons, nba_season_label if is_nba else season_label, has_open) }}</tbody>
   </table>
 </div>
 
 <h2>By weeks of current-season data</h2>
-<p class="muted small">Week 0 = the model only knew last season. Excludes 2020.</p>
+<p class="muted small">Week 0 = the model only knew last season.
+  {%- if is_nba %} NBA weeks run Monday to Sunday from each season's opening week. Excludes no-crowd games.{% else %} Excludes 2020.{% endif %}</p>
 <div class="table-wrap">
   <table class="stats">
-    {{ table_head("Weeks", weeks and weeks[0].open3_w is defined and not is_nfl, not is_nfl) }}
-    <tbody>{{ stat_rows(weeks, weeks_label, not is_nfl) }}</tbody>
+    {{ table_head("Weeks", weeks and weeks[0].open3_w is defined and has_open, has_open) }}
+    <tbody>{{ stat_rows(weeks, nba_weeks_label if is_nba else weeks_label, has_open) }}</tbody>
   </table>
 </div>
 {% endblock %}
