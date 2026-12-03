@@ -2352,3 +2352,40 @@ putting it in the regression removes only part of the shared open noise (errors 
   replay reproduces the stored backtest exactly).
 - Paper only for 2026-27; nothing judged on it. The 2027-28 live test (S-MOVE / bet-time results) is registered
   before October 2027, using this record's design.
+
+---
+
+## 14. NBA: nba-v2 player values (registered 2026-12-03 by the user, before any value was computed)
+
+nba-v2 = nba-v1 + an availability adjustment. Step 2 chooses how a player's value is measured. Data: `nba_player_games`
+(056), `nba_team_games`, nba-v1's frozen walk-forward predictions. **Settings seasons 2010-2015 only;** nba-v2's judged
+window (2020-2026, timed injury reports) is not touched by anything here.
+
+### 14.1 Definitions (fixed)
+- Every quantity for a game uses only games on earlier days. Player history = all his regular-season games from 2007-08,
+  exponentially weighted by age, **half-life 180 days** (fixed, not tuned).
+- **Impact I** = how much the team's net rating (points per 100 possessions) changes while he is on court instead of a
+  replacement / backup. **Absence cost (points) = I × expected minutes / 48 × expected pace / 100**, pace = nba-v1's
+  `exp_pace` for the game. Several absent players: costs add up.
+- **Expected minutes** = mean of his minutes in his last 10 games played (any team).
+- **A, box value:** ridge (α 1) of team-game net rating on the team's per-100-possession box rates (PTS, FGA, FTA, 3PM,
+  OREB, DREB, AST, TOV, STL, BLK, PF), fit on all team-games of seasons before the evaluated season (2008 on). Player
+  value = β · his weighted per-100 on-court rates; replacement = β · the minutes-weighted mean rates of player-seasons
+  under 15 minutes a game in the training seasons. I_A = (value − replacement) × m / (m + K_A), m = his weighted minutes.
+- **B, on-off:** per game, on-court margin = his plus-minus, off-court margin = team margin − his plus-minus; on/off
+  possessions = team possessions × his minutes share / the rest. I_B = 100 × (weighted on margin / on possessions −
+  weighted off margin / off possessions) × m / (m + K_B).
+- **C, blend:** I_C = w · I_B + (1 − w) · I_A, w = m / (m + K_C), with A and B at their own K.
+- Grid (23 settings): A: K_A 250 / 1,000. B: K_B 1,000 / 3,000 / 8,000. C: every K_A × K_B × K_C 1,000 / 3,000 / 8,000.
+
+### 14.2 The check (2010-2015)
+- **Absence games:** team-games where a player with expected minutes ≥ 20 played for this team in its previous game and
+  is not in this game's box (a fresh absence; actual absences are fine here: this calibrates values, it predicts nothing).
+- Residual = actual home margin − nba-v1's predicted home margin (frozen walk-forward). X = cost(away) − cost(home).
+- **Precondition, run first (placebo):** in team-games with no real absence, one eligible player who DID play is drawn at
+  random (seed 2027, probability 0.15 per team-game) and costed as if absent. Slope of residual on placebo X must be
+  within ±2.5 SE of 0 for every setting; otherwise stop and report before choosing.
+- **Choice:** lowest MAE of (residual − X) over absence games, among settings whose slope of residual on X (day-clustered
+  SE) is between 0.7 and 1.3. Ties at 3 decimals → C before A before B, then larger K's. Reported: nba-v1's MAE on the
+  same games, slope ± SE per setting, the best A and best B, and the same figures on all absences (not only fresh).
+- If no setting qualifies, nothing is chosen; report and stop.
