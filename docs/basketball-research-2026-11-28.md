@@ -182,3 +182,8 @@ Review; personal use only; read straight from the zip, never extracted).** Six N
 - Same day: `games` 2014-12-12 POR at CHI corrected to 115-106 (`nba_history.SCORE_FIXES` keeps a reload from undoing
   it); **2026-27 loaded** with `nba_history games 2027` (311 finished games Oct 20 - Dec 1, + the live poller's; 322 by
   Dec 2). The Kaggle file has no 2026-27 box scores: live box scores will come from ESPN (step 5).
+
+**Step 2 of nba-v1 (2026-12-03): ratings built, `cfb/nba_ratings.py`.** One-step-ahead check on 2010-2015 only (provisional
+settings: half-life 45 days, last season 0.5 fading over 40 days, alpha 1): ratings beat season-to-date averages on all
+7 metrics in all 6 seasons (ORtg MAE 7.9-8.6 vs 8.1-8.7 per 100, pace 3.05-3.14 vs 3.11-3.22). Home ORtg edge per side
++1.53 / 1.63 / 1.56 / 1.74 / 1.26 / 1.15 (2010-15), falling as league-wide. 2016+ not looked at (judging seasons).

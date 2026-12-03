@@ -334,6 +334,11 @@ Store times in UTC; display in the user's local time zone (`TZ` in `.env`).
      broken). Load: `python3 scripts/zip-member.py reference/nba_kaggle_csv.zip team_boxscores.csv | docker compose run
      --rm -T --no-deps worker python -u -m cfb.nba_history boxscores` (then `game_odds.csv` → `moneylines`). ML → spread =
      −0.03148 × total × logit(no-vig p); needs a leak-free total at open time. Details: basketball research note.
+   - **nba-v1 step 2 (2026-12-03, Claude keyed it at the user's request):** `cfb/nba_ratings.py`: ridge off/def ratings
+     before each game day (US Eastern), recency in days, last season faded over the first `prior_days`; metrics ortg,
+     pace (per 48, OT scaled), eFG, TOV%, ORB%, FT rate, 3PA rate; bubble games (2020-07-30+) home = 0. `SETTINGS` are
+     provisional: chosen in step 4 on 2010-15 only. `python -m cfb.nba_ratings check 2010-2015` (one step ahead vs
+     season-to-date averages; ratings better on every metric, every season; ~6 s/season). 2016+ not looked at.
 
 ## Model
 
