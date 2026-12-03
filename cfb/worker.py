@@ -25,7 +25,7 @@ from cfb.backfill import refresh_recent_qbs
 from cfb.db import connect
 from cfb.drives import load_drives
 from cfb.load import fetch_season_updates, load_season
-from cfb import paper
+from cfb import nba_live, paper
 from cfb.model import build_rows, predict_upcoming
 from cfb.odds import save_snapshot
 from cfb.picks import record_picks
@@ -354,6 +354,19 @@ def nba_schedule_job():
         run.message = f"{seen} games in the next 7 days"
 
 
+def nba_daily_job():
+    """nba-v1, paper only (model-tests.md 13.6): last night's box scores from ESPN, then predictions for the next
+    days.  Runs before the 06:00 MT game-day bet time, so the morning's paper row is the one graded."""
+    season = nba_live.current_season()
+    with job_run("nba_daily") as run:
+        if not games_near(season, "nba"):
+            run.message = "skipped: no NBA games this week or next"
+            return
+        boxes = nba_live.load_boxscores()
+        predicted = nba_live.predict_upcoming(season)
+        run.message = f"{boxes} box scores, {predicted} games predicted"
+
+
 def coordinator_watch_job():
     """Keep coordinators current from Wikipedia: add the season's rows, queue mid-season changes for an admin."""
     season = current_season()
@@ -376,6 +389,7 @@ JOB_FUNCTIONS = {
     "coach_watch": coach_watch_job,
     "coordinator_watch": coordinator_watch_job,
     "nba_schedule": nba_schedule_job,
+    "nba_daily": nba_daily_job,
 }
 
 

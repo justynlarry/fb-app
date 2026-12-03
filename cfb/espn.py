@@ -319,6 +319,51 @@ def add_live_details(league, games):
                 g["down_distance"] = (c.get("team") or {}).get("shortDisplayName")
 
 
+def nba_team_box(event_id):
+    """A finished NBA game's team box scores from ESPN's summary, for nba_team_games (nba-v1's live inputs).
+
+    Returns {"home": {...}, "away": {...}} with each team's ESPN id and counts, or None when the game isn't final or
+    the box is incomplete.  Turnovers are `totalTurnovers` (includes team turnovers), which is what NBA.com counts;
+    minutes = 48 + 5 per overtime, from the number of periods.  Checked 2026-12-03: identical to NBA.com's box on 80
+    team-games of 2025-26."""
+    resp = httpx.get(SUMMARIES["nba"], params={"event": event_id}, timeout=20)
+    resp.raise_for_status()
+    data = resp.json()
+    try:
+        competition = data["header"]["competitions"][0]
+        if not competition["status"]["type"]["completed"]:
+            return None
+        header = {c["team"]["id"]: c for c in competition["competitors"]}
+        out = {}
+        for team in data["boxscore"]["teams"]:
+            stats = {s["name"]: s.get("displayValue") for s in team["statistics"]}
+            made_tried = {}
+            for key, names in (("fg", "fieldGoalsMade-fieldGoalsAttempted"),
+                               ("fg3", "threePointFieldGoalsMade-threePointFieldGoalsAttempted"),
+                               ("ft", "freeThrowsMade-freeThrowsAttempted")):
+                made, tried = stats[names].split("-")
+                made_tried[key] = (int(made), int(tried))
+            competitor = header[team["team"]["id"]]
+            periods = len(competitor.get("linescores") or [])
+            row = {
+                "espn_team_id": team["team"]["id"],
+                "pts": to_int(competitor.get("score")),
+                "minutes": 48 + 5 * max(0, periods - 4),
+                "fgm": made_tried["fg"][0], "fga": made_tried["fg"][1],
+                "fg3m": made_tried["fg3"][0], "fg3a": made_tried["fg3"][1],
+                "ftm": made_tried["ft"][0], "fta": made_tried["ft"][1],
+                "oreb": to_int(stats.get("offensiveRebounds")), "dreb": to_int(stats.get("defensiveRebounds")),
+                "ast": to_int(stats.get("assists")), "tov": to_int(stats.get("totalTurnovers")),
+                "stl": to_int(stats.get("steals")), "blk": to_int(stats.get("blocks")), "pf": to_int(stats.get("fouls")),
+            }
+            if periods < 4 or any(v is None for v in row.values()):
+                return None
+            out[competitor["homeAway"]] = row
+    except (KeyError, IndexError, TypeError, ValueError, AttributeError):
+        return None
+    return out if set(out) == {"home", "away"} else None
+
+
 def sync_upcoming(league, days=7):
     """Add the next `days` days of games to the schedule, one ESPN request per day, with their records and
     ESPN's line (live_scores, espn_lines).  The NBA scoreboard shows only today's games, so without this the

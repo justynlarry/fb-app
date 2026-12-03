@@ -358,6 +358,11 @@ Store times in UTC; display in the user's local time zone (`TZ` in `.env`).
      needs its own registration). Next: step 5 paper tracking at a timed day-before line (`espn_lines`); 2027-28 live
      test registered before Oct 2027. **Lesson: check every new test design on simulated noise-only data before
      registering it** (T-OPEN-B used the same flawed regression; its reading probably holds, not proven).
+   - **nba-v1 step 5, live paper (2026-12-03, Claude keyed it at the user's request):** `espn.nba_team_box` + `cfb/nba_live.py`
+     (`boxscores`: ESPN team box for finished games, checked = NBA.com; `predict`: next 3 days, `predictions` nba-v1
+     is_backtest false + `paper_predictions` per run_date). 054 (`nba_team_games.source`, NBA.com id optional), 055 view
+     `nba_paper_bet_time` (bet time 06:00 MT game day, user's choice). Job `nba_daily` 04:40 MT (`worker.nba_daily_job`).
+     2026-27 loaded: 322 games (Oct 20 - Dec 2). Watch: first live totals ran ~3 pts above ESPN's (7 games).
 
 ## Model
 

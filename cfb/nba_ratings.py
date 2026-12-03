@@ -133,29 +133,37 @@ def season_ratings(season, settings=SETTINGS, games=None):
     if this.empty:
         return
     opening = this["day"].min()
-    decay = np.log(2) / settings["half_life_days"]
 
     for day, todays in this.groupby("day", sort=True):
         cutoff = todays["start_time"].min()
-        played = this[this["start_time"] < cutoff]
-        days_in = (day - opening).days
-        fade = max(0.0, 1 - days_in / settings["prior_days"])
-
-        parts, weights = [], []
-        if not played.empty:
-            age = (day - played["day"]).dt.days.to_numpy()
-            parts.append(played)
-            weights.append(np.exp(-decay * age))
-        if fade > 0 and not last.empty:
-            parts.append(last)
-            weights.append(np.full(len(last), settings["last_weight"] * fade))
-        if not parts:
+        rated = ratings_at(day, cutoff, this, last, opening, settings)
+        if rated is None:
             continue                    # first day of our first season: nothing to rate on
-        history = pd.concat(parts, ignore_index=True)
-        w = np.concatenate(weights)
-        w = w * history["poss"].to_numpy() / history["poss"].mean()     # longer games tell us a little more
-        ratings, home_edge = fit_ratings(history, w / w.mean(), settings["alpha"])
-        yield day, cutoff, ratings, home_edge
+        yield (day, cutoff) + rated
+
+
+def ratings_at(day, cutoff, this, last, opening, settings=SETTINGS):
+    """(ratings, home_edge) for game day `day` from this season's games that started before `cutoff` and last season's
+    games (faded), or None when there is nothing to rate on.  `opening` = this season's opening day.  Shared by the
+    walk-forward (season_ratings) and live predictions, so both rate teams the same way."""
+    decay = np.log(2) / settings["half_life_days"]
+    played = this[this["start_time"] < cutoff]
+    fade = max(0.0, 1 - (day - opening).days / settings["prior_days"])
+
+    parts, weights = [], []
+    if not played.empty:
+        age = (day - played["day"]).dt.days.to_numpy()
+        parts.append(played)
+        weights.append(np.exp(-decay * age))
+    if fade > 0 and not last.empty:
+        parts.append(last)
+        weights.append(np.full(len(last), settings["last_weight"] * fade))
+    if not parts:
+        return None
+    history = pd.concat(parts, ignore_index=True)
+    w = np.concatenate(weights)
+    w = w * history["poss"].to_numpy() / history["poss"].mean()     # longer games tell us a little more
+    return fit_ratings(history, w / w.mean(), settings["alpha"])
 
 
 def expected(ratings, home_edge, team, opponent, home):

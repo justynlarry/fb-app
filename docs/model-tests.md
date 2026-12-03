@@ -2341,3 +2341,14 @@ putting it in the regression removes only part of the shared open noise (errors 
 - **Consequence (as registered):** S-MOVE stands. NBA paper-tracking at a timed day-before line for the rest of 2026-27
   (live source `espn_lines`, first-seen DraftKings line before a fixed bet time, set in step 5); the 2027-28 live test is
   registered before October 2027. No real bets.
+
+### 13.7 NBA paper record: bet time and data (user, 2026-12-03, before the first live game)
+- **Bet time: 06:00 MT on game day** (Mountain date of tip-off). Line = ESPN's (DraftKings) line showing then: the last
+  `espn_lines` row at or before 06:00 (rows are logged on change), else the first row after 06:00 before tip
+  (`line_posted_late`). Close = the last row before tip. Our number = the latest nba-v1 `paper_predictions` row created
+  before the bet time (job `nba_daily`, 04:40 MT). View `nba_paper_bet_time` (055).
+- Live box scores from ESPN (`nba_team_games.source = 'espn'`, 054): identical to NBA.com's on 80 team-games of 2025-26
+  (TOV = ESPN totalTurnovers). Live predictions use the backtest's code paths (`ratings_at`, `expected_row`; the 2016
+  replay reproduces the stored backtest exactly).
+- Paper only for 2026-27; nothing judged on it. The 2027-28 live test (S-MOVE / bet-time results) is registered
+  before October 2027, using this record's design.

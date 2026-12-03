@@ -57,28 +57,33 @@ def season_rows(season, settings, games):
             team, opp = r["team_id"], r["opponent_id"]
             if team not in ratings.index or opp not in ratings.index:
                 continue
-            mine = expected(ratings, home_edge, team, opp, r["home"])
-            theirs = expected(ratings, home_edge, opp, team, -r["home"])
-            pace = (mine["pace"] + theirs["pace"]) / 2          # one pace per game
-            own_rest, opp_rest = rest[(r["game_id"], team)], rest[(r["game_id"], opp)]
-            row = {
-                "game_id": r["game_id"], "season": season, "day": day, "team_id": team, "opponent_id": opp,
-                "is_home": r["is_home"], "points": r["pts"],
-                "days_in": (day - this["day"].min()).days,
-                "no_crowd": no_crowd(season, r["start_time"]),
-                "home": r["home"],
-                "b2b": int(own_rest == 1), "opp_b2b": int(opp_rest == 1),
-                "rested": int(own_rest >= REST_CAP), "opp_rested": int(opp_rest >= REST_CAP),
-                "exp_pace": pace,
-                "exp_points": pace * mine["ortg"] / 100,
-            }
-            for m in METRICS:
-                row["off_" + m] = ratings.at[team, "off_" + m]
-                row["oppdef_" + m] = ratings.at[opp, "def_" + m]
-                row["def_" + m] = ratings.at[team, "def_" + m]
-                row["oppoff_" + m] = ratings.at[opp, "off_" + m]
-            rows.append(row)
+            rows.append(expected_row(
+                r["game_id"], season, day, team, opp, r["is_home"], r["pts"], (day - this["day"].min()).days,
+                no_crowd(season, r["start_time"]), r["home"], rest[(r["game_id"], team)], rest[(r["game_id"], opp)],
+                ratings, home_edge))
     return pd.DataFrame(rows)
+
+
+def expected_row(game_id, season, day, team, opp, is_home, points, days_in, crowdless, home, own_rest, opp_rest,
+                 ratings, home_edge):
+    """One team's feature row (shared by the walk-forward and live predictions, cfb/nba_live.py)."""
+    mine = expected(ratings, home_edge, team, opp, home)
+    theirs = expected(ratings, home_edge, opp, team, -home)
+    pace = (mine["pace"] + theirs["pace"]) / 2          # one pace per game
+    row = {
+        "game_id": game_id, "season": season, "day": day, "team_id": team, "opponent_id": opp,
+        "is_home": is_home, "points": points, "days_in": days_in, "no_crowd": crowdless, "home": home,
+        "b2b": int(own_rest == 1), "opp_b2b": int(opp_rest == 1),
+        "rested": int(own_rest >= REST_CAP), "opp_rested": int(opp_rest >= REST_CAP),
+        "exp_pace": pace,
+        "exp_points": pace * mine["ortg"] / 100,
+    }
+    for m in METRICS:
+        row["off_" + m] = ratings.at[team, "off_" + m]
+        row["oppdef_" + m] = ratings.at[opp, "def_" + m]
+        row["def_" + m] = ratings.at[team, "def_" + m]
+        row["oppoff_" + m] = ratings.at[opp, "off_" + m]
+    return row
 
 
 def build_rows(settings=SETTINGS, first_season=FIRST_SEASON, last_season=2026, games=None, quiet=False):

@@ -30,6 +30,7 @@ JOBS = {
     "coach_watch": "Head-coach detector (ESPN)",
     "coordinator_watch": "Coordinator detector (Wikipedia)",
     "nba_schedule": "NBA schedule: the next 7 days from ESPN",
+    "nba_daily": "NBA update: box scores, nba-v1 predictions (paper)",
 }
 OPTIONAL_JOBS = {"daily_retry", "nfl_retry", "alert_digest"}   # may have no times; every other job needs at least one
 
@@ -44,6 +45,7 @@ DEFAULT_JOB_SCHEDULE = {
     "coach_watch": [{"days": "daily", "time": "04:30"}],
     "coordinator_watch": [{"days": "mon", "time": "04:45"}],
     "nba_schedule": [{"days": "daily", "time": "04:15"}],
+    "nba_daily": [{"days": "daily", "time": "04:40"}],          # after nba_schedule, before the 06:00 NBA bet time
 }
 DEFAULT_ODDS_SCHEDULE = {
     "odds_snapshot": [
