@@ -2232,3 +2232,31 @@ close on 2010-2015 (provisional settings, slopes +0.07 to +0.38). Nothing from 2
 - On the grid edge for last_weight (lowest value) and alpha (highest): reported, grid not widened.
 - The surface is flat: all 72 settings within 9.333-9.430; every top-ten setting has last_weight 0.25.
 - Frozen in `nba_ratings.SETTINGS`. Part B not yet run.
+
+### 13.4 Part B result (run once 2026-12-03, `python -m cfb.nba_model backtest -`, log `research/nba/backtest-2026-12-03.log`)
+13,209 games saved as `nba-v1` backtest predictions (2016-2026). Judged games: 12,038 (no-crowd 1,168 apart).
+
+| # | Pooled slope (day-clustered SE) | z vs bar t(G−1) 2.132 (G ≈ 1,600) | Seasons positive | Result |
+|---|---|---|---|---|
+| S-CLOSE | +0.039 ± 0.035 | +1.11 | 6 of 10 | **FAIL** |
+| T-CLOSE | −0.043 ± 0.038 | −1.14 | 4 of 10 | **FAIL** |
+| S-MOVE | +0.149 ± 0.011 (n 11,979, every judged game with a close had an open) | +13.17 | 10 of 10 | **PASS (rule), see caveat** |
+
+- **Caveat on S-MOVE (found after the run; the registration was wrong here):** §13.2 said the open's conversion noise
+  "biases the slope toward 0, never away from it". It doesn't: the same noisy open is in x (ours − open) and in y
+  (close − open), so noise alone gives a positive slope of about var(noise) / var(x), with no information in our
+  number. The same issue as NFL T-OPEN (Monday-line noise), settled there by T-OPEN-B with a market-implied
+  benchmark. **The pass stands as recorded, but nothing is concluded from it until a follow-up, registered before it
+  runs, separates the artifact** (e.g. a market-implied benchmark like B1 in the regression). The rule is not changed.
+- Reported: spread miss behind the close in every season, 0.24-0.56 pts (2016 9.34 vs 9.07 … 2026 11.39 vs 10.83);
+  totals 0.22-0.94 behind. Calibration 0.93-1.08 until 2023, then **1.12 / 1.13 / 1.14 (2024-26): our spreads too small
+  lately**. Miss gap vs the close by days into the season: 0.29 (0-14), 0.37, 0.25, 0.33, **0.56 (day 120+)**: late
+  season (rest, tanking, shutdowns) is where we lose most.
+- Schedule coefficients (trained through 2025): home +0.48 per side on top of the ratings' edge, own back-to-back
+  −0.99, opponent's +1.08, 3+ days rest +0.39 / +0.27.
+- No-crowd games: 11.08 vs close 10.62.
+- **Injury gap (hindsight, reported only):** games with a 25+ minute player missing on either side (n 3,721, 31%) miss
+  10.66 vs close 10.22 (gap 0.44, slope at close +0.067 ± 0.056); full-strength games (n 8,317) 10.32 vs 9.96 (gap 0.36,
+  +0.018 ± 0.043). Absences of this kind explain only a small part of our gap to the close.
+- **Consequence (as registered):** no real bets; step 5 = paper only for the rest of 2026-27. S-CLOSE failed; S-MOVE's
+  pass is held pending the follow-up, so the 2027-28 live test is not set up on it yet. nba-v1 = an accuracy model.

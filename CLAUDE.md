@@ -344,6 +344,13 @@ Store times in UTC; display in the user's local time zone (`TZ` in `.env`).
      LinearRegression trained on earlier seasons, no-crowd games (bubble, 2020-21) predicted but not trained on.
      `python -m cfb.nba_model check 2010-2015` (~30 s): spread miss 0.1-0.4 behind the Kaggle close, totals 0.2-1.0
      behind, calibration 0.97-1.04. Provisional settings; nothing saved to `predictions` yet (step 4).
+   - **nba-v1 step 4 (registered model-tests.md §13, run 2026-12-03):** settings frozen from a 72-setting grid on 2010-15
+     (half-life 45 d, prior 40 d, last weight 0.25, alpha 10; two on grid edges). 2016-26 run once, saved as `nba-v1`
+     backtest rows: spread 0.24-0.56 behind the Kaggle close every season, calibration 1.12-1.14 in 2024-26 (too flat).
+     **S-CLOSE FAIL, T-CLOSE FAIL, S-MOVE PASS by the rule (+0.149, 13 SE, 10 of 10) but the registration wrongly said open
+     noise biases it toward 0: the shared noisy open inflates it, so nothing is concluded until a registered follow-up
+     (market-implied benchmark, like NFL T-OPEN-B).** Injury gap (hindsight): only slightly larger with a 25+ min player
+     out. No real bets; live NBA = paper only.
 
 ## Model
 
