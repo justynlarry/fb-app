@@ -10,6 +10,8 @@
   var home = box.dataset.home;
   var kickoff = Number(box.dataset.kickoff);
   var tz = box.dataset.tz;
+  var startLabel = box.dataset.startLabel || "kickoff";       // "tip-off" on NBA pages
+  var marketLabel = box.dataset.marketLabel || "Market";      // the book's name when the line is one book (NBA)
   var kind = "spread";
   var NS = "http://www.w3.org/2000/svg";
 
@@ -72,7 +74,7 @@
     if (kickoff >= t0 && kickoff <= t1) {
       el("line", { x1: x(kickoff), x2: x(kickoff), y1: pad.t, y2: H - pad.b, class: "kickoff" }, svg);
       var kt = el("text", { x: x(kickoff) - 4, y: pad.t + 10, class: "axis", "text-anchor": "end" }, svg);
-      kt.textContent = "kickoff";
+      kt.textContent = startLabel;
     }
     // market step line, held to now / kickoff
     if (market.length) {
@@ -105,7 +107,7 @@
       guide.setAttribute("x1", x(tt)); guide.setAttribute("x2", x(tt)); guide.setAttribute("visibility", "visible");
       tip.innerHTML = "";
       var head = document.createElement("strong"); head.textContent = fmtFull.format(tt); tip.appendChild(head);
-      if (m) { var a = document.createElement("div"); a.textContent = "Market " + num(m[kind]) + (m.books ? " (" + m.books + " books)" : ""); tip.appendChild(a); }
+      if (m) { var a = document.createElement("div"); a.textContent = marketLabel + " " + num(m[kind]) + (m.books ? " (" + m.books + " books)" : ""); tip.appendChild(a); }
       if (o) { var b = document.createElement("div"); b.textContent = "Ours " + num(o[kind]); tip.appendChild(b); }
       tip.hidden = false;
       var left = x(tt) / W * r.width;

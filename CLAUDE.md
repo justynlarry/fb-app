@@ -297,8 +297,36 @@ Store times in UTC; display in the user's local time zone (`TZ` in `.env`).
    row per game + book) runs in every poll for **all three leagues** (own try) and in `sync_upcoming`, which now also
    saves the days-ahead games' `live_scores` (records, ESPN line on Scores). Purpose: a free timed NBA line history
    (research §5 step 2) and a check on the Odds API snapshots; evaluation / display only, never a model input.
+   **NBA game page (same day):** `GAME_ESPN_LINES_SQL` (NBA only, in `game_page`) → "The line" cards (spread / total /
+   moneyline now with prices and the book's opener, changes seen) + the shared line chart (`data-start-label`,
+   `data-market-label` in game-chart.js). **Two chart bugs found doing it (all leagues):** `data-home` held
+   `team_name()` HTML (NFL/NBA city span) and broke the tag → now the plain `g.home`; the page-wide
+   `.market { display: none }` (predictions "Hide market") also hid the chart's `path.market` → `display: inline`.
+   **Don't put macro output (HTML) in attributes; don't reuse `.market` as a class.**
    **Not yet:** playoffs, the NBA Cup final. Next steps:
    `docs/basketball-research-2026-11-28.md` §5 (log ESPN lines with first-seen time, then models).
+24. **NBA history (2026-12-02; Claude keyed `cfb/nba_history.py` at the user's request, rule unchanged):**
+   - `games 2008-2026`: sportsdataverse `espn_nba_schedules` parquet (1 download per season; ESPN ids). Only finished
+     regular-season (`season_type` 2, type `STD`) games between the 30 teams already in `teams` (history never adds
+     teams or renames them: today's names throughout). Skipped: All-Star / Rising Stars / World vs USA (filed as STD),
+     postponed games' old ids (unfinished; 58 removed, 32 of them 2020-21). Weeks from each season's own opening
+     Monday (same rule as `espn.schedule_week`). Loaded: **22,808 games, 19 seasons**, final counts match the real
+     totals (1,230; 990 in 2011-12; 1,229 in 2012-13; 1,059 in 2019-20; 1,080 in 2020-21). Playoffs / play-in not loaded.
+   - `kaggle < reference/nba_2008-2026.csv` (user's download of Kaggle "NBA Betting Data | October 2007 to June 2026";
+     page licence CC0, sources listed: Sportsbook Reviews Online, ESPN, Sportsbook Review (user, 2026-12-02); the
+     uploader's CC0 can't clear SBRO's own no-reuse terms, so personal use only, don't republish the lines; git-ignored): `lines` provider `kaggle`, home-signed from
+     `whos_favored`; matched 22,808 / 22,808 (home, away, Eastern date ±1). Sanity: mean result vs line within ±0.5
+     every season, spread MAE 8.7-10.8, total MAE 13.2-14.9. **Kaggle = closing lines:** vs DraftKings 2025-26 (n 978)
+     it is 0.46 pts from DK's close but 1.68 from DK's open (totals 0.67 vs 2.84); 2018-23 it sits 0.11-0.24 from
+     ESPN consensus (same number 62-79%). No openers anywhere before 2025-26 → accuracy-at-the-close only.
+   - `lines 2017-2023 2026`: ESPN summary `pickcenter` per game (0.4 s pause; resumable: skips games with an espn-*
+     line) → `espn-consensus`, `espn-teamrankings`, `espn-numberfire` (lines + moneylines only; its "spread odds"
+     are probabilities), `espn-draftkings` (2025-26, with open). 2023-24 / 2024-25 have none (`NO_ESPN_LINES`).
+     **Loaded 2026-12-02:** every game 2016-17 to 2022-23 (8,289; consensus 2019 only 835, no consensus totals 2017,
+     numberfire to 2021); 2025-26: 979 of 1,230, **nothing before 2025-11-24** (ESPN keeps no pickcenter earlier).
+     **2017 `espn-consensus` is bad:** 7.5% of spreads have the wrong sign vs TeamRankings (2018: 0.7%): don't use it.
+     Run as a one-off container: `docker compose run --rm -T --no-deps worker python -u -m cfb.nba_history lines …`.
+   - All lines are evaluation only (never model inputs), untimed: accuracy-at-the-close checks, not edge tests.
 
 ## Model
 

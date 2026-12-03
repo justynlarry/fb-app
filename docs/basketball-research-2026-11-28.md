@@ -30,6 +30,16 @@ devGray; "reported" = from docs or search results, not verified.
   doubtful. **Check on a live game tonight** before designing the scores row.
 - `.../nba/injuries`: works (27 teams, 100 players, with comment and date). `.../mens-college-basketball/injuries`: empty.
 
+**Update 2026-12-02 (NBA line history, sampled 3 games each in Dec 2017, 2019, 2021–25):** past summaries
+`pickcenter` has `consensus` + `teamrankings` (+ `numberfire` to ~2020) spread and total in 2017–18 to 2022–23
+(one untimed number each, close-ish; providers differ by up to 2 pts on a game), **nothing in 2023–24 and 2024–25**,
+and DraftKings in 2025–26. So ESPN alone gives a free close-ish line for ~6 of the last 9 seasons, enough for an
+accuracy-at-the-close check like the NFL's nflverse line, never an edge test. Kaggle "NBA Betting Data | October 2007 to
+June 2026" (`cviaxmiwnptr/nba-betting-data-october-2007-to-june-2024`): licence CC0 per the page, sources Sportsbook Reviews Online / ESPN /
+Sportsbook Review (user read the page); in `reference/nba_2008-2026.csv`, loaded as `lines` provider `kaggle` (personal
+use only: SBRO's terms forbid reuse whatever the uploader's licence says). Live timed lines: `espn_lines` (from 2026-12-02). Live ESPN NBA possession: never set
+(checked on 9 games); timeouts + bonus come from the summary (CLAUDE.md item 23).
+
 ### 2.2 sportsdataverse-data (GitHub releases, free, ESPN-derived, updated daily) — checked
 Release tags in `sportsdataverse/sportsdataverse-data` (parquet + csv, files named by season = ending year, 2027 = 2026-27):
 - NBA: `espn_nba_schedules`, `espn_nba_team_boxscores` (1994–2027), `espn_nba_player_boxscores`, `espn_nba_pbp`
@@ -127,3 +137,8 @@ only for one of them.
 - ESPN basketball timeouts (community): https://github.com/vasqued2/ha-teamtracker/wiki/Known-Defects-in-the-ESPN-API
 - Historical odds: https://dss.princeton.edu/catalog/resource6741 · https://www.teamrankings.com/nba/odds-movement/over-under/results/
 - Data-use terms: https://www.sports-reference.com/data_use.html
+
+**History loaded (2026-12-02, `cfb/nba_history.py`, details in CLAUDE.md item 24):** 22,808 regular-season games
+2007-08 to 2025-26; Kaggle closing lines on all of them; ESPN pickcenter lines on every game 2016-17 to 2022-23 and on
+2025-26 games from Nov 24, 2025 (DraftKings with openers). Kaggle matches closing numbers, not openers: the only openers
+are 2025-26 DraftKings, so history supports accuracy-at-the-close checks, not edge tests.

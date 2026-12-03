@@ -1586,7 +1586,9 @@ table.scores:not(.predictions):not(.results-picks) tr.fav > :first-child { box-s
 .game-chart .grid { stroke: var(--border); stroke-width: 1; }
 .game-chart .axis { fill: var(--muted); font-size: 11px; }
 .game-chart .kickoff { stroke: var(--muted); stroke-dasharray: 4 4; }
-.game-chart .market { fill: none; stroke: var(--text); stroke-width: 2; }
+/* display: inline overrides the page-wide ".market { display: none }" (the predictions "Hide market" switch),
+   which also hid this line */
+.game-chart .market { display: inline; fill: none; stroke: var(--text); stroke-width: 2; }
 .game-chart .ours { fill: var(--pick); stroke: var(--surface); stroke-width: 1.5; }
 .game-chart .guide { stroke: var(--muted); stroke-width: 1; }
 .chart-tip {

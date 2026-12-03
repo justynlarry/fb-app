@@ -85,6 +85,57 @@
   </p>
 </section>
 
+{#- ---------- NBA: ESPN's line (espn_lines, one book), each change as we first saw it ---------- #}
+{%- if espn_lines %}
+{%- set now_line = espn_lines[-1] %}
+{%- set H = team_name(g.home, lg) %}{% set A = team_name(g.away, lg) %}
+<h2 class="section-title">The line <span class="muted small">{{ now_line.provider }}, via ESPN</span></h2>
+<section class="cards game-numbers">
+  <div class="card">
+    <div class="card-label">Spread{{ ' now' if state == 'pre' else ', last before tip-off' }}</div>
+    <div class="card-value">{{ line_text(now_line.home_spread, H, A) }}</div>
+    <div class="card-sub">{{ price_text(now_line.home_spread_price) }} / {{ price_text(now_line.away_spread_price) }}
+      {%- if now_line.open_home_spread is not none %} · opened {{ line_text(now_line.open_home_spread, H, A) }}{% endif %}</div>
+  </div>
+  <div class="card">
+    <div class="card-label">Total</div>
+    <div class="card-value">{{ '%.1f'|format(now_line.total) if now_line.total is not none else '–' }}</div>
+    <div class="card-sub">o {{ price_text(now_line.over_price) }} / u {{ price_text(now_line.under_price) }}
+      {%- if now_line.open_total is not none %} · opened {{ '%.1f'|format(now_line.open_total) }}{% endif %}</div>
+  </div>
+  <div class="card">
+    <div class="card-label">Moneyline</div>
+    <div class="card-value">{{ price_text(now_line.home_ml) }} <span class="muted small">/</span> {{ price_text(now_line.away_ml) }}</div>
+    <div class="card-sub">{{ H }} / {{ A }}
+      {%- if now_line.open_home_ml is not none %} · opened {{ price_text(now_line.open_home_ml) }} / {{ price_text(now_line.open_away_ml) }}{% endif %}</div>
+  </div>
+  <div class="card">
+    <div class="card-label">Changes seen</div>
+    <div class="card-value">{{ espn_lines|length - 1 }}</div>
+    <div class="card-sub">first seen {{ espn_lines[0].seen_at.astimezone(g.local_start.tzinfo).strftime('%a %-I:%M %p') }}</div>
+  </div>
+</section>
+<p class="muted small">Lines are {{ H }}'s: negative = {{ H }} favoured. "Opened" is the book's first number as ESPN shows it
+  (no time given); the chart starts when our poller first saw a line (logging began Dec 2, 2026).</p>
+
+<h2 class="section-title">Line history</h2>
+<section class="game-chart-card" aria-label="Line history chart">
+  <div class="chart-tabs" role="group" aria-label="Show">
+    <button type="button" class="toggle" data-kind="spread" aria-pressed="true">Spread</button>
+    <button type="button" class="toggle" data-kind="total" aria-pressed="false">Total</button>
+  </div>
+  <div class="game-chart" id="game-chart" data-home="{{ g.home }}"
+       data-kickoff="{{ (g.start_time.timestamp() * 1000)|int }}" data-start-label="tip-off"
+       data-market-label="{{ now_line.provider }}"
+       data-tz="{{ request.state.tz_name if request.state.tz_name is defined else 'America/Denver' }}"></div>
+  <p class="chart-legend muted small">
+    <span class="key key-market"></span> {{ now_line.provider }}'s line, held until it changed · {{ espn_lines|length }} {{ 'line' if espn_lines|length == 1 else 'lines' }} seen
+  </p>
+  {%- set market_points = [] %}{% for e in espn_lines %}{% set _ = market_points.append({'t': e.t, 'spread': e.home_spread, 'total': e.total}) %}{% endfor %}
+  <script type="application/json" id="game-chart-data">{{ {'market': market_points, 'ours': []}|tojson }}</script>
+</section>
+{%- endif %}
+
 {#- ---------- Our numbers vs the market (latest pick_log row) ---------- #}
 {%- if last %}
 <h2 class="section-title">Our numbers</h2>
@@ -131,7 +182,7 @@
     <button type="button" class="toggle" data-kind="spread" aria-pressed="true">Spread</button>
     <button type="button" class="toggle" data-kind="total" aria-pressed="false">Total</button>
   </div>
-  <div class="game-chart" id="game-chart" data-home="{{ team_name(g.home, lg) }}"
+  <div class="game-chart" id="game-chart" data-home="{{ g.home }}"
        data-kickoff="{{ (g.start_time.timestamp() * 1000)|int }}"
        data-tz="{{ request.state.tz_name if request.state.tz_name is defined else 'America/Denver' }}"></div>
   <p class="chart-legend muted small">
@@ -190,9 +241,9 @@
 </ul>
 {%- endif %}
 
-{%- if not last and not history %}
+{%- if not last and not history and not espn_lines %}
 <p class="muted">No odds saved for this game yet{{ ' (the odds feed began Nov 12, 2026 for college, Nov 16 for the NFL)' if g.season <= 2026 }}.</p>
 {%- endif %}
 
-{%- if history %}<script src="/static/game-chart.js?v=2026-12-02a" defer></script>{% endif %}
+{%- if history or espn_lines %}<script src="/static/game-chart.js?v=2026-12-02-nba" defer></script>{% endif %}
 {% endblock %}

@@ -298,6 +298,24 @@ GROUP BY s.fetched_at
 ORDER BY s.fetched_at
 """
 
+# ESPN's line (one book, DraftKings) each time it changed before tip-off, oldest first (espn_lines, logged by the
+# poller).  The NBA's only line source so far; the last row is the line now.
+GAME_ESPN_LINES_SQL = """
+SELECT e.seen_at,
+       (extract(epoch FROM e.seen_at) * 1000)::float8 AS t,
+       e.provider,
+       e.home_spread::float8 AS home_spread, e.home_spread_price, e.away_spread_price,
+       e.total::float8 AS total, e.over_price, e.under_price,
+       e.home_ml, e.away_ml,
+       e.open_home_spread::float8 AS open_home_spread, e.open_total::float8 AS open_total,
+       e.open_home_ml, e.open_away_ml
+FROM espn_lines e
+JOIN games g ON g.id = e.game_id
+WHERE e.game_id = %(game_id)s
+  AND e.seen_at < g.start_time
+ORDER BY e.seen_at
+"""
+
 # Our number and pick at every save (pick_log), oldest first; the last row is the current pick.
 GAME_PICKS_SQL = """
 SELECT recorded_at,
@@ -2663,12 +2681,15 @@ def game_page(request: Request, game_id: int):
         history = conn.execute(GAME_LINE_HISTORY_SQL, params).fetchall()
         ours = conn.execute(GAME_PICKS_SQL, params).fetchall()
         books = conn.execute(GAME_BOOKS_SQL, params).fetchall()
+        espn_lines = []
+        if game["league"] == "nba":          # no Odds API snapshots for the NBA: ESPN's logged line instead
+            espn_lines = conn.execute(GAME_ESPN_LINES_SQL, params).fetchall()
     game["local_start"] = game["start_time"].astimezone(viewer_tz(request))
     add_my_bets([game], request.state.user["id"])
     return templates.TemplateResponse(
         request, "game.html",
         {"active": "", "game": game, "league": game["league"],
-         "history": history, "ours": ours, "books": books},
+         "history": history, "ours": ours, "books": books, "espn_lines": espn_lines},
     )
 
 
