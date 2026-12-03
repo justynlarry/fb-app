@@ -38,12 +38,13 @@ METRICS = [
     "fg3a_rate",  # share of field-goal attempts from three (style)
 ]
 
-# Provisional defaults.  The real values are chosen in step 4 on seasons 2010-2015 only, then frozen.
+# Chosen 2026-12-03 by nba_model.choose_settings() on 2010-2015 (model-tests.md section 13.1). Frozen: don't re-tune.
+# last_weight and alpha sit on the grid's edges (reported, grid not widened).
 SETTINGS = {
     "half_life_days": 45,   # a game this many days old counts half as much as yesterday's
     "prior_days": 40,       # last season's games fade from full weight to 0 over this many days of the new season
-    "last_weight": 0.5,     # weight of last season's games (before the fade) relative to a game played today
-    "alpha": 1.0,           # ridge shrinkage toward the league average
+    "last_weight": 0.25,    # weight of last season's games (before the fade) relative to a game played today
+    "alpha": 10.0,          # ridge shrinkage toward the league average
 }
 
 # Orlando bubble (2020-07-30 to the end of the 2019-20 regular season): no home court, though not flagged neutral

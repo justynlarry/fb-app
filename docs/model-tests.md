@@ -2225,3 +2225,10 @@ close on 2010-2015 (provisional settings, slopes +0.07 to +0.38). Nothing from 2
   result**; step 5 (live predictions) is paper only for the rest of 2026-27. A pass on S-CLOSE or S-MOVE makes 2027-28 the
   pre-registered live test (rules written before October 2027); failing all three = nba-v1 is an accuracy model only and
   nba-v2 (availability from the timed injury reports, 2019+) is the next step.
+
+### 13.3 Part A result (run 2026-12-03, `python -m cfb.nba_model choose`, log `research/nba/grid-2026-12-03.log`)
+- **Chosen: half_life_days 45, prior_days 40, last_weight 0.25, alpha 10**, pooled spread MAE 2010-2015 **9.3328**.
+  Next: 30 / 40 / 0.25 / 10 at 9.3334 (same at 3 decimals → longer half-life wins, as registered).
+- On the grid edge for last_weight (lowest value) and alpha (highest): reported, grid not widened.
+- The surface is flat: all 72 settings within 9.333-9.430; every top-ten setting has last_weight 0.25.
+- Frozen in `nba_ratings.SETTINGS`. Part B not yet run.

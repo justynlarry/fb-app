@@ -14,6 +14,7 @@ they are still predicted and reported.
     python -m cfb.nba_model check 2010-2015     walk-forward on the settings seasons, vs the Kaggle close
 """
 
+import csv
 import sys
 
 import numpy as np
@@ -204,6 +205,201 @@ def report(games):
               f" | {calib:.2f}{flag}")
 
 
+# ------ ------ Part B: the registered 2016-2026 run (model-tests.md section 13.2) ------ ------
+
+JUDGE_SEASONS = range(2016, 2027)
+BAR = 2.13                      # one-sided, 3 tests (alpha 0.0166); applied as the t(G - 1) quantile
+ML_TO_SPREAD = -0.03148         # spread = ML_TO_SPREAD x total x logit(no-vig home probability), step 1
+OPEN_TOTAL_DAYS = 30            # T for the open's conversion = mean Kaggle close total over the 30 days before
+STAR_MINUTES = 25               # injury gap: a player averaging 25+ minutes over his team's previous 10 games
+STAR_GAMES = 10
+
+
+def save_predictions(games, is_backtest, version=MODEL_VERSION):
+    """One row per game in predictions (shared with football).  A backtest never overwrites a live prediction."""
+    with connect() as conn:
+        for game_id, g in games.iterrows():
+            conn.execute(
+                """
+                INSERT INTO predictions (game_id, model_version, home_points, away_points,
+                                         spread, total, weeks_played, is_backtest)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                ON CONFLICT (game_id, model_version) DO UPDATE SET
+                    home_points  = EXCLUDED.home_points,
+                    away_points  = EXCLUDED.away_points,
+                    spread       = EXCLUDED.spread,
+                    total        = EXCLUDED.total,
+                    weeks_played = EXCLUDED.weeks_played,
+                    is_backtest  = EXCLUDED.is_backtest,
+                    created_at   = now()
+                WHERE predictions.is_backtest OR NOT EXCLUDED.is_backtest
+                """,
+                (int(game_id), version, round(float(g["home_pred"]), 2), round(float(g["away_pred"]), 2),
+                 round(float(g["spread"]), 2), round(float(g["total"]), 2), int(g["days_in"]) // 7, is_backtest),
+            )
+    return len(games)
+
+
+def cluster_slope(x, y, clusters):
+    """OLS slope of y on x with a cluster-robust (CR1) SE.  Returns (slope, se, number of clusters)."""
+    x, y = np.asarray(x, float), np.asarray(y, float)
+    xc = x - x.mean()
+    b = np.sum(xc * (y - y.mean())) / np.sum(xc ** 2)
+    e = (y - y.mean()) - b * xc
+    scores = pd.Series(xc * e).groupby(np.asarray(clusters)).sum()
+    g, n = len(scores), len(x)
+    var = np.sum(scores ** 2) / np.sum(xc ** 2) ** 2 * g / (g - 1) * (n - 1) / (n - 2)
+    return b, float(np.sqrt(var)), g
+
+
+def open_spreads(games):
+    """S-MOVE's open: first timed TeamRankings moneyline before tip, converted with a total known beforehand."""
+    with connect() as conn:
+        first = conn.execute(
+            """
+            SELECT DISTINCT ON (m.game_id) m.game_id, m.home_ml, m.away_ml
+            FROM nba_moneylines m JOIN games g ON g.id = m.game_id
+            WHERE m.kind = 'move' AND m.seen_at < g.start_time AND g.season BETWEEN 2016 AND 2026
+            ORDER BY m.game_id, m.seen_at
+            """).fetchall()
+        closes = conn.execute(
+            """
+            SELECT (g.start_time AT TIME ZONE 'America/New_York')::date AS day, l.over_under::float8
+            FROM lines l JOIN games g ON g.id = l.game_id
+            WHERE l.provider = 'kaggle' AND g.league = 'nba' AND l.over_under IS NOT NULL
+            """).fetchall()
+    totals = pd.DataFrame(closes, columns=["day", "total"])
+    totals["day"] = pd.to_datetime(totals["day"])
+    daily = totals.groupby("day")["total"].agg(["sum", "count"])
+
+    def prior_total(day):
+        window = daily[(daily.index >= day - pd.Timedelta(days=OPEN_TOTAL_DAYS)) & (daily.index < day)]
+        return window["sum"].sum() / window["count"].sum() if window["count"].sum() else np.nan
+
+    def implied(ml):
+        return -ml / (100.0 - ml) if ml < 0 else 100.0 / (ml + 100.0)
+
+    out, skipped = {}, 0
+    for game_id, home_ml, away_ml in first:
+        if game_id not in games.index:
+            continue
+        if abs(home_ml) < 100 or abs(away_ml) < 100:
+            skipped += 1
+            continue
+        p = implied(home_ml) / (implied(home_ml) + implied(away_ml))
+        out[game_id] = ML_TO_SPREAD * prior_total(games.at[game_id, "day"]) * np.log(p / (1 - p))
+    return pd.Series(out, name="open_spread"), skipped
+
+
+def star_absences(stream, games):
+    """Injury gap (hindsight, reported only): game ids where either team was missing a player who averaged
+    STAR_MINUTES+ over his team's previous STAR_GAMES games (missed games count 0) and played for the team in its
+    previous game.  `stream` = player_boxscores.csv."""
+    with connect() as conn:
+        ids = dict(conn.execute(
+            "SELECT nba_game_id, game_id FROM nba_team_games n JOIN games g ON g.id = n.game_id "
+            "WHERE g.season BETWEEN 2015 AND 2026 GROUP BY 1, 2").fetchall())
+    minutes = {}                                 # (nba game id, team) -> {player: minutes}
+    for r in csv.DictReader(stream):
+        if r["game_id"] in ids and r["game_id"].startswith("002"):
+            m = float(r["min"] or 0)
+            minutes.setdefault((r["game_id"], r["team_id"]), {})[r["player_id"]] = m
+    by_team = {}
+    for (nba_id, team), players in minutes.items():
+        by_team.setdefault(team, []).append((nba_id, players))
+    missing = set()
+    for team, team_games in by_team.items():
+        team_games.sort()                        # NBA.com ids run in date order within a season
+        for i in range(1, len(team_games)):
+            nba_id, players = team_games[i]
+            if nba_id[3:5] != team_games[i - 1][0][3:5]:
+                continue                         # first game of a season: no previous game this season
+            recent = team_games[max(0, i - STAR_GAMES):i]
+            if len(recent) < STAR_GAMES:
+                continue
+            last_game = recent[-1][1]
+            for player, last_min in last_game.items():
+                if last_min <= 0:
+                    continue
+                avg = sum(g.get(player, 0.0) for _, g in recent) / STAR_GAMES
+                if avg >= STAR_MINUTES and players.get(player, 0.0) <= 0:
+                    missing.add(ids[nba_id])
+                    break
+    return {g for g in missing if g in games.index}
+
+
+def judged(name, x, y, games, by_season):
+    """One registered test: pooled day-clustered slope vs the t(G - 1) bar, and the season count."""
+    from scipy import stats
+    b, se, g = cluster_slope(x, y, games.loc[x.index, "day"])
+    crit = stats.t.ppf(stats.norm.cdf(BAR), g - 1)
+    seasons = games.loc[x.index, "season"]
+    signs = {s: np.polyfit(x[seasons == s], y[seasons == s], 1)[0] for s in sorted(set(seasons))}
+    positive = sum(v > 0 for v in signs.values())
+    ok = b / se >= crit and positive >= 7
+    print(f"{name}: slope {b:+.4f} ± {se:.4f} (z {b / se:+.2f}, bar t(G-1) {crit:.3f}, G {g}, n {len(x)}); "
+          f"positive in {positive} of {len(signs)} seasons -> {'PASS' if ok else 'FAIL'}")
+    by_season[name] = signs
+    return ok
+
+
+def backtest(player_stream=None):
+    """The registered run (section 13.2): frozen SETTINGS, every season 2016-2026 predicted by a model trained on
+    earlier seasons, saved as nba-v1 backtest rows, then the reported items and the three judged tests."""
+    print(f"settings (frozen): {SETTINGS}")
+    rows = build_rows(SETTINGS, FIRST_SEASON, max(JUDGE_SEASONS))
+    games = walk_forward(rows, JUDGE_SEASONS)
+    print(f"{save_predictions(games, is_backtest=True)} games saved as {MODEL_VERSION} backtest predictions\n")
+
+    print("== reported: all games, no-crowd seasons flagged ==")
+    report(games)
+    games = games.join(kaggle_close(games.index), how="left")
+    margin = games["away_points"] - games["home_points"]
+    points = games["home_points"] + games["away_points"]
+    print("\nspread miss by days into the season (judged games):")
+    judge = games[~games["no_crowd"]]
+    for lo, hi in ((0, 14), (14, 30), (30, 60), (60, 120), (120, 400)):
+        g = judge[(judge["days_in"] >= lo) & (judge["days_in"] < hi) & judge["close_spread"].notna()]
+        print(f"  days {lo:3d}-{hi:3d}: n {len(g):5d}  ours {np.mean(np.abs(margin[g.index] - g['spread'])):.2f}"
+              f"  close {np.mean(np.abs(margin[g.index] - g['close_spread'])):.2f}")
+    model = train(rows[rows["season"] < max(JUDGE_SEASONS)])
+    print("\nschedule coefficients (trained through 2025):")
+    print(coefficients(model)[SCHEDULE_FEATURES + ["exp_points", "exp_pace"]].round(2).to_string())
+    no_crowd_games = games[games["no_crowd"]]
+    print(f"\nno-crowd games (not judged): n {len(no_crowd_games)}, spread miss ours "
+          f"{np.mean(np.abs(margin[no_crowd_games.index] - no_crowd_games['spread'])):.2f} vs close "
+          f"{np.mean(np.abs(margin[no_crowd_games.index] - no_crowd_games['close_spread'])):.2f}")
+
+    if player_stream is not None:
+        missing = star_absences(player_stream, judge)
+        print("\ninjury gap (HINDSIGHT, reported only): 25+ minute player missing on either team")
+        for label, part in (("missing", judge[judge.index.isin(missing)]),
+                            ("full", judge[~judge.index.isin(missing)])):
+            part = part[part["close_spread"].notna()]
+            x = part["spread"] - part["close_spread"]
+            y = margin[part.index] - part["close_spread"]
+            b, se, g = cluster_slope(x, y, part["day"])
+            print(f"  {label:8s} n {len(part):5d}  miss ours {np.mean(np.abs(margin[part.index] - part['spread'])):.2f}"
+                  f"  close {np.mean(np.abs(y)):.2f}  slope at close {b:+.3f} ± {se:.3f}")
+
+    print("\n== judged (section 13.2), no-crowd games out ==")
+    by_season = {}
+    ok = judge["close_spread"].notna()
+    j = judge[ok]
+    judged("S-CLOSE", j["spread"] - j["close_spread"], margin[j.index] - j["close_spread"], judge, by_season)
+    ok = judge["close_total"].notna()
+    j = judge[ok]
+    judged("T-CLOSE", j["total"] - j["close_total"], points[j.index] - j["close_total"], judge, by_season)
+    opens, skipped = open_spreads(judge)
+    j = judge.join(opens, how="inner")
+    j = j[j["close_spread"].notna() & j["open_spread"].notna()]
+    print(f"S-MOVE: {len(j)} games with an open; {skipped} left out (moneyline under |100|)")
+    judged("S-MOVE", j["spread"] - j["open_spread"], j["close_spread"] - j["open_spread"], judge, by_season)
+    print("\nper-season slopes:")
+    for name, signs in by_season.items():
+        print(f"  {name}: " + "  ".join(f"{s} {v:+.3f}" for s, v in signs.items()))
+
+
 def coefficients(model, features=FEATURES):
     """The fitted points-model coefficients, largest first."""
     coefs = pd.Series(model.coef_, index=features)
@@ -221,5 +417,9 @@ if __name__ == "__main__":
         print(coefficients(model)[SCHEDULE_FEATURES + ["exp_points", "exp_pace"]].round(2).to_string())
     elif len(sys.argv) >= 2 and sys.argv[1] == "choose":
         choose_settings()
+    elif len(sys.argv) >= 2 and sys.argv[1] == "backtest":
+        # player_boxscores.csv on stdin for the injury-gap item:
+        #   python3 scripts/zip-member.py reference/nba_kaggle_csv.zip player_boxscores.csv | ... backtest -
+        backtest(sys.stdin if sys.argv[-1] == "-" else None)
     else:
-        sys.exit("usage: python -m cfb.nba_model check <first>-<last> | choose")
+        sys.exit("usage: python -m cfb.nba_model check <first>-<last> | choose | backtest [-]")
