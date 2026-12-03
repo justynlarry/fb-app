@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import team_cell, line_text, side_number, book_name, price_text, league_tabs, schedule_text, team_name, money, bet_text %}
+{% from "_macros.html" import team_cell, line_text, side_number, book_name, price_text, league_tabs, schedule_text, team_name, money, bet_text, avatar %}
 {% block title %}Results{% endblock %}
 {% block body_class %}wide{% endblock %}
 
@@ -304,7 +304,7 @@
       {%- for u in bettors %}
       {%- set decided = u.wins + u.losses %}
       <tr>
-        <td class="label">{% if u.is_me %}<a href="/bets">{{ u.username }}</a> <span class="muted small">(you)</span>{% else %}<a href="/bets?user={{ u.username|urlencode }}">{{ u.username }}</a>{% endif %}</td>
+        <td class="label">{% if u.is_me %}<a class="who" href="/bets">{{ avatar(u.avatar, u.username, 22) }}{{ u.username }}</a> <span class="muted small">(you)</span>{% else %}<a class="who" href="/bets?user={{ u.username|urlencode }}">{{ avatar(u.avatar, u.username, 22) }}{{ u.username }}</a>{% endif %}</td>
         <td class="num" data-label="W–L–P">{{ u.wins }}–{{ u.losses }}{% if u.pushes %}–{{ u.pushes }}{% endif %}</td>
         <td class="num" data-label="Win %">{{ '%.1f%%'|format(100 * u.wins / decided) if decided else '–' }}</td>
         <td class="num money {{ 'pos' if u.profit|float > 0 else ('neg' if u.profit|float < 0) }}" data-label="Profit">{{ money(u.profit, true) if (decided or u.pushes) else '–' }}</td>
@@ -338,7 +338,7 @@
       <tr>
         <td class="full">{{ team_name(b.away, b.league) }} at {{ team_name(b.home, b.league) }}
           <div class="muted small">{{ b.local_start.strftime('%a %b %-d, %-I:%M %p') }}</div></td>
-        <td data-label="Who">{{ b.username }}</td>
+        <td data-label="Who"><span class="who">{{ avatar(b.avatar, b.username, 20) }}{{ b.username }}</span></td>
         <td class="bet-what full" data-label="Bet">{{ bet_text(b) }} <span class="price">{{ '%+d'|format(b.price) }}</span>
           {%- if b.logged_after_kickoff %} <span class="late-tag" title="Saved after the game had started">logged after kickoff</span>{% endif %}</td>
         <td data-label="Book">{{ b.book }}</td>
@@ -369,7 +369,7 @@
       {%- for u in parlay_bettors %}
       {%- set decided = u.wins + u.losses %}
       <tr>
-        <td class="label">{% if u.is_me %}<a href="/bets#parlays">{{ u.username }}</a> <span class="muted small">(you)</span>{% else %}<a href="/bets?user={{ u.username|urlencode }}#parlays">{{ u.username }}</a>{% endif %}</td>
+        <td class="label">{% if u.is_me %}<a class="who" href="/bets#parlays">{{ avatar(u.avatar, u.username, 22) }}{{ u.username }}</a> <span class="muted small">(you)</span>{% else %}<a class="who" href="/bets?user={{ u.username|urlencode }}#parlays">{{ avatar(u.avatar, u.username, 22) }}{{ u.username }}</a>{% endif %}</td>
         <td class="num" data-label="W–L–P">{{ u.wins }}–{{ u.losses }}{% if u.pushes %}–{{ u.pushes }}{% endif %}</td>
         <td class="num" data-label="Win %">{{ '%.1f%%'|format(100 * u.wins / decided) if decided else '–' }}</td>
         <td class="num money {{ 'pos' if u.profit|float > 0 else ('neg' if u.profit|float < 0) }}" data-label="Profit">{{ money(u.profit, true) if (decided or u.pushes) else '–' }}</td>
@@ -403,7 +403,7 @@
           {%- if p.leagues|length > 1 %} <span class="chip chip-neutral" title="Has college and NFL legs: shown on both tabs">mixed</span>{% endif %}
           {%- if p.logged_after_kickoff %} <span class="late-tag" title="Saved after its first game had started">logged after kickoff</span>{% endif %}
           <div class="muted small">{{ p.local_start.strftime('%a %b %-d, %-I:%M %p') }}</div></td>
-        <td data-label="Who">{{ p.username }}</td>
+        <td data-label="Who"><span class="who">{{ avatar(p.avatar, p.username, 20) }}{{ p.username }}</span></td>
         <td class="full parlay-legs-cell" data-label="Legs">
           {%- for leg in p.legs %}
           <div class="leg-{{ leg.outcome or 'pending' }}"><span class="leg-mark" title="{{ leg.outcome|capitalize if leg.outcome else 'Not played yet' }}">{{ {'win': '✓', 'loss': '✗', 'push': '–'}.get(leg.outcome, '•') }}</span>

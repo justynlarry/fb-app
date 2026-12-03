@@ -15,7 +15,7 @@ Add a small JS chart library for rating trends and backtest results.
 *Source: design brief, Architecture (app container).*
 
 ### Avatars (Norse gods, cartoon)
-**Status (2026-12-02): artwork DONE and final for now (user: "ah-mazing"). Next: integrate. Pick up 2026-12-03.**
+**Status (2026-12-03): BUILT and live** (see CLAUDE.md item 25). Kept here for the design notes; remove when no longer useful.
 Each user picks an avatar from a fixed set (no uploads). Shown in the header, home greeting, My bets, Results
 bettor tables; initials in a coloured circle until one is picked.
 - **Final set (13):** `design/avatar-drafts/round-4/` = odin, thor, loki, loki-toboggan, freyja, heimdall, tyr, frigg,

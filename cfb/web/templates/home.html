@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block body_class %}wide{% endblock %}
-{% from "_macros.html" import team_name, team_href, side_number, book_name, price_text, bet_text, money, tz_label, move_chip %}
+{% from "_macros.html" import team_name, team_href, side_number, book_name, price_text, bet_text, money, tz_label, move_chip, avatar %}
 {#- Home dashboard (2026-12-02): "/".  main.py home_page passes (each a list, often empty):
       live    DASH_LIVE_SQL     games in progress, every league
       teams   DASH_TEAMS_SQL    each starred team's next game (or one from the last 24 h)
@@ -29,7 +29,7 @@
 {% block content %}
 <div class="page-head page-head-row">
   <div>
-    <h1>Hi, {{ user.first_name or user.username }}</h1>
+    <h1 class="who-head">{{ avatar(user.avatar, ((user.first_name ~ ' ' ~ (user.last_name or '')) if user.first_name else user.username), 44) }}<span>Hi, {{ user.first_name or user.username }}</span></h1>
     <p class="muted">{{ now_local.strftime('%A, %B %-d') if now_local is defined else '' }} · times in {{ tz_label(request) }}</p>
   </div>
   <div class="head-actions">

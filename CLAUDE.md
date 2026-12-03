@@ -401,6 +401,15 @@ Store times in UTC; display in the user's local time zone (`TZ` in `.env`).
      no-crowd games out of the summary / week bands, in the season table (marked); week bands 0, 1–2, 3–5, 6–11, 12–19, 20+.
      12,038 judged games = the registered backtest. Open / line-moved columns college only (`has_open` in backtest.html).
 
+25. **Avatars (2026-12-03; user typed 050, `session_user`, `AVATARS` / `AvatarIn` / `POST /api/account/avatar`; Claude
+   fixed two keys that didn't match the file names and a `$(user_id)s` placeholder, and typed the step-4 `u.avatar`
+   additions at the user's request, rule unchanged):** `users.avatar` = a key of `main.py AVATARS` (13 Norse gods,
+   `static/img/avatars/<key>.svg`, drawn in `design/avatar-drafts/round-4/`; NULL = initials in one of six coloured
+   circles). Picker on /account (labelled grid, current one named; "Use my initials instead"); macro `avatar(key, label,
+   size)` in `_macros.html`; shown in the header, home greeting, My bets (title + sharing links) and Results "Bets
+   placed". Only the 13 keys are accepted (the key becomes an image path). Bump the SVGs' `?v=` when they change.
+   **Found the same day:** college Results took 8.2 s (3.0 s after 034): `pick_results` cost growing again, not avatars.
+
 ## Model
 
 - **Goal: our own independent line, not a copy of the market.** Market lines (CFBD `lines`,

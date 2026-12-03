@@ -1597,7 +1597,7 @@ ORDER BY bet_type NULLS LAST
 
 # Bets on the Results page, for one league: the viewer's own and those of users who share their record
 RESULTS_BETTORS_SQL = """
-SELECT u.username,
+SELECT u.username, u.avatar,
        u.id = %(me)s AS is_me,
        count(*) FILTER (WHERE r.outcome = 'win')  AS wins,
        count(*) FILTER (WHERE r.outcome = 'loss') AS losses,
@@ -1616,7 +1616,7 @@ ORDER BY u.id <> %(me)s, lower(u.username)
 
 # The same users' bets on games from the last 3 weeks (and upcoming ones), newest game first
 RESULTS_BETS_SQL = """
-SELECT u.username, r.bet_type, r.side, r.line, r.price, r.book, r.stake,
+SELECT u.username, u.avatar, r.bet_type, r.side, r.line, r.price, r.book, r.stake,
        r.outcome, r.profit, r.logged_after_kickoff, r.league, r.start_time,
        r.home_points, r.away_points, h.school AS home, a.school AS away
 FROM bet_results r
@@ -1634,7 +1634,7 @@ ORDER BY r.start_time DESC, lower(u.username)
 # Parlay record per user on the Results page: the viewer's own and those of users who share their record.
 # A parlay counts on every league tab that has one of its legs; with a week chosen, if any leg is in that week.
 RESULTS_PARLAY_BETTORS_SQL = """
-SELECT u.username,
+SELECT u.username, u.avatar,
        u.id = %(me)s AS is_me,
        count(*) FILTER (WHERE r.outcome = 'win')  AS wins,
        count(*) FILTER (WHERE r.outcome = 'loss') AS losses,
@@ -1658,7 +1658,7 @@ ORDER BY u.id <> %(me)s, lower(u.username)
 
 # The same users' parlays: last 3 weeks (by last leg) or, with a week chosen, any leg in that week; newest first
 RESULTS_PARLAYS_SQL = """
-SELECT r.id, u.username, r.price, r.book, r.stake, r.leg_count, r.legs_won, r.same_game, r.leagues,
+SELECT r.id, u.username, u.avatar, r.price, r.book, r.stake, r.leg_count, r.legs_won, r.same_game, r.leagues,
        r.first_kickoff, r.logged_after_kickoff, r.outcome, r.profit, r.profit_estimated
 FROM parlay_results r
 JOIN users u ON u.id = r.user_id
@@ -3235,7 +3235,7 @@ def bets_page(request: Request, user: str | None = None, league: str | None = No
         # Other users who share their record, for the "view" links
         sharing = conn.execute(
             """
-            SELECT username FROM users
+            SELECT username, avatar FROM users
             WHERE share_bets AND active AND id <> %s
             ORDER BY lower(username)
             """,
@@ -3243,11 +3243,12 @@ def bets_page(request: Request, user: str | None = None, league: str | None = No
         ).fetchall()
 
         if user is None or user.lower() == me["username"].lower():
-            owner = {"id": me["id"], "username": me["username"], "unit_size": settings["unit_size"]}
+            owner = {"id": me["id"], "username": me["username"], "unit_size": settings["unit_size"],
+                     "avatar": me["avatar"]}
         else:
             owner = conn.execute(
                 """
-                SELECT id, username, unit_size FROM users
+                SELECT id, username, unit_size, avatar FROM users
                 WHERE lower(username) = lower(%s) AND share_bets AND active
                 """,
                 (user,),

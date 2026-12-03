@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import team_name, money, bet_text, tz_label %}
+{% from "_macros.html" import team_name, money, bet_text, tz_label, avatar %}
 {% block title %}{{ 'My bets' if is_me else owner.username ~ "'s bets" }}{% endblock %}
 {% block body_class %}wide{% endblock %}
 
@@ -26,7 +26,7 @@
 
 <div class="page-head page-head-row">
   <div>
-    <h1>{{ 'My bets' if is_me else owner.username ~ "'s bets" }}</h1>
+    <h1 class="who-head">{{ avatar(owner.avatar, owner.username, 40) }}<span>{{ 'My bets' if is_me else owner.username ~ "'s bets" }}</span></h1>
     <p class="muted">{% if chosen is defined and chosen %}<strong>{{ week_label(chosen) }}</strong> · {% endif %}Bets {{ 'you' if is_me else 'they' }} actually placed, graded from the final score
       {%- if owner.unit_size %} · 1 unit = {{ money(owner.unit_size) }}{% endif %} · times in {{ tz_label(request) }}</p>
   </div>
@@ -48,7 +48,7 @@
   <nav class="shared-list small" aria-label="Shared records">
     {%- if not is_me %}<a href="/bets">← My bets</a>{% endif %}
     {%- if sharing %}<span class="muted">Shared records:</span>
-      {%- for s in sharing %} <a href="/bets?user={{ s.username|urlencode }}" {{ 'aria-current="page"' if s.username == owner.username }}>{{ s.username }}</a>{% endfor %}
+      {%- for s in sharing %} <a class="who" href="/bets?user={{ s.username|urlencode }}" {{ 'aria-current="page"' if s.username == owner.username }}>{{ avatar(s.avatar, s.username, 20) }}{{ s.username }}</a>{% endfor %}
     {%- endif %}
   </nav>
   {%- endif %}

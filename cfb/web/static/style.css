@@ -1842,3 +1842,7 @@ details.fold:not([open]) > summary .section-title { margin-bottom: 0.4rem; }
 .avatar-name { font-size: 0.8rem; line-height: 1.2; text-align: center; }
 .avatar-choice[aria-checked="true"] .avatar-name { font-weight: 600; }
 .avatar-clear { margin-top: 0.8rem; color: var(--pick); }
+/* A name with its avatar (Results "Bets placed", My bets) and page titles that start with one (home, My bets) */
+.who { display: inline-flex; align-items: center; gap: 0.4rem; vertical-align: middle; }
+.who-head { display: flex; align-items: center; gap: 0.65rem; }
+.who-head .avatar { box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.6); }
