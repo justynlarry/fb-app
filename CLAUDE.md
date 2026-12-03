@@ -289,7 +289,15 @@ Store times in UTC; display in the user's local time zone (`TZ` in `.env`).
    numbers, up to 7); `fouls.bonusState` ≠ NONE marks the team IN the bonus → its `shortDisplayName` stored in
    `live_scores.down_distance` (the football down-and-distance slot; no migration), shown under a "Bonus" column.
    **ESPN never sets `possession` for the NBA** (false for both teams in every live game checked), so NBA rows show no ball.
-   **Not yet:** records on days the poller hasn't reached, playoffs, the NBA Cup final. Next steps:
+   **Step 3 (same day, Claude keyed it at the user's request, rule unchanged): ESPN line log + records ahead.**
+   `051_espn_lines.sql` (applied; 050 left for avatars): one row per change of ESPN's line (book = `provider`,
+   DraftKings) with `seen_at` = first poll that showed it: home spread + both prices, total + over/under prices, both
+   moneylines, and the book's opener as ESPN shows it (no time). `espn.line_fields` (from `parse_event`'s odds block;
+   `spread` is already the home number), `save_espn_lines` (pre-game only; compares the 8 current columns with the last
+   row per game + book) runs in every poll for **all three leagues** (own try) and in `sync_upcoming`, which now also
+   saves the days-ahead games' `live_scores` (records, ESPN line on Scores). Purpose: a free timed NBA line history
+   (research §5 step 2) and a check on the Odds API snapshots; evaluation / display only, never a model input.
+   **Not yet:** playoffs, the NBA Cup final. Next steps:
    `docs/basketball-research-2026-11-28.md` §5 (log ESPN lines with first-seen time, then models).
 
 ## Model

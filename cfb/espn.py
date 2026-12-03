@@ -76,6 +76,52 @@ def to_int(value):
         return None
 
 
+def to_price(value):
+    """American odds from ESPN's text ("-110", "+368", "EVEN") as a number.  Missing or odd becomes None."""
+    if isinstance(value, str) and value.strip().upper() in ("EVEN", "EV"):
+        return 100
+    return to_int(value)
+
+
+def to_number(value):
+    """A line from ESPN (-10.5 or "-10.5") as a float.  Missing or odd becomes None."""
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def line_fields(odds):
+    """The book's full line from ESPN's odds block: spread (home number), total, moneylines, with prices,
+    and the book's opener.  None when there's no line (ESPN drops the block once a game starts)."""
+    provider = (odds.get("provider") or {}).get("name")
+    if not provider:
+        return None
+
+    def price(market, side, when="close"):
+        return to_price((((odds.get(market) or {}).get(side) or {}).get(when) or {}).get("odds"))
+
+    def open_line(market, side):
+        text = (((odds.get(market) or {}).get(side) or {}).get("open") or {}).get("line")
+        return to_number(text.lstrip("ou")) if isinstance(text, str) else None   # "o232.5" -> 232.5
+
+    return {
+        "provider": provider,
+        "home_spread": to_number(odds.get("spread")),
+        "home_spread_price": price("pointSpread", "home"),
+        "away_spread_price": price("pointSpread", "away"),
+        "total": to_number(odds.get("overUnder")),
+        "over_price": price("total", "over"),
+        "under_price": price("total", "under"),
+        "home_ml": price("moneyline", "home"),
+        "away_ml": price("moneyline", "away"),
+        "open_home_spread": open_line("pointSpread", "home"),
+        "open_total": open_line("total", "over"),
+        "open_home_ml": price("moneyline", "home", "open"),
+        "open_away_ml": price("moneyline", "away", "open"),
+    }
+
+
 def team_rank(side):
     """Poll ranking 1-25, or None.  ESPN uses 99 for unranked."""
     rank = to_int(side.get("curatedRank", {}).get("current"))
@@ -155,6 +201,7 @@ def parse_event(event):
         "spread": odds.get("spread"),
         "over_under": odds.get("overUnder"),
         "odds_details": odds.get("details"),
+        "line": line_fields(odds),                      # the full line for espn_lines, or None
         "away_rank": team_rank(away),
         "home_rank": team_rank(home),
         "away_record": team_record(away, "total"),
@@ -273,16 +320,70 @@ def add_live_details(league, games):
 
 
 def sync_upcoming(league, days=7):
-    """Add the next `days` days of games to the schedule, one ESPN request per day.
-    The NBA scoreboard shows only today's games, so without this the Scores page couldn't list the week ahead.
+    """Add the next `days` days of games to the schedule, one ESPN request per day, with their records and
+    ESPN's line (live_scores, espn_lines).  The NBA scoreboard shows only today's games, so without this the
+    Scores page couldn't list the week ahead, and lines posted days early would be missed.
     Returns how many games ESPN listed."""
     today = datetime.now(MOUNTAIN).date()
     seen = 0
     for ahead in range(1, days + 1):
         games = parse_scoreboard(fetch_scoreboard(league, day=today + timedelta(days=ahead)))
         sync_schedule(league, games)
+        save_live_scores(league, games)
+        save_espn_lines(league, games)
         seen += len(games)
     return seen
+
+
+# The columns of espn_lines that make up one line.  A new row is saved only when one of the first eight changes.
+LINE_COLUMNS = ("home_spread", "home_spread_price", "away_spread_price", "total", "over_price", "under_price",
+                "home_ml", "away_ml", "open_home_spread", "open_total", "open_home_ml", "open_away_ml")
+CURRENT_COLUMNS = LINE_COLUMNS[:8]
+
+
+def save_espn_lines(league, games):
+    """Log ESPN's line for each game that hasn't started, whenever it differs from the last row we saved
+    (same game and book), so seen_at is when we first saw each line.  Returns how many rows were added."""
+    added = 0
+    with connect() as conn:
+        game_ids = dict(
+            conn.execute(
+                "SELECT espn_id, id FROM games WHERE league = %s AND espn_id IS NOT NULL",
+                (league,),
+            ).fetchall()
+        )
+        # The last saved line per (game, book), for this league's games
+        last = {}
+        rows = conn.execute(
+            f"""
+            SELECT DISTINCT ON (e.game_id, e.provider) e.game_id, e.provider, {", ".join(CURRENT_COLUMNS)}
+            FROM espn_lines e
+            JOIN games g ON g.id = e.game_id
+            WHERE g.league = %s AND g.start_time > now() - interval '1 day'
+            ORDER BY e.game_id, e.provider, e.seen_at DESC
+            """,
+            (league,),
+        ).fetchall()
+        for row in rows:
+            last[(row[0], row[1])] = tuple(None if v is None else float(v) for v in row[2:])
+
+        for g in games:
+            line, game_id = g.get("line"), game_ids.get(g["espn_id"])
+            if g["state"] != "pre" or not line or game_id is None:
+                continue
+            current = tuple(None if line[c] is None else float(line[c]) for c in CURRENT_COLUMNS)
+            if all(v is None for v in current) or last.get((game_id, line["provider"])) == current:
+                continue
+            conn.execute(
+                f"""
+                INSERT INTO espn_lines (game_id, provider, {", ".join(LINE_COLUMNS)})
+                VALUES (%s, %s, {", ".join(["%s"] * len(LINE_COLUMNS))})
+                """,
+                (game_id, line["provider"], *[line[c] for c in LINE_COLUMNS]),
+            )
+            last[(game_id, line["provider"])] = current
+            added += 1
+    return added
 
 
 def save_live_scores(league, games):
@@ -473,6 +574,11 @@ def poll():
             except Exception as err:
                 # A broadcast problem must never cost us the scores, which are already saved above
                 print(f"ESPN {league} broadcasts failed: {err!r}")
+            try:
+                save_espn_lines(league, games)
+            except Exception as err:
+                # Same for the line log
+                print(f"ESPN {league} line log failed: {err!r}")
         except Exception as err:
             # One league's feed failing must not stop the other
             print(f"ESPN {league} poll failed: {err!r}")
