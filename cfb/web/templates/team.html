@@ -62,17 +62,20 @@
 
 {% block content %}
 {%- set is_nfl = league == 'nfl' %}
+{%- set is_nba = league == 'nba' %}
 {%- set s = summary %}
+{#- NBA seasons are named by the year they end: 2027 = 2026-27 -#}
+{%- macro season_text(y) -%}{%- if is_nba and y -%}{{ y - 1 }}–{{ '%02d'|format(y % 100) }}{%- else -%}{{ y }}{%- endif -%}{%- endmacro -%}
 <div class="page-head-row">
   <div class="team-head">
     {%- if team.espn_id %}
     <img class="logo team-head-logo" alt="" width="48" height="48"
-         src="https://a.espncdn.com/combiner/i?img=/i/teamlogos/{{ 'nfl' if is_nfl else 'ncaa' }}/500/{{ team.espn_id }}.png&h=96&w=96"
+         src="https://a.espncdn.com/combiner/i?img=/i/teamlogos/{{ league if league in ('nfl', 'nba') else 'ncaa' }}/500/{{ team.espn_id }}.png&h=96&w=96"
          onerror="this.style.visibility='hidden'">
     {%- endif %}
     <div>
-      <h1>{{ team.school }}{% if season %} <span class="week-title">· {{ season }}</span>{% endif %}</h1>
-      <p class="muted small">{{ 'NFL' if is_nfl else (team.conference or team.classification or 'College') }}
+      <h1>{{ team.school }}{% if season %} <span class="week-title">· {{ season_text(season) }}</span>{% endif %}</h1>
+      <p class="muted small">{{ 'NFL' if is_nfl else ('NBA' if is_nba else (team.conference or team.classification or 'College')) }}
         · times in {{ tz_label(request) }} · our numbers are the raw model (overrides not applied)</p>
     </div>
   </div>
@@ -89,7 +92,7 @@
     <label class="sort-control">Season
       <select id="season-select">
         {%- for y in seasons %}
-        <option value="{{ team_href(team.school, league) }}&amp;season={{ y }}" {{ 'selected' if y == season }}>{{ y }}</option>
+        <option value="{{ team_href(team.school, league) }}&amp;season={{ y }}" {{ 'selected' if y == season }}>{{ season_text(y) }}</option>
         {%- endfor %}
       </select>
     </label>
@@ -169,9 +172,12 @@
   {%- elif s.live_games -%}
     Our lines are the predictions made before each kickoff.
   {%- endif %}
-  {%- if not is_nfl and season == 2020 %} 2020 (COVID) is left out of the backtest's judging.{% endif %}
+  {%- if league == 'cfb' and season == 2020 %} 2020 (COVID) is left out of the backtest's judging.{% endif %}
   {%- if is_nfl and season == 2020 %} 2020 had no crowds (home field ≈ 0).{% endif %}
-  {%- if not is_nfl %} Only games involving an FBS team are stored.{% endif %}
+  {%- if is_nba and season == 2020 %} The 2020 bubble games (from July 30) had no crowds: the model gives them no home court.{% endif %}
+  {%- if is_nba and season == 2021 %} 2020–21 was played mostly without crowds: predicted, but not used to train the model.{% endif %}
+  {%- if is_nba %} Regular-season games only (no play-in or playoffs); our backtest lines start in 2015–16.{% endif %}
+  {%- if league == 'cfb' %} Only games involving an FBS team are stored.{% endif %}
   {%- if s.drive_games and s.timed_games < s.drive_games %} Possession times leave out {{ s.drive_games - s.timed_games }} game{{ 's' if s.drive_games - s.timed_games != 1 }} whose drive times don't add up to a full game.{% endif %}
 </p>
 {%- endif %}
@@ -206,7 +212,7 @@
           <div class="team-cell">
             {%- if g.opponent_espn_id %}
             <img class="logo" alt="" loading="lazy" width="24" height="24"
-                 src="https://a.espncdn.com/combiner/i?img=/i/teamlogos/{{ 'nfl' if is_nfl else 'ncaa' }}/500/{{ g.opponent_espn_id }}.png&h=48&w=48"
+                 src="https://a.espncdn.com/combiner/i?img=/i/teamlogos/{{ league if league in ('nfl', 'nba') else 'ncaa' }}/500/{{ g.opponent_espn_id }}.png&h=48&w=48"
                  onerror="this.style.visibility='hidden'">
             {%- endif %}
             <span><span class="muted">{{ 'vs' if (g.is_home or g.neutral_site) else '@' }}</span>
@@ -306,6 +312,8 @@
   Lines are from {{ team.school }}'s side: −3.0 = {{ team.school }} favored by 3. W/L beside the market line = did
   {{ team.school }} cover it. "Miss" = how far each line was from the final margin (green when ours was closer). "Final total" = points scored, and how far over or under the closing total.
   {% if is_nfl %}The NFL open is the books' median from Monday 6 AM of game week (Nov 17, 2026 on); earlier closes are nflverse's line.
+  {% elif is_nba %}NBA closing lines: the Kaggle closing-line set through 2025–26, then ESPN's (DraftKings) last line before
+  tip-off. The open is DraftKings' opener as ESPN shows it (Nov 2025 on). Paper only: no NBA picks are bet.
   {% else %}The open is Bovada's opener (2019 on); the close is the average of the stored books, or our odds feed's median from Nov 2026.{% endif %}
   {% if s.drive_games %}"Drives" = {{ team.school }}'s time of possession, three-and-outs (punt after 3 or fewer plays), giveaways
   (with the points the other team scored on the play or its next drive) and takeaways, from {{ 'nflverse' if is_nfl else "CFBD's" }} drive data; shown

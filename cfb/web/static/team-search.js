@@ -49,7 +49,7 @@
       name.textContent = t.school;
       const tag = document.createElement("span");
       tag.className = "league-tag";
-      tag.textContent = t.league === "nfl" ? "NFL" : "College";
+      tag.textContent = { nfl: "NFL", nba: "NBA" }[t.league] || "College";
       a.append(name, tag);
       li.append(a);
       li.addEventListener("mousemove", () => highlight(i));

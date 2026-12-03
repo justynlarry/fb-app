@@ -43,8 +43,7 @@
       <div>
         <div class="team-name">
           {%- if rank %}<span class="rank">{{ rank }}</span>{% endif -%}
-          {%- if league == 'nba' %}{{ team_name(name, league) }}{# no NBA team page yet #}
-          {%- else %}<a class="team-link" href="{{ team_href(name, league) }}">{{ team_name(name, league) }}</a>{% endif -%}
+          <a class="team-link" href="{{ team_href(name, league) }}">{{ team_name(name, league) }}</a>
           {%- if fav %} <span class="fav-star" title="One of your teams" aria-label="one of your teams">★</span>{% endif -%}
           {%- if p4 %} <span class="p4-chip" title="Power 4: SEC, Big Ten, Big 12, ACC or Notre Dame">P4</span>{% endif -%}
           {%- if has_ball %} <span class="ball" title="Has the ball">{{ '🏀' if league == 'nba' else '🏈' }}</span>{% endif -%}

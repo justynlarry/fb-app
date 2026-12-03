@@ -53,8 +53,7 @@
     {%- endif %}
     <div class="board-name">
       {%- if g[side ~ '_rank'] %}<span class="rank">{{ g[side ~ '_rank'] }}</span> {% endif -%}
-      {%- if lg == 'nba' %}{{ team_name(name, lg) }}{# no NBA team page yet #}
-      {%- else %}<a href="{{ team_href(name, lg) }}">{{ team_name(name, lg) }}</a>{% endif %}
+      <a href="{{ team_href(name, lg) }}">{{ team_name(name, lg) }}</a>
       {%- if g[side ~ '_has_ball'] %} <span class="ball" title="Has the ball">🏈</span>{% endif %}
     </div>
     <div class="muted small">{{ g[side ~ '_record'] or '' }}{% if side == 'home' and not g.neutral_site %}{{ ' · ' if g[side ~ '_record'] }}home{% endif %}</div>

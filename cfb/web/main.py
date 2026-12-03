@@ -859,10 +859,10 @@ WITH tg AS (
 ),
 market AS (
     SELECT l.game_id,
-           avg(l.spread) AS close_spread,
-           avg(l.over_under) AS close_total,
-           avg(l.spread_open) FILTER (WHERE l.provider = 'Bovada') AS open_spread,
-           avg(l.over_under_open) FILTER (WHERE l.provider = 'Bovada') AS open_total
+           avg(l.spread) FILTER (WHERE tg.league <> 'nba' OR l.provider = 'kaggle') AS close_spread,
+           avg(l.over_under) FILTER (WHERE tg.league <> 'nba' OR l.provider = 'kaggle') AS close_total,
+           avg(l.spread_open) FILTER (WHERE l.provider IN ('Bovada', 'espn-draftkings')) AS open_spread,
+           avg(l.over_under_open) FILTER (WHERE l.provider IN ('Bovada', 'espn-draftkings')) AS open_total
     FROM lines l
     JOIN tg ON tg.id = l.game_id
     GROUP BY l.game_id
@@ -878,11 +878,11 @@ SELECT tg.id AS game_id, tg.season, tg.week, tg.season_type, tg.start_time, tg.s
        opp.school AS opponent, opp.espn_id AS opponent_espn_id,
        tg.home_points, tg.away_points,
        l.state, l.away_score AS live_away_score, l.home_score AS live_home_score, l.status_detail,
-       COALESCE(mn.spread, m.close_spread) AS market_spread,
-       COALESCE(mn.total, m.close_total) AS market_total,
+       COALESCE(mn.spread, el.home_spread, m.close_spread) AS market_spread,
+       COALESCE(mn.total, el.total, m.close_total) AS market_total,
        mn.books AS books_count,
-       COALESCE(m.open_spread, op.spread) AS open_spread,
-       COALESCE(m.open_total, op.total) AS open_total,
+       COALESCE(m.open_spread, op.spread, el.open_home_spread) AS open_spread,
+       COALESCE(m.open_total, op.total, el.open_total) AS open_total,
        p.spread AS our_spread, p.total AS our_total, p.model_version, p.is_backtest,
        r.tier, r.side, r.bet_spread, r.spread_outcome, r.spread_units,
        r.total_side, r.bet_total, r.total_outcome, r.total_units,
@@ -916,6 +916,16 @@ LEFT JOIN LATERAL (     -- NFL open: first 4+-book save from Monday 6 AM Mountai
     ORDER BY s.fetched_at
     LIMIT 1
 ) op ON true
+LEFT JOIN LATERAL (     -- NBA: ESPN's (DraftKings) last line before tip-off and its opener (espn_lines, 2026-27 on)
+    SELECT e.home_spread, e.total, e.open_home_spread, e.open_total
+    FROM espn_lines e
+    WHERE tg.league = 'nba'
+      AND e.game_id = tg.id
+      AND e.seen_at < tg.start_time
+      AND e.home_spread IS NOT NULL
+    ORDER BY e.seen_at DESC
+    LIMIT 1
+) el ON true
 LEFT JOIN LATERAL (     -- live pre-game prediction if any, else this version's backtest replay
     SELECT pr.spread, pr.total, pr.model_version, pr.is_backtest
     FROM predictions pr
@@ -1833,7 +1843,7 @@ TEAM_SEARCH_SQL = """
 SELECT league, school
 FROM teams
 WHERE school ILIKE %(pattern)s
-  AND (league = 'nfl' OR classification = 'fbs')
+  AND (league IN ('nfl', 'nba') OR classification = 'fbs')
 ORDER BY school ILIKE %(prefix)s DESC, league, school
 LIMIT 10
 """
@@ -2395,7 +2405,7 @@ def password_change(
 
 @app.get("/api/teams")
 def team_search(q: str = ""):
-    """Teams whose name contains q (FBS and NFL only), for the header search box."""
+    """Teams whose name contains q (FBS, NFL and NBA), for the header search box."""
     q = q.strip()
     if len(q) < 2:
         return []
@@ -2898,8 +2908,8 @@ def game_page(request: Request, game_id: int):
 @app.get("/team")
 def team_page(request: Request, name: str, league: str = "cfb", season: int | None = None):
     """One team's games for a season: final score, market line (open -> close), our line, and how each did."""
-    league = pick_league(league)
-    version = NFL_MODEL_VERSION if league == "nfl" else MODEL_VERSION
+    league = league if league in SCORE_LEAGUES else "cfb"       # pick_league() knows only cfb / nfl
+    version = {"cfb": MODEL_VERSION, "nfl": NFL_MODEL_VERSION, "nba": NBA_MODEL_VERSION}[league]
     with connect() as conn:
         conn.row_factory = dict_row
         team = conn.execute(

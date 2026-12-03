@@ -283,7 +283,7 @@ Store times in UTC; display in the user's local time zone (`TZ` in `.env`).
    (ESPN ids −1/−2, e.g. NBA Cup knockout "TBD at TBD"; they hit `teams (league, school)` unique). Web: `SCORE_LEAGUES` /
    `pick_score_league` (NBA on Scores only; `LEAGUES` stays cfb/nfl for every other page), "this week" = 24 h for college,
    12 h for NFL and NBA; `league_tabs(nba=true)` on Scores; `team_name` nicknames for NBA ("Trail Blazers" kept whole);
-   no NBA team links (no team page); game page / home live cards league-aware.
+   NBA team page since 2026-12-03 (item 24); game page / home live cards league-aware.
    **Step 2 (same day): timeouts + bonus.** `espn.add_live_details` (leagues in `SUMMARIES`) fetches ESPN's per-game
    `summary` for each live game (1 request per live game per poll, own try): `timeoutsRemaining` → timeouts (shown as
    numbers, up to 7); `fouls.bonusState` ≠ NONE marks the team IN the bonus → its `shortDisplayName` stored in
@@ -382,6 +382,12 @@ Store times in UTC; display in the user's local time zone (`TZ` in `.env`).
      `ANY(ARRAY(...))`, ~5 ms): two rows per game, 'first' = 6 AM line, 'last' = close, same 6 AM number of ours; lean
      side / gap, graded with `grade_bet()`, units at ESPN's price (−110 if none). Rows all / gap3 / under3 / total
      (display, not tiers). Football's Results tabs show the NBA tab (`league_tabs(nba=true)`).
+   - **NBA team page (2026-12-03; Claude typed the main.py part at the user's request, rule unchanged):** `/team?league=nba
+     &name=…[&season=]` reuses `TEAM_GAMES_SQL` (NBA close = Kaggle only, not the ESPN mirrors in `lines`; open =
+     `espn-draftkings`; 2026-27 = `espn_lines` last line before tip + opener via lateral `el`; college / NFL rows identical,
+     4 team-seasons checked); `team_page` league from `SCORE_LEAGUES`, version per league; NBA in `TEAM_SEARCH_SQL`. NBA
+     names link everywhere (`team_cell`, game page); seasons shown "2025–26" (`season_text` in team.html). Nuggets 2015-16
+     33–49 = real record. `check_layout.py` has `team-nba`.
 
 ## Model
 
