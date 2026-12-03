@@ -27,6 +27,7 @@ kaggle: the user's copy of Kaggle's "NBA Betting Data | October 2007 to June 202
 boxscores: NBA.com team box + advanced stats (team_boxscores.csv in the user's second Kaggle zip, personal use only)
         into nba_team_games, regular season 2007-08 on.  The zip is 4 GB unpacked, so one member is streamed out of it.
 moneylines: TeamRankings moneyline movement (game_odds.csv, same zip) into nba_moneylines, through the NBA.com ids.
+players: NBA.com player box scores (player_boxscores.csv, same zip) into nba_players + nba_player_games.
 
 Lines are evaluation only: never a model input.
 """
@@ -446,6 +447,73 @@ def load_moneylines(stream):
           f"{len(NO_NBA_COM_HOME)} neutral-site games skipped")
 
 
+# ---------- NBA.com player box scores (Kaggle zip) ----------
+
+PLAYER_COLUMNS = ["minutes", "pts", "fgm", "fga", "fg3m", "fg3a", "ftm", "fta", "oreb", "dreb", "ast", "tov", "stl",
+                  "blk", "pf", "plus_minus"]
+
+
+def load_players(stream):
+    """Load player_boxscores.csv (on stdin) into nba_players + nba_player_games (source 'nba.com'): regular season
+    2007-08 on, games matched through nba_team_games.nba_game_id (run `boxscores` first).  Replaces every NBA.com row,
+    so a re-run is safe.  Then checks each team-game: player points must add up to the team's points."""
+    with connect() as conn:
+        game_ids = dict(conn.execute(
+            "SELECT DISTINCT nba_game_id, game_id FROM nba_team_games WHERE nba_game_id IS NOT NULL").fetchall())
+        ours = dict(conn.execute(
+            "SELECT abbreviation, id FROM teams WHERE league = 'nba' AND abbreviation IS NOT NULL").fetchall())
+
+    rows, names, team_map = [], {}, {}
+    for r in csv.DictReader(stream):
+        if not r["game_id"].startswith("002") or r["season_year"] < FIRST_BOX_SEASON:
+            continue
+        if r["season_year"] == "2025-26":
+            team_map[r["team_id"]] = ours[NBA_COM_CODES.get(r["team_abbreviation"], r["team_abbreviation"])]
+        game_id = game_ids.get(r["game_id"])
+        minutes = to_number(r["min"])
+        if game_id is None or not minutes or minutes <= 0:
+            continue
+        names[int(r["player_id"])] = r["player_name"]
+        rows.append((game_id, int(r["player_id"]), r["team_id"], round(minutes, 2),
+                     *[to_int(r[c]) for c in PLAYER_COLUMNS[1:]]))
+    if len(team_map) != 30:
+        raise RuntimeError(f"expected 30 NBA.com teams in 2025-26, found {len(team_map)}")
+
+    with connect() as conn:
+        with conn.cursor() as cur:
+            cur.executemany(
+                "INSERT INTO nba_players (nba_id, name) VALUES (%s, %s) "
+                "ON CONFLICT (nba_id) DO UPDATE SET name = EXCLUDED.name",
+                list(names.items()))
+            player_ids = dict(cur.execute(
+                "SELECT nba_id, id FROM nba_players WHERE nba_id IS NOT NULL").fetchall())
+            cur.execute("DELETE FROM nba_player_games WHERE source = 'nba.com'")
+            with cur.copy(
+                "COPY nba_player_games (game_id, player_id, team_id, " + ", ".join(PLAYER_COLUMNS)
+                + ", source) FROM STDIN"
+            ) as copy:
+                for game_id, nba_id, team, *values in rows:
+                    copy.write_row((game_id, player_ids[nba_id], team_map[team], *values, "nba.com"))
+        bad = conn.execute(
+            """
+            SELECT g.season, count(*) FROM (
+                SELECT p.game_id, p.team_id, sum(p.pts) AS pts FROM nba_player_games p
+                WHERE p.source = 'nba.com' GROUP BY 1, 2) s
+            JOIN nba_team_games t ON t.game_id = s.game_id AND t.team_id = s.team_id
+            JOIN games g ON g.id = s.game_id
+            WHERE s.pts <> t.pts GROUP BY 1 ORDER BY 1
+            """).fetchall()
+        missing = conn.execute(
+            """
+            SELECT count(*) FROM nba_team_games t
+            WHERE t.source = 'nba.com'
+              AND NOT EXISTS (SELECT 1 FROM nba_player_games p WHERE p.game_id = t.game_id AND p.team_id = t.team_id)
+            """).fetchone()[0]
+    print(f"players: {len(names)} players, {len(rows)} player-games saved; team-games without players: {missing}; "
+          f"team-games whose player points don't add up: {sum(n for _, n in bad)}"
+          + (f" ({', '.join(f'{s}: {n}' for s, n in bad)})" if bad else ""))
+
+
 if __name__ == "__main__":
     command, args = sys.argv[1], sys.argv[2:]
     if command == "games":
@@ -460,6 +528,8 @@ if __name__ == "__main__":
         load_boxscores(sys.stdin)
     elif command == "moneylines":
         load_moneylines(sys.stdin)
+    elif command == "players":
+        load_players(sys.stdin)
     else:
         sys.exit("usage: python -m cfb.nba_history games|lines <seasons> | kaggle < file.csv"
-                 " | boxscores < team_boxscores.csv | moneylines < game_odds.csv")
+                 " | boxscores < team_boxscores.csv | moneylines < game_odds.csv | players < player_boxscores.csv")

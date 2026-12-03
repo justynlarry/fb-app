@@ -3,8 +3,8 @@
     docker compose run --rm -T --no-deps worker python -u -m cfb.nba_live boxscores     finished games without a box
     docker compose run --rm -T --no-deps worker python -u -m cfb.nba_live predict       upcoming games (paper)
 
-Box scores: ESPN's per-game summary (espn.nba_team_box), one request per finished regular-season game that has no
-nba_team_games row yet; a game whose box points differ from games' final score is skipped and reported.
+Box scores: ESPN's per-game summary (espn.nba_box: team and player boxes), one request per finished regular-season
+game that has no nba_team_games row yet (`players` backfills player rows for games loaded before 2026-12-03); a game whose box points differ from games' final score is skipped and reported.
 Predictions: nba-v1 exactly as backtested (frozen SETTINGS, the same ratings code); the points model is trained on
 every finished game.  Each upcoming game in the next DAYS_AHEAD days gets
   - a predictions row (model_version nba-v1, is_backtest false), updated each run until tip-off, then left alone;
@@ -13,8 +13,10 @@ every finished game.  Each upcoming game in the next DAYS_AHEAD days gets
 Paper only: no real bets (model-tests.md section 13.6).  Market lines are never inputs.
 """
 
+import re
 import sys
 import time
+import unicodedata
 from datetime import datetime
 
 import numpy as np
@@ -50,7 +52,7 @@ def load_boxscores():
     saved, problems = 0, []
     for game_id, event_id, home_id, away_id, home_points, away_points in todo:
         try:
-            box = espn.nba_team_box(event_id)
+            box = espn.nba_box(event_id)
         except Exception as err:                    # one bad request never stops the rest
             problems.append(f"{event_id}: request failed {err!r}")
             continue
@@ -65,6 +67,7 @@ def load_boxscores():
                             f"games {home_points}-{away_points}")
             continue
         with connect() as conn:
+            save_players(conn, game_id, box["players"], espn_ids)
             for side, team, opp in (("home", home_id, away_id), ("away", away_id, home_id)):
                 b = box[side]
                 conn.execute(
@@ -84,6 +87,115 @@ def load_boxscores():
     for line in problems[:20]:
         print("  " + line)
     return saved
+
+
+# ---------- players ----------
+
+NAME_SUFFIXES = {"jr", "sr", "ii", "iii", "iv", "v"}
+LINKS = {"linked": [], "new": [], "ambiguous": []}      # this run's name links, for the report
+
+
+def name_key(name):
+    """'Nikola Jokić' / 'Jaren Jackson Jr.' -> 'nikola jokic' / 'jaren jackson': accents, punctuation and
+    suffixes removed, for linking ESPN athletes to NBA.com players."""
+    plain = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode().lower()
+    words = re.sub(r"[^a-z ]", " ", plain).split()
+    return " ".join(w for w in words if w not in NAME_SUFFIXES)
+
+
+def player_id(conn, espn_id, name, team_id):
+    """Our nba_players id for an ESPN athlete: by ESPN id if seen before; else the NBA.com player with the same name
+    key and no ESPN id yet (several: the one who last played for this team, else the most recent); else a new
+    player (rookies, players new to the league)."""
+    found = conn.execute("SELECT id FROM nba_players WHERE espn_id = %s", (espn_id,)).fetchone()
+    if found:
+        return found[0]
+    key = name_key(name)
+    candidates = conn.execute(
+        """
+        SELECT p.id, p.name,
+               max(g.start_time) FILTER (WHERE pg.team_id = %(team)s) AS last_for_team,
+               max(g.start_time) AS last_game
+        FROM nba_players p
+        LEFT JOIN nba_player_games pg ON pg.player_id = p.id
+        LEFT JOIN games g ON g.id = pg.game_id
+        WHERE p.espn_id IS NULL AND p.nba_id IS NOT NULL
+          AND p.id = ANY(%(ids)s)
+        GROUP BY p.id, p.name
+        ORDER BY last_for_team DESC NULLS LAST, last_game DESC NULLS LAST
+        """,
+        {"team": team_id, "ids": [i for i, n in conn.execute(
+            "SELECT id, name FROM nba_players WHERE espn_id IS NULL AND nba_id IS NOT NULL").fetchall()
+            if name_key(n) == key]},
+    ).fetchall()
+    if candidates:
+        chosen = candidates[0][0]
+        conn.execute("UPDATE nba_players SET espn_id = %s WHERE id = %s", (espn_id, chosen))
+        LINKS["ambiguous" if len(candidates) > 1 else "linked"].append(f"{name} -> {candidates[0][1]}")
+        return chosen
+    LINKS["new"].append(name)
+    return conn.execute("INSERT INTO nba_players (espn_id, name) VALUES (%s, %s) RETURNING id",
+                        (espn_id, name)).fetchone()[0]
+
+
+def save_players(conn, game_id, players, espn_team_ids):
+    """Write one game's ESPN player rows (players who played).  espn_team_ids = {ESPN team id: our team id}."""
+    for pl in players:
+        team = espn_team_ids.get(pl["espn_team_id"])
+        if team is None or pl["espn_id"] is None:
+            continue
+        pid = player_id(conn, pl["espn_id"], pl["name"], team)
+        conn.execute(
+            """
+            INSERT INTO nba_player_games (game_id, player_id, team_id, minutes, pts, fgm, fga, fg3m, fg3a, ftm, fta,
+                oreb, dreb, ast, tov, stl, blk, pf, plus_minus, starter, source)
+            VALUES (%(game_id)s, %(pid)s, %(team)s, %(minutes)s, %(pts)s, %(fgm)s, %(fga)s, %(fg3m)s, %(fg3a)s,
+                %(ftm)s, %(fta)s, %(oreb)s, %(dreb)s, %(ast)s, %(tov)s, %(stl)s, %(blk)s, %(pf)s, %(plus_minus)s,
+                %(starter)s, 'espn')
+            ON CONFLICT (game_id, player_id) DO NOTHING
+            """,
+            {**pl, "game_id": game_id, "pid": pid, "team": team},
+        )
+
+
+def load_player_boxes():
+    """Player rows for ESPN-sourced games that have a team box but no players yet (one request per game)."""
+    with connect() as conn:
+        todo = conn.execute(
+            """
+            SELECT DISTINCT g.id, g.espn_id FROM games g JOIN nba_team_games t ON t.game_id = g.id
+            WHERE t.source = 'espn'
+              AND NOT EXISTS (SELECT 1 FROM nba_player_games p WHERE p.game_id = g.id)
+            ORDER BY g.id
+            """).fetchall()
+        espn_ids = dict(conn.execute("SELECT espn_id::text, id FROM teams WHERE league = 'nba'").fetchall())
+    saved, failed = 0, 0
+    for game_id, event_id in todo:
+        try:
+            box = espn.nba_box(event_id)
+        except Exception as err:
+            print(f"  {event_id}: request failed {err!r}")
+            failed += 1
+            continue
+        if box is None:
+            failed += 1
+            continue
+        with connect() as conn:
+            save_players(conn, game_id, box["players"], espn_ids)
+        saved += 1
+        time.sleep(PAUSE)
+    report_links()
+    print(f"NBA player boxes: {saved} of {len(todo)} games saved, {failed} failed")
+    return saved
+
+
+def report_links():
+    """Print this run's ESPN -> NBA.com name links: new players (check them) and same-name choices."""
+    print(f"ESPN players linked by name: {len(LINKS['linked'])}; same-name choices: {len(LINKS['ambiguous'])}; "
+          f"new players (no NBA.com match): {len(LINKS['new'])}")
+    for label in ("ambiguous", "new"):
+        for line in LINKS[label]:
+            print(f"  {label}: {line}")
 
 
 # ---------- predictions ----------
@@ -184,7 +296,10 @@ if __name__ == "__main__":
     command = sys.argv[1] if len(sys.argv) > 1 else ""
     if command == "boxscores":
         load_boxscores()
+        report_links()
+    elif command == "players":
+        load_player_boxes()
     elif command == "predict":
         predict_upcoming(current_season())
     else:
-        sys.exit("usage: python -m cfb.nba_live boxscores | predict")
+        sys.exit("usage: python -m cfb.nba_live boxscores | players | predict")

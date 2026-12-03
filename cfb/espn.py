@@ -319,11 +319,12 @@ def add_live_details(league, games):
                 g["down_distance"] = (c.get("team") or {}).get("shortDisplayName")
 
 
-def nba_team_box(event_id):
-    """A finished NBA game's team box scores from ESPN's summary, for nba_team_games (nba-v1's live inputs).
+def nba_box(event_id):
+    """A finished NBA game's team and player box scores from ESPN's summary (nba_team_games, nba_player_games).
 
-    Returns {"home": {...}, "away": {...}} with each team's ESPN id and counts, or None when the game isn't final or
-    the box is incomplete.  Turnovers are `totalTurnovers` (includes team turnovers), which is what NBA.com counts;
+    Returns {"home": {...}, "away": {...}, "players": [...]} with each team's ESPN id and counts, and one dict per
+    player who played (ESPN athlete id, name, team's ESPN id, counts, starter); None when the game isn't final or
+    the team box is incomplete.  Turnovers are `totalTurnovers` (includes team turnovers), which is what NBA.com counts;
     minutes = 48 + 5 per overtime, from the number of periods.  Checked 2026-12-03: identical to NBA.com's box on 80
     team-games of 2025-26."""
     resp = httpx.get(SUMMARIES["nba"], params={"event": event_id}, timeout=20)
@@ -361,7 +362,48 @@ def nba_team_box(event_id):
             out[competitor["homeAway"]] = row
     except (KeyError, IndexError, TypeError, ValueError, AttributeError):
         return None
-    return out if set(out) == {"home", "away"} else None
+    if set(out) != {"home", "away"}:
+        return None
+    out["players"] = nba_player_rows(data)
+    return out
+
+
+def nba_player_rows(data):
+    """Players who played (minutes > 0) from an NBA summary's boxscore.players.  Rows that don't parse are skipped."""
+    players = []
+    for team in (data.get("boxscore") or {}).get("players") or []:
+        team_id = (team.get("team") or {}).get("id")
+        for block in team.get("statistics") or []:
+            keys = block.get("keys") or []
+            for a in block.get("athletes") or []:
+                if a.get("didNotPlay") or not a.get("stats"):
+                    continue
+                stats = dict(zip(keys, a["stats"]))
+                try:
+                    split = {}
+                    for key, name in (("fg", "fieldGoalsMade-fieldGoalsAttempted"),
+                                      ("fg3", "threePointFieldGoalsMade-threePointFieldGoalsAttempted"),
+                                      ("ft", "freeThrowsMade-freeThrowsAttempted")):
+                        made, tried = stats[name].split("-")
+                        split[key] = (int(made), int(tried))
+                    minutes = to_number(stats.get("minutes"))
+                    if not minutes or minutes <= 0:
+                        continue
+                    players.append({
+                        "espn_id": to_int(a["athlete"]["id"]), "name": a["athlete"].get("displayName") or "",
+                        "espn_team_id": team_id, "starter": bool(a.get("starter")), "minutes": minutes,
+                        "pts": to_int(stats.get("points")),
+                        "fgm": split["fg"][0], "fga": split["fg"][1], "fg3m": split["fg3"][0], "fg3a": split["fg3"][1],
+                        "ftm": split["ft"][0], "fta": split["ft"][1],
+                        "oreb": to_int(stats.get("offensiveRebounds")), "dreb": to_int(stats.get("defensiveRebounds")),
+                        "ast": to_int(stats.get("assists")), "tov": to_int(stats.get("turnovers")),
+                        "stl": to_int(stats.get("steals")), "blk": to_int(stats.get("blocks")),
+                        "pf": to_int(stats.get("fouls")),
+                        "plus_minus": to_int(str(stats.get("plusMinus", "")).lstrip("+")),
+                    })
+                except (KeyError, ValueError, TypeError, AttributeError):
+                    continue
+    return players
 
 
 def sync_upcoming(league, days=7):

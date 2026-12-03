@@ -203,3 +203,14 @@ only (provisional rating settings), vs the Kaggle close:
 Schedule coefficients (trained through 2014, points for this team): home +1.11 (on top of the ratings' home edge),
 own back-to-back −0.78, opponent's +1.15, 3+ days rest +0.29 / +0.35. The positive slopes are on the seasons used to
 set things up, so they are not evidence; the judging seasons 2016-2026 come in step 4 with frozen settings.
+
+**nba-v2 step 1 (2026-12-03): players loaded.** `056_nba_players.sql`: `nba_players` (NBA.com id, ESPN id, name) +
+`nba_player_games` (players who played only; the NBA.com file has no DNP rows). History: `nba_history players`
+(player_boxscores.csv): 2,100 players, 478,726 player-games 2008-2026; every team-game has players; minutes add up to
+240 (+25 per OT) in all 45,616 team-games; player points add up to the team's in all but 3 (1-2 pt slips in NBA.com's
+file: 2013 LAL, 2016 CLE, 2017 IND). Live: `espn.nba_box` returns team + player boxes from one summary;
+`nba_live.save_players` links ESPN athletes to NBA.com players by name key (accents, punctuation, Jr./III removed; same
+name → last played for this team). 2026-27 backfill (`nba_live players`): 429 linked, 0 same-name choices, 59 new (all
+2026 rookies / new signings, list in `research/nba/player-links-2026-12-03.log`); points add up in all 644 team-games,
+minutes within ±3 (ESPN whole minutes). The daily `nba_daily` job now saves players with each new box.
+Next (step 2): player values from games before each date only.

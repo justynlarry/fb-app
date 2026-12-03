@@ -363,6 +363,10 @@ Store times in UTC; display in the user's local time zone (`TZ` in `.env`).
      is_backtest false + `paper_predictions` per run_date). 054 (`nba_team_games.source`, NBA.com id optional), 055 view
      `nba_paper_bet_time` (bet time 06:00 MT game day, user's choice). Job `nba_daily` 04:40 MT (`worker.nba_daily_job`).
      2026-27 loaded: 322 games (Oct 20 - Dec 2). Watch: first live totals ran ~3 pts above ESPN's (7 games).
+   - **nba-v2 step 1, players (2026-12-03, Claude keyed it at the user's request):** 056 `nba_players` / `nba_player_games`
+     (played only). `nba_history players` (NBA.com 2008-26, 478,726 rows) and ESPN live via `espn.nba_box` +
+     `nba_live.save_players` (name-key link to NBA.com ids; new players listed by `report_links`). Who sat is never taken
+     from box scores for a prediction (hindsight): nba-v2 uses timed injury reports.
 
 ## Model
 
