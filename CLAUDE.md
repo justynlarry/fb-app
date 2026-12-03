@@ -376,6 +376,12 @@ Store times in UTC; display in the user's local time zone (`TZ` in `.env`).
      later); our line / total ± backtest miss, rest (B2B), ESPN line at the 06:00 MT bet time → now (same rule as view
      055), lean vs the 6 AM line graded only when the paper number predates the bet time ("recorded"). Paper only: no
      tiers, no bet button. NBA tab on all three predictions pages; `check_layout.py` has `pred-nba`.
+   - **NBA Results tab (2026-12-03; user typed 057, `NBA_RESULTS_SUMMARY_SQL`, `NBA_RESULTS_WEEKS_SQL`,
+     `NBA_RECENT_PICKS_SQL`, `nba_results_page`; Claude fixed typos when checking and keyed `nba_results.html`):**
+     `/results?league=nba[&season=&week=]`. View `nba_pick_results` (057, on 055; only games with a paper number via
+     `ANY(ARRAY(...))`, ~5 ms): two rows per game, 'first' = 6 AM line, 'last' = close, same 6 AM number of ours; lean
+     side / gap, graded with `grade_bet()`, units at ESPN's price (−110 if none). Rows all / gap3 / under3 / total
+     (display, not tiers). Football's Results tabs show the NBA tab (`league_tabs(nba=true)`).
 
 ## Model
 

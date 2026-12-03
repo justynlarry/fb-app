@@ -1200,6 +1200,63 @@ WHERE model_version = %(version)s
 GROUP BY taken
 """
 
+# NBA Results:  nba-v1 paper leans (view nba_pick_results), in the same row shape as RESULTS_SUMMARY_SQL so the
+# page can reuse football's tables.  taken:  'first' = the 6 AM line, 'last' = the last line before tip-off.
+# tier:  'all' spread leans, 'gap3' / 'under3' split at a 3-point gap (display only, not a pick rule), 'total' = O/U.
+NBA_RESULTS_SUMMARY_SQL = """
+SELECT r.taken,
+       t.tier,
+       count(*) FILTER (WHERE t.outcome IS NOT NULL) AS graded,
+       count(*) FILTER (WHERE t.outcome = 'win') AS wins,
+       count(*) FILTER (WHERE t.outcome = 'loss') AS losses,
+       count(*) FILTER (WHERE t.outcome = 'push') AS pushes,
+       COALESCE(sum(t.units), 0) AS units,
+       count(*) FILTER (WHERE t.outcome IS NULL AND r.start_time <= now()) AS awaiting,
+       count(*) FILTER (WHERE t.outcome IS NULL AND r.start_time > now()) AS upcoming
+FROM nba_pick_results r
+CROSS JOIN LATERAL (VALUES
+    ('all', r.side, r.spread_outcome, r.spread_units),
+    (CASE WHEN r.gap >= 3 THEN 'gap3' ELSE 'under3' END, r.side, r.spread_outcome, r.spread_units),
+    ('total', r.total_side, r.total_outcome, r.total_units)
+) AS t(tier, side, outcome, units)
+WHERE t.side IS NOT NULL
+  AND (%(game_ids)s::int[] IS NULL OR r.game_id = ANY(%(game_ids)s::int[]))
+GROUP BY r.taken, t.tier
+ORDER BY r.taken, t.tier
+"""
+
+
+# NBA weeks with paper leans, newest first, for the Results week picker (same columns as RESULTS_WEEKS_SQL;
+# NBA weeks are Monday-Sunday, and the NBA has only 'regular' weeks so far).
+NBA_RESULTS_WEEKS_SQL = """
+SELECT season, week, 'regular' AS season_type, min(start_time) AS first_kickoff
+FROM nba_pick_results
+GROUP BY season, week
+ORDER BY season DESC, week DESC
+"""
+
+# NBA games list on Results: one row per started game with its 6 AM lean ('first', f) and the close ('last', l)
+# side by side. All weeks = the last 21 days, like football; one week = that week's games.
+NBA_RECENT_PICKS_SQL = """
+SELECT f.game_id, f.start_time, a.school AS away, h.school AS home, a.espn_id AS away_espn_id, h.espn_id AS home_espn_id,
+       f.home_points, f.away_points, f.completed,
+       f.our_spread, f.our_total,
+       f.side, f.gap, f.line, f.price, f.spread_outcome, f.spread_units,
+       l.line AS close_line, l.spread_outcome AS close_outcome, l.spread_units AS close_units,
+       f.total_side, f.total_gap, f.total_line, f.total_price, f.total_outcome, f.total_units,
+       l.total_line AS close_total
+FROM nba_pick_results f
+JOIN nba_pick_results l ON l.game_id = f.game_id AND l.taken = 'last'
+JOIN games g ON g.id = f.game_id
+JOIN teams h ON h.id = g.home_id
+JOIN teams a ON a.id = g.away_id
+WHERE f.taken = 'first'
+  AND f.start_time <= now()
+  AND (%(game_ids)s::int[] IS NOT NULL OR f.start_time > now() - interval '21 days')
+  AND (%(game_ids)s::int[] IS NULL OR f.game_id = ANY(%(game_ids)s::int[]))
+ORDER BY f.start_time DESC, a.school
+"""
+
 
 # Our first saved line graded against Bovada's opening line (from CFBD) at an assumed -110.
 # No line movement exists yet at the open, so 3+ apart = 'play', otherwise 'pass' (no 'caution').
@@ -2894,6 +2951,8 @@ def results_page(request: Request, league: str = "cfb", season: int | None = Non
                  week: int | None = None, season_type: str = "regular"):
     """Our picks, saved before kickoff and graded at the best price we could get (?league=nfl for the NFL).
     ?season=2026&week=13 shows one week; without them, every week."""
+    if league == "nba":
+        return nba_results_page(request, season, week)
     league = pick_league(league)
     version = NFL_MODEL_VERSION if league == "nfl" else MODEL_VERSION
     if season_type not in ("regular", "postseason"):
@@ -2972,6 +3031,30 @@ def results_page(request: Request, league: str = "cfb", season: int | None = Non
          "bowls": bowls, "bowls_bettable": bowls_bettable,
          "weeks": weeks, "chosen": chosen,
          "matchups": matchups},
+    )
+
+
+def nba_results_page(request, season, week):
+    """NBA tab of the Results page: nba-v1's paper leans graded at the 6 AM line ('first') and at the close ('last').
+    ?season=2027&week=7 shows one week; without them, every week."""
+    with connect() as conn:
+        conn.row_factory = dict_row
+        weeks = conn.execute(NBA_RESULTS_WEEKS_SQL).fetchall()
+        chosen = None
+        game_ids = None             # None = every week
+        if season is not None and week is not None:
+            chosen = (season, week, "regular")
+            week_params = {"league": "nba", "season": season, "week": week, "season_type": "regular"}
+            game_ids = [r["id"] for r in conn.execute(WEEK_GAME_IDS_SQL, week_params).fetchall()]
+        summary = conn.execute(NBA_RESULTS_SUMMARY_SQL, {"game_ids": game_ids}).fetchall()
+        recent = conn.execute(NBA_RECENT_PICKS_SQL, {"game_ids": game_ids}).fetchall()
+    for r in recent:
+        r["local_start"] = r["start_time"].astimezone(viewer_tz(request))
+    return templates.TemplateResponse(
+        request,
+        "nba_results.html",
+        {"summary": summary, "recent": recent, "weeks": weeks, "chosen": chosen,
+         "version": NBA_MODEL_VERSION, "active": "results", "league": "nba"},
     )
 
 

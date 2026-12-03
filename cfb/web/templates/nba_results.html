@@ -1,0 +1,188 @@
+{% extends "base.html" %}
+{% from "_macros.html" import team_cell, line_text, price_text, league_tabs %}
+{% block title %}NBA Results{% endblock %}
+{% block body_class %}wide{% endblock %}
+
+{#- Same pieces as results.html (football), kept here so the two pages can change apart -#}
+{%- macro ci(wins, decided) -%}
+  {%- if decided -%}{%- set p = wins / decided -%}±{{ '%.0f'|format(196 * (p * (1 - p) / decided) ** 0.5) }}{%- endif -%}
+{%- endmacro -%}
+
+{%- macro record(r, group='') -%}
+  {%- if r and r.graded > 0 -%}
+    {%- set decided = r.wins + r.losses -%}
+    <td class="num" data-label="{{ group }} · W–L–P">{{ r.wins }}–{{ r.losses }}{% if r.pushes %}–{{ r.pushes }}{% endif %}</td>
+    <td class="num" data-label="Win %"><span class="{{ 'good-text' if decided and r.wins / decided >= 0.524 }}">{{ '%.1f'|format(100 * r.wins / decided) if decided else '–' }}{{ '%' if decided }}</span>
+      {%- if decided %} <span class="muted small">{{ ci(r.wins, decided) }}</span>{% endif %}</td>
+    <td class="num units {{ 'pos' if r.units|float > 0 else ('neg' if r.units|float < 0) }}" data-label="Units">{{ '%+.2f'|format(r.units|float) }}</td>
+    <td class="num" data-label="ROI">{{ '%+.1f'|format(100 * r.units|float / r.graded) }}%</td>
+  {%- else -%}
+    <td class="num muted" data-label="{{ group }} · W–L–P">–</td><td class="num muted" data-label="Win %">–</td><td class="num muted" data-label="Units">–</td><td class="num muted" data-label="ROI">–</td>
+  {%- endif -%}
+{%- endmacro -%}
+
+{%- macro outcome_badge(outcome, units) -%}
+  {%- if outcome == 'win' -%}<span class="outcome win">W</span> <span class="units pos">{{ '%+.2f'|format(units|float) }}</span>
+  {%- elif outcome == 'loss' -%}<span class="outcome loss">L</span> <span class="units neg">−1.00</span>
+  {%- elif outcome == 'push' -%}<span class="outcome push">P</span> <span class="units">0.00</span>
+  {%- else -%}<span class="muted">pending</span>
+  {%- endif -%}
+{%- endmacro -%}
+
+{#- NBA seasons are named by the year they end (2027 = 2026-27) -#}
+{%- macro season_label(s) -%}{{ s - 1 }}–{{ '%02d'|format(s % 100) }}{%- endmacro -%}
+{%- macro week_label(key) -%}Week {{ key[1] }}, {{ season_label(key[0]) }}{%- endmacro -%}
+{%- macro results_href(key=none) -%}/results?league=nba{% if key %}&season={{ key[0] }}&week={{ key[1] }}{% endif %}{%- endmacro -%}
+
+{% block content %}
+{%- set by = {} %}
+{%- for r in summary %}{% set _ = by.update({(r.taken, r.tier): r}) %}{% endfor %}
+{%- set rows = [('all', 'All spread leans'), ('gap3', 'Gap 3+'), ('under3', 'Gap under 3'), ('total', 'Totals (O/U leans)')] %}
+
+<div class="page-head page-head-row">
+  <div>
+    <h1>NBA Our Results{% if chosen %} <span class="week-title">· {{ week_label(chosen) }}</span>{% endif %}</h1>
+    <p class="muted">Model {{ version }} · paper leans, not bets · graded at ESPN's (DraftKings) line and price</p>
+  </div>
+  <div class="head-actions">
+    {{ league_tabs('/results', league, nba=true) }}
+    {%- if weeks %}
+    <nav class="week-nav" aria-label="Choose a week">
+      <select id="results-week" aria-label="Show results for">
+        <option value="{{ results_href() }}" {{ 'selected' if not chosen }}>All weeks</option>
+        {%- for w in weeks %}
+        {%- set key = (w.season, w.week, w.season_type) %}
+        <option value="{{ results_href(key) }}" {{ 'selected' if key == chosen }}>{{ week_label(key) }} · {{ w.first_kickoff.strftime('%b %-d') }}</option>
+        {%- endfor %}
+      </select>
+    </nav>
+    {%- endif %}
+  </div>
+</div>
+
+<p class="muted small nfl-note">The NBA model is on <strong>paper only</strong>: no tiers and no bets. Every game gets a
+  lean, the side our number favours against the line. <strong>Early</strong> grades it at the line showing at 6 AM
+  Mountain on game day (the record that counts); <strong>Late</strong> grades the same number at the last line before
+  tip-off. The 3-point split is for display, not a pick rule. Break-even at −110 is 52.4%.
+  Leans start Dec 4, 2026 (the first 6 AM-recorded numbers).</p>
+{%- if chosen %}
+<p class="muted small past-note">Showing {{ week_label(chosen) }} only. <a href="{{ results_href() }}">All weeks</a></p>
+{%- endif %}
+
+<section class="cards" aria-label="Summary">
+  {%- for taken, tier, label in [('first', 'all', 'Spread leans · 6 AM line'), ('last', 'all', 'Spread leans · at the close'),
+                                  ('first', 'total', 'O/U leans · 6 AM line')] %}
+  {%- set r = by.get((taken, tier)) %}
+  <div class="card">
+    <div class="card-label">{{ label }}</div>
+    {%- if r and r.graded > 0 %}
+      {%- set decided = r.wins + r.losses %}
+      <div class="card-value">{{ r.wins }}–{{ r.losses }}{% if r.pushes %}–{{ r.pushes }}{% endif %}</div>
+      <div class="card-sub">
+        {{ '%.1f'|format(100 * r.wins / decided) if decided else '–' }}%{% if decided %} {{ ci(r.wins, decided) }}{% endif %} ·
+        <span class="units {{ 'pos' if r.units|float > 0 else ('neg' if r.units|float < 0) }}">{{ '%+.2f'|format(r.units|float) }} units</span>
+        {%- if r.awaiting %} · {{ r.awaiting }} awaiting result{% endif %}
+      </div>
+    {%- else %}
+      <div class="card-value muted">–</div>
+      <div class="card-sub">no graded leans yet{% if r and r.awaiting %} · {{ r.awaiting }} awaiting result{% endif %}{% if r and r.upcoming %} · {{ r.upcoming }} upcoming{% endif %}</div>
+    {%- endif %}
+  </div>
+  {%- endfor %}
+</section>
+
+<details class="fold" open data-phone="open">
+<summary><h2 class="section-title">By gap</h2></summary>
+<div class="table-wrap">
+  <table class="stats results-summary cardify">
+    <thead>
+      <tr class="group-head">
+        <th></th>
+        <th colspan="4">Early: the 6 AM line</th>
+        <th colspan="4" class="late-group">Late: last line before tip-off</th>
+      </tr>
+      <tr>
+        <th>Leans</th>
+        <th class="num">W–L–P</th><th class="num">Win % <span class="muted small">±95%</span></th><th class="num">Units</th><th class="num">ROI</th>
+        <th class="num late-group">W–L–P</th><th class="num">Win % <span class="muted small">±95%</span></th><th class="num">Units</th><th class="num">ROI</th>
+      </tr>
+    </thead>
+    <tbody>
+      {%- for tier, label in rows %}
+      <tr>
+        <td class="label"><span class="tier tier-{{ 'info' if tier == 'total' else 'pass' }}">{{ label }}</span></td>
+        {{ record(by.get(('first', tier)), 'Early') }}
+        {{ record(by.get(('last', tier)), 'Late') }}
+      </tr>
+      {%- endfor %}
+    </tbody>
+  </table>
+</div>
+</details>
+
+<details class="fold" open data-phone="{{ 'open' if chosen else 'closed' }}">
+<summary><h2 class="section-title">Games, {{ week_label(chosen) if chosen else 'last 3 weeks' }}</h2></summary>
+{%- if recent %}
+<div class="table-wrap sticky-wrap">
+  <table class="stats recent-picks cardify">
+    <thead>
+      <tr>
+        <th>Game</th>
+        <th>Final</th>
+        <th>Our line</th>
+        <th>Line: 6 AM → close</th>
+        <th>Lean</th>
+        <th class="num">6 AM</th>
+        <th class="num">Close</th>
+        <th>O/U lean</th>
+        <th class="num">O/U 6 AM</th>
+      </tr>
+    </thead>
+    <tbody>
+      {%- for g in recent %}
+      <tr>
+        <td class="full" data-label="Game">
+          <a href="/game/{{ g.game_id }}">{{ g.away }} @ {{ g.home }}</a>
+          <div class="muted small">{{ g.local_start.strftime('%a %b %-d, %-I:%M %p') }}</div>
+        </td>
+        <td data-label="Final">{% if g.completed and g.home_points is not none %}{{ g.away_points }}–{{ g.home_points }}{% else %}<span class="muted">not final</span>{% endif %}</td>
+        <td data-label="Our line">{{ line_text(g.our_spread, g.home, g.away) }}</td>
+        <td data-label="Line: 6 AM → close">
+          {{- line_text(g.line, g.home, g.away) }}
+          {%- if g.close_line is not none and g.line is not none and (g.close_line|float - g.line|float)|abs >= 0.05 %}
+          <span class="muted">→</span> {{ line_text(g.close_line, g.home, g.away) }}{% endif -%}
+        </td>
+        <td data-label="Lean">
+          {%- if g.side -%}{{ g.home if g.side == 'home' else g.away }} <span class="muted small">{{ '%.1f'|format(g.gap|float) }} off{% if g.price is not none %} · {{ price_text(g.price) }}{% endif %}</span>
+          {%- else -%}<span class="muted">on the line</span>{%- endif -%}
+        </td>
+        <td class="num" data-label="6 AM">{% if g.side %}{{ outcome_badge(g.spread_outcome, g.spread_units) }}{% endif %}</td>
+        <td class="num" data-label="Close">{% if g.side %}{{ outcome_badge(g.close_outcome, g.close_units) }}{% endif %}</td>
+        <td data-label="O/U lean">
+          {%- if g.total_side -%}{{ g.total_side|capitalize }} {{ '%.1f'|format(g.total_line|float) }}
+            <span class="muted small">ours {{ '%.1f'|format(g.our_total|float) }}</span>
+          {%- else -%}<span class="muted">–</span>{%- endif -%}
+        </td>
+        <td class="num" data-label="O/U 6 AM">{% if g.total_side %}{{ outcome_badge(g.total_outcome, g.total_units) }}{% endif %}</td>
+      </tr>
+      {%- endfor %}
+    </tbody>
+  </table>
+</div>
+{%- else %}
+<p class="note">No games tipped off yet{{ ' this week' if chosen else ' in the last 3 weeks' }}. Games are graded once
+  ESPN marks them final.</p>
+{%- endif %}
+</details>
+
+<script>
+  /* Phones / small tablets: fold the games list unless one week is chosen (as on the football page) */
+  if (window.matchMedia("(max-width: 900px)").matches) {
+    document.querySelectorAll('details.fold[data-phone="closed"]').forEach(function (d) { d.removeAttribute("open"); });
+  }
+  (function () {
+    var s = document.getElementById("results-week");
+    if (s) s.addEventListener("change", function () { window.location = s.value; });
+  })();
+</script>
+{% endblock %}
