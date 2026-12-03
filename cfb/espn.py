@@ -91,12 +91,18 @@ def to_number(value):
         return None
 
 
+# ESPN spells some books more than one way from day to day ("DraftKings" / "Draft Kings", seen 2026-12-03).
+# save_espn_lines compares each line with the last row for the same game AND book, so one spelling per book matters.
+PROVIDER_NAMES = {"Draft Kings": "DraftKings"}
+
+
 def line_fields(odds):
     """The book's full line from ESPN's odds block: spread (home number), total, moneylines, with prices,
     and the book's opener.  None when there's no line (ESPN drops the block once a game starts)."""
     provider = (odds.get("provider") or {}).get("name")
     if not provider:
         return None
+    provider = PROVIDER_NAMES.get(provider, provider)
 
     def price(market, side, when="close"):
         return to_price((((odds.get(market) or {}).get(side) or {}).get(when) or {}).get("odds"))

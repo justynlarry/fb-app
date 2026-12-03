@@ -392,8 +392,9 @@ Store times in UTC; display in the user's local time zone (`TZ` in `.env`).
      `GAME_NBA_OURS_SQL` (same columns as `GAME_PICKS_SQL`): one row per nba-v1 `paper_predictions` run vs ESPN's line at
      that time; games before paper tracking get the backtest replay vs the Kaggle close (`recorded_at` NULL,
      `is_backtest`). Cards show a "Paper" / "Backtest" chip, our numbers are dots on the ESPN line chart; `game_page`
-     version per league. **Found:** ESPN names the book "DraftKings" or "Draft Kings" (26 games have both), so
-     `save_espn_lines`' per-book comparison can log a spurious row when the spelling flips.
+     version per league. **Fixed same day:** ESPN names the book "DraftKings" or "Draft Kings" (26 games had both), so
+     `save_espn_lines`' per-book comparison logged a repeat row when the spelling flipped: `espn.PROVIDER_NAMES` maps
+     spellings to one name; the 39 old-spelling rows were renamed (34 repeat rows left in place).
 
 ## Model
 
