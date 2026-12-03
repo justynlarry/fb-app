@@ -1,0 +1,65 @@
+Resume prompt for a new Claude Code session (written 2026-12-02, end of night)
+==========================================================================
+
+We're continuing the NBA work on Loki's Toboggan (fb-app). Read CLAUDE.md first, especially items 23 (NBA live scores)
+and 24 (NBA history), then docs/basketball-research-2026-11-28.md (the dated update notes at the end are the latest).
+For the NBA model the user asked Claude to key all the Python/SQL ("Claude keys all of it", 2026-12-02); the CLAUDE.md
+rule itself is unchanged (the user still runs system-changing commands such as `docker compose restart worker`).
+Another Claude session may be working on avatars: migration 050 is reserved for it, commit only your own files by name
+(never `git add -A`), and never commit the two stock Norse images in cfb/web/static/img/.
+
+WHAT'S BUILT AND COMMITTED (last commit 3dad427, pushed)
+- NBA is a third league ('nba', migration 049). Live scores on /scores?league=nba from ESPN: timeouts, bonus (stored in
+  live_scores.down_distance), records, tip-off times; daily job `nba_schedule` 04:15 syncs the next 7 days.
+  Weeks = Mon-Sun Mountain from espn.NBA_WEEK1_MONDAY[season] (season = ending year; add each October's Monday).
+- ESPN line log (051_espn_lines.sql, table espn_lines): DraftKings line saved on change with first-seen time, all
+  three leagues, pre-game only. This is the start of a timed NBA line history going forward.
+- NBA game page /game/{id}: "The line" cards + line chart from espn_lines.
+- cfb/nba_history.py (run in a one-off container):
+    games 2008-2026   sportsdataverse schedules -> 22,808 finished regular-season games, 19 seasons (no playoffs)
+    kaggle < reference/nba_2008-2026.csv   -> lines provider 'kaggle', all 22,808 games; these are CLOSING lines
+    lines 2017-2023 2026   ESPN pickcenter -> espn-consensus / espn-teamrankings / espn-numberfire (2016-17..2022-23,
+                           every game) and espn-draftkings with openers (2025-26 only, games from 2025-11-24 on)
+  Quirk: 2017 espn-consensus has wrong-sign spreads on ~7.5% of games; don't use it.
+
+DATA GATHERED TONIGHT, NOT YET LOADED: reference/nba_kaggle_csv.zip (git-ignored, CC0 Kaggle page, sources listed as
+Sportsbook Reviews Online / ESPN / Sportsbook Review -> personal use only, never republish). Read it straight from the
+zip (python zipfile + csv, streaming); don't extract (4.1 GB). Six NBA.com-based files, game ids like 0022401230
+(002 regular, 004 playoffs, 005 play-in); match to our games by Eastern date + team abbreviations (map SAS->sa,
+NYK->ny, GSW->gs, UTA->utah, NOP/NOH/NOK->no, WAS->wsh, BKN/NJN->bkn, SEA->okc; everything else lower-case).
+- game_odds.csv: TeamRankings MONEYLINE movement (no spreads/totals), 2008-09 to 2025-26, rows 'open', 'close' and
+  timestamped moves. 'open' = first timestamped row, ~24-31 h before tip from 2015-16 on (11-15 h earlier). Every row is
+  pre-tip. Opens for 2009-10, 2010-11, 2012-13 are BROKEN (favourite flips 22/36/56%): exclude them.
+  Plan: convert moneylines to an approximate spread (fit ML <-> spread on the Kaggle closes) = a timed day-before
+  opener for ~13 seasons, labelled approximate.
+- team_boxscores.csv: official NBA.com team box + advanced (poss, pace, off/def rating, four factors, quarters),
+  1996-97 to 2025-26 incl. playoffs. USE THIS for the model instead of sportsdataverse team boxes.
+- player_boxscores.csv (767 MB): per player per game, NBA.com ids -> player values / availability later.
+- play_by_play.csv (3.2 GB): later, for on/off or RAPM; read in chunks, only needed columns.
+- games_index.csv (all games 1996-2026), games_schedule.csv (2025-26 only).
+- Injury reports: not in the zip; sportsdataverse `nba_stats_injury_report` (2019+, timestamped) is the source later.
+
+UNCOMMITTED (commit when the user asks): .gitignore (reference/*.zip), the research-note update about the zip, and this
+file. Nothing is running in the background.
+
+NEXT: THE NBA MODEL "nba-v1" (plan the user approved, mirroring the football model)
+1. Migration 052: NBA team-game stats table; load team_boxscores.csv from the zip (regular season, matched to our games;
+   check match counts per season). Then load the game_odds.csv moneyline opens/closes (clean seasons only) and fit the
+   ML -> spread conversion; store as their own provider/table, evaluation only.
+2. Ratings: per-possession offence/defence ratings (points per 100, four factors, pace), opponent-adjusted ridge with
+   home court and recency weighting (reuse football's approach, keep the leagues' metrics separate).
+3. Points model: each team's points = pace x efficiency -> spread and total; features rest days, back-to-backs, the
+   2019-20 bubble (no crowds). Nothing that isn't known before tip.
+4. Walk-forward backtest: choose settings on 2010-2015 only, report 2016-2026 vs the Kaggle close (miss, slope,
+   calibration, per season), plus results at the approximate day-before open for clean seasons. Accuracy first; NBA
+   closes are very sharp. Market lines are never model inputs (CLAUDE.md Model section).
+5. Later: player availability (player values x timed injury reports), live predictions, NBA predictions page.
+
+ALSO TO LOOK AT: live games on the HOME page don't update automatically (the Scores page does).
+First look: cfb/web/templates/home.html has no hx-get / hx-trigger polling at all, while scores.html polls
+/scores/rows every 30 s when games are live. Likely fix: a small fragment endpoint for the home live cards
+(DASH_LIVE_SQL in main.py) polled with HTMX while any game is live; check against a live game and run
+scripts/check-layout.sh afterwards.
+
+Other dated reminders (see memory): Thu Dec 3 NFL availability check; Dec 7 test queue; Bowls page screenshots Dec 8+;
+NFL playoff weeks in early January.

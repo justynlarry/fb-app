@@ -142,3 +142,43 @@ only for one of them.
 2007-08 to 2025-26; Kaggle closing lines on all of them; ESPN pickcenter lines on every game 2016-17 to 2022-23 and on
 2025-26 games from Nov 24, 2025 (DraftKings with openers). Kaggle matches closing numbers, not openers: the only openers
 are 2025-26 DraftKings, so history supports accuracy-at-the-close checks, not edge tests.
+
+**Second Kaggle download (2026-12-02, `reference/nba_kaggle_csv.zip`, CC0 per the page, sources SBRO / ESPN / Sportsbook
+Review; personal use only; read straight from the zip, never extracted).** Six NBA.com-based files, game ids like
+`0022401230` (002 regular, 004 playoffs, 005 play-in):
+- `game_odds.csv` (96 MB): TeamRankings **moneyline** movement only (no spreads or totals), 1996-2026 ids but odds from
+  2008-09: rows `open`, `close` and timestamped moves (median 11 per game). `open` = the first timestamped row.
+  Checked against our tip-off times: every row is before tip; the open is **24-31 h before tip from 2015-16 on** (11-15 h in
+  2007-09, 2011-12, 2013-14); last pre-tip row ~1-1.5 h before. Close agrees with Kaggle's on the favourite 98.5%.
+  **Opens for 2009-10, 2010-11 and 2012-13 are broken** (favourite flips open → close 22%, 36%, 56% vs 6-10% elsewhere;
+  open Brier far worse): don't use them. So: a timed day-before moneyline open for ~13 seasons, convertible to an
+  approximate spread (fit ML ↔ spread on the Kaggle closes).
+- `team_boxscores.csv` (61 MB): official NBA.com team box + advanced (`poss`, `pace`, off/def rating, four factors, quarter
+  splits), 1996-97 to 2025-26, regular + playoffs. Better than sportsdataverse's (official possessions).
+- `player_boxscores.csv` (767 MB): per player per game, minutes, box, plus-minus, NBA.com ids: player values / availability.
+- `play_by_play.csv` (3.2 GB): NBA.com actions with clock, score, shot location: on/off or RAPM later; read in chunks.
+- `games_index.csv` (all games 1996-2026, scores), `games_schedule.csv` (2025-26 only, incl. Cup, play-in, playoffs).
+- No spreads/totals history, no injury reports (those stay: Kaggle closes, sportsdataverse `nba_stats_injury_report`).
+
+**Step 1 of nba-v1 done (2026-12-03).**
+- `052_nba_team_games.sql` + `nba_history boxscores`: NBA.com team box scores for **all 22,808** regular-season games
+  2008-2026 (matched by NBA.com team id, stable through SEA→OKC, NJN→BKN, NOH→NOP; then home, away, Eastern date ±1).
+  Neutral-site games where NBA.com names no home team (2024-25 Cup semis, Mexico City / Berlin / London 2025-26) are
+  matched both ways round. Scores agree with `games` on every game but one: **0021400328 (2014-12-12, POR at CHI)**, NBA.com
+  115-106 (quarters add up), ESPN/sportsdataverse 115-96 in `games`.
+  **2025-26 regular season has no advanced stats in the file** (poss, pace, ratings 0 → stored NULL); counts are complete.
+  Box-score possessions FGA − OREB + TOV + 0.44·FTA run 1.5-1.9 above NBA.com's (r ≈ 0.93 every season): **the model uses
+  the box-score estimate in every season** (live 2026-27 box scores from ESPN have counts only, so history and live match).
+- `053_nba_moneylines.sql` + `nba_history moneylines`: 467,127 rows, 22,761 games (5 neutral games skipped). Close's
+  favourite = Kaggle spread's favourite 98-99.8%. **Correction to the note above:** the broken opens are seasons **2011,
+  2012, 2014** (2010-11, 2011-12, 2013-14; mostly near-even placeholders, 2014 open vs close r 0.34, Brier 0.243 vs 0.201);
+  2010 and 2013 are fine (r 0.99, 0.96). ~400 timed rows sit ~1 year after tip (a later matchup filed under the game) and
+  2022 has a row ~5 min after tip on 149 games: use only `seen_at < start_time`. 2008 has a close only.
+- **Moneyline → spread:** spread = c × total × logit(no-vig home p), c = −0.03148 (fit on Kaggle closes, its own MLs).
+  Spread per logit drifts −6.2 (2008) → −7.6 (2023) but is 3.0-3.4% of the total every season. TeamRankings closes
+  converted this way sit 0.65-1.0 pts from Kaggle's close (bias ≤ 0.16, same side 98%) = the conversion error. Opens
+  converted sit 1.1-2.3 pts from the close. In the backtest the total must be known at open time (not the game's close):
+  use a leak-free stand-in, e.g. the league's mean closing total over the previous weeks.
+- Same day: `games` 2014-12-12 POR at CHI corrected to 115-106 (`nba_history.SCORE_FIXES` keeps a reload from undoing
+  it); **2026-27 loaded** with `nba_history games 2027` (311 finished games Oct 20 - Dec 1, + the live poller's; 322 by
+  Dec 2). The Kaggle file has no 2026-27 box scores: live box scores will come from ESPN (step 5).

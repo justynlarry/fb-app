@@ -327,6 +327,13 @@ Store times in UTC; display in the user's local time zone (`TZ` in `.env`).
      **2017 `espn-consensus` is bad:** 7.5% of spreads have the wrong sign vs TeamRankings (2018: 0.7%): don't use it.
      Run as a one-off container: `docker compose run --rm -T --no-deps worker python -u -m cfb.nba_history lines …`.
    - All lines are evaluation only (never model inputs), untimed: accuracy-at-the-close checks, not edge tests.
+   - **nba-v1 step 1 (2026-12-03, Claude keyed it at the user's request, rule unchanged):** `052_nba_team_games.sql`
+     (NBA.com team box + poss / pace / ratings, all 22,808 games; 2025-26 regular season has no advanced stats → NULL;
+     the model uses box-score possessions FGA − OREB + TOV + 0.44·FTA everywhere) and `053_nba_moneylines.sql`
+     (TeamRankings moneyline open / close / timed moves, 467k rows; use `seen_at < start_time`; opens of 2011, 2012, 2014
+     broken). Load: `python3 scripts/zip-member.py reference/nba_kaggle_csv.zip team_boxscores.csv | docker compose run
+     --rm -T --no-deps worker python -u -m cfb.nba_history boxscores` (then `game_odds.csv` → `moneylines`). ML → spread =
+     −0.03148 × total × logit(no-vig p); needs a leak-free total at open time. Details: basketball research note.
 
 ## Model
 

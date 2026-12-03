@@ -3,6 +3,9 @@
     docker compose exec -T worker python -m cfb.nba_history games 2008-2026
     docker compose exec -T worker python -m cfb.nba_history lines 2017-2022 2026
     docker compose exec -T worker python -m cfb.nba_history kaggle < reference/nba_2008-2026.csv
+    python3 scripts/zip-member.py reference/nba_kaggle_csv.zip team_boxscores.csv \
+        | docker compose run --rm -T --no-deps worker python -u -m cfb.nba_history boxscores
+    (moneylines: the same with game_odds.csv, after boxscores)
 
 Seasons are named by their ending year (2025-26 = 2026), as ESPN and sportsdataverse do.
 
@@ -21,7 +24,11 @@ kaggle: the user's copy of Kaggle's "NBA Betting Data | October 2007 to June 202
         and line source not stated on the file), on stdin.  One spread (unsigned + whos_favored), total and
         moneylines per game, provider 'kaggle'; matched to our games by home team, away team and date.
 
-Evaluation only, like every line: never a model input.
+boxscores: NBA.com team box + advanced stats (team_boxscores.csv in the user's second Kaggle zip, personal use only)
+        into nba_team_games, regular season 2007-08 on.  The zip is 4 GB unpacked, so one member is streamed out of it.
+moneylines: TeamRankings moneyline movement (game_odds.csv, same zip) into nba_moneylines, through the NBA.com ids.
+
+Lines are evaluation only: never a model input.
 """
 
 import csv
@@ -41,6 +48,8 @@ SCHEDULE_URL = ("https://github.com/sportsdataverse/sportsdataverse-data/release
 SUMMARY_URL = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/summary"
 PAUSE = 0.4                         # seconds between ESPN summary requests
 NO_ESPN_LINES = (2024, 2025)        # seasons whose summaries have no lines (checked 2026-12-02)
+# Wrong scores in the sportsdataverse/ESPN file: ESPN game id -> (home, away) as NBA.com has them (quarters add up).
+SCORE_FIXES = {"400578620": (115, 106)}   # 2014-12-12 POR at CHI; the file says 115-96
 
 SCHEDULE_COLUMNS = ["id", "date", "season", "season_type", "type_abbreviation", "status_type_completed",
                     "neutral_site", "home_id", "home_display_name", "home_score",
@@ -114,11 +123,19 @@ def load_games(season):
                 """,
                 (r["id"], season, week, r["start"], bool(r["neutral_site"]),
                  team_ids[r["home_id"]], team_ids[r["away_id"]],
-                 to_int(r["home_score"]) if done else None, to_int(r["away_score"]) if done else None, done),
+                 *score(r, done), done),
             )
             saved += 1
     print(f"{season}: {saved} games, week 1 starts {week1_monday}")
     return saved
+
+
+def score(r, done):
+    """(home, away) points for a schedule row: None until finished, SCORE_FIXES over the file's numbers."""
+    if not done:
+        return None, None
+    fixed = SCORE_FIXES.get(str(r["id"]))
+    return fixed if fixed else (to_int(r["home_score"]), to_int(r["away_score"]))
 
 
 def to_time(value):
@@ -266,6 +283,169 @@ def load_kaggle(text):
           + (f", unknown team codes {sorted(no_team)}" if no_team else ""))
 
 
+# ---------- NBA.com team box scores (Kaggle zip) ----------
+
+# NBA.com abbreviations (2025-26) that differ from ours.  Teams are matched by NBA.com team id, which stays with the
+# franchise through moves and renames (SEA -> OKC, NJN -> BKN, NOH/NOK -> NOP), so only today's codes are needed.
+NBA_COM_CODES = {"SAS": "SA", "NYK": "NY", "GSW": "GS", "UTA": "UTAH", "NOP": "NO", "WAS": "WSH"}
+
+FIRST_BOX_SEASON = "2007-08"         # our NBA games start with 2007-08 (season 2008)
+BOX_COLUMNS = ["fgm", "fga", "fg3m", "fg3a", "ftm", "fta", "oreb", "dreb", "ast", "tov", "stl", "blk", "pf", "poss"]
+
+
+def load_boxscores(stream):
+    """Load team_boxscores.csv (on stdin) into nba_team_games: regular-season rows (game id 002...) matched to our
+    games by home team, away team and the file's date (US Eastern, +-1 day).  Prints match counts per season."""
+    rows = [r for r in csv.DictReader(stream)
+            if r["game_id"].startswith("002") and r["season_year"] >= FIRST_BOX_SEASON]
+
+    # NBA.com team id -> our team id, from the 2025-26 abbreviations
+    with connect() as conn:
+        ours = dict(conn.execute(
+            "SELECT abbreviation, id FROM teams WHERE league = 'nba' AND abbreviation IS NOT NULL").fetchall())
+        games = conn.execute(
+            """
+            SELECT id, home_id, away_id, (start_time AT TIME ZONE 'America/New_York')::date, home_points, away_points
+            FROM games WHERE league = 'nba' AND season_type = 'regular' AND completed
+            """
+        ).fetchall()
+    team_map = {}
+    for r in rows:
+        if r["season_year"] == "2025-26":
+            code = NBA_COM_CODES.get(r["team_abbreviation"], r["team_abbreviation"])
+            team_map[r["team_id"]] = ours[code]
+    if len(team_map) != 30:
+        raise RuntimeError(f"expected 30 NBA.com teams in 2025-26, found {len(team_map)}")
+    by_key = {(h, a, d): (gid, hp, ap) for gid, h, a, d, hp, ap in games}
+
+    # Pair the two rows of each game
+    pairs = {}
+    for r in rows:
+        pairs.setdefault(r["game_id"], []).append(r)
+
+    saved = {}
+    unmatched, bad_score, incomplete = [], [], 0
+    with connect() as conn:
+        for nba_id, both in pairs.items():
+            if len(both) != 2:
+                incomplete += 1
+                continue
+            # NBA.com marks neither team as home at neutral sites (NBA Cup semis, games abroad): there, try both
+            # ways round and keep ESPN's home team, the one our games table uses.
+            if both[0]["is_home"] == "1":
+                orders = [(both[0], both[1])]
+            elif both[1]["is_home"] == "1":
+                orders = [(both[1], both[0])]
+            else:
+                orders = [(both[0], both[1]), (both[1], both[0])]
+            day = date.fromisoformat(both[0]["game_date"][:10])
+            found = None
+            for home, away in orders:
+                for shift in (0, -1, 1):
+                    found = by_key.get((team_map[home["team_id"]], team_map[away["team_id"]],
+                                        day + timedelta(days=shift)))
+                    if found:
+                        break
+                if found:
+                    break
+            if found is None:
+                unmatched.append(f"{nba_id} {home['matchup']} {day}")
+                continue
+            game_id, home_points, away_points = found
+            if (int(home["pts"]), int(away["pts"])) != (home_points, away_points):
+                bad_score.append(f"{nba_id} {home['matchup']}: file {home['pts']}-{away['pts']}, "
+                                 f"games {home_points}-{away_points}")
+            for me, opp, is_home in ((home, away, True), (away, home, False)):
+                values = {c: to_int(me[c]) for c in BOX_COLUMNS}
+                # The 2025-26 regular season has no advanced stats in the file (poss, pace, ratings all 0): NULL
+                advanced = values["poss"] not in (None, 0)
+                if not advanced:
+                    values["poss"] = None
+                conn.execute(
+                    """
+                    INSERT INTO nba_team_games (game_id, team_id, opponent_id, nba_game_id, is_home, minutes, pts,
+                        fgm, fga, fg3m, fg3a, ftm, fta, oreb, dreb, ast, tov, stl, blk, pf, poss,
+                        pace, off_rating, def_rating)
+                    VALUES (%(game_id)s, %(team_id)s, %(opponent_id)s, %(nba_game_id)s, %(is_home)s, %(minutes)s,
+                        %(pts)s, %(fgm)s, %(fga)s, %(fg3m)s, %(fg3a)s, %(ftm)s, %(fta)s, %(oreb)s, %(dreb)s, %(ast)s,
+                        %(tov)s, %(stl)s, %(blk)s, %(pf)s, %(poss)s, %(pace)s, %(off_rating)s, %(def_rating)s)
+                    ON CONFLICT (game_id, team_id) DO UPDATE SET
+                        opponent_id = EXCLUDED.opponent_id, nba_game_id = EXCLUDED.nba_game_id,
+                        is_home = EXCLUDED.is_home, minutes = EXCLUDED.minutes, pts = EXCLUDED.pts,
+                        fgm = EXCLUDED.fgm, fga = EXCLUDED.fga, fg3m = EXCLUDED.fg3m, fg3a = EXCLUDED.fg3a,
+                        ftm = EXCLUDED.ftm, fta = EXCLUDED.fta, oreb = EXCLUDED.oreb, dreb = EXCLUDED.dreb,
+                        ast = EXCLUDED.ast, tov = EXCLUDED.tov, stl = EXCLUDED.stl, blk = EXCLUDED.blk,
+                        pf = EXCLUDED.pf, poss = EXCLUDED.poss, pace = EXCLUDED.pace,
+                        off_rating = EXCLUDED.off_rating, def_rating = EXCLUDED.def_rating
+                    """,
+                    {**values, "game_id": game_id, "team_id": team_map[me["team_id"]],
+                     "opponent_id": team_map[opp["team_id"]], "nba_game_id": nba_id, "is_home": is_home,
+                     "minutes": to_number(me["min"]), "pts": int(me["pts"]), "pace": to_number(me["pace"]) if advanced else None,
+                     "off_rating": to_number(me["off_rating"]) if advanced else None,
+                     "def_rating": to_number(me["def_rating"]) if advanced else None},
+                )
+            season = int(home["season_year"][:4]) + 1
+            saved[season] = saved.get(season, 0) + 1
+
+    for season in sorted(saved):
+        print(f"{season}: {saved[season]} games saved")
+    print(f"not matched: {len(unmatched)}, score differs from games: {len(bad_score)}, "
+          f"games without two rows: {incomplete}")
+    for line in (unmatched + bad_score)[:30]:
+        print("  " + line)
+
+
+# ---------- TeamRankings moneyline movement (Kaggle zip) ----------
+
+# Neutral-site games where NBA.com names no home team (both box rows read "@"), so the file's "home" odds can't be
+# placed on a team: skipped.  These are the 5 games load_boxscores had to match both ways round.
+NO_NBA_COM_HOME = {"0022401229", "0022401230", "0022500147", "0022500578", "0022500602"}
+
+
+def load_moneylines(stream):
+    """Load game_odds.csv (on stdin) into nba_moneylines, matched through nba_team_games.nba_game_id
+    (run `boxscores` first).  Replaces each matched game's rows, so a re-run is safe."""
+    with connect() as conn:
+        game_ids = dict(conn.execute("SELECT DISTINCT nba_game_id, game_id FROM nba_team_games").fetchall())
+
+    by_game, not_ours, blank = {}, set(), 0
+    for r in csv.DictReader(stream):
+        nba_id = r["game_id"]
+        if not nba_id.startswith("002") or nba_id in NO_NBA_COM_HOME:
+            continue
+        game_id = game_ids.get(nba_id)
+        if game_id is None:
+            not_ours.add(nba_id)                # before 2007-08, or not one of our games
+            continue
+        label = r["odds_date"]
+        if label == "":
+            blank += 1
+            continue
+        home_ml, away_ml = to_int(r["moneyline_home"]), to_int(r["moneyline_away"])
+        if home_ml is None or away_ml is None:
+            blank += 1
+            continue
+        kind = label if label in ("open", "close") else "move"
+        seen_at = None if kind != "move" else datetime.fromisoformat(label.replace("Z", "+00:00"))
+        by_game.setdefault(game_id, {})[(kind, seen_at)] = (
+            game_id, kind, seen_at, home_ml, away_ml, to_number(r["decimal_home"]), to_number(r["decimal_away"]))
+
+    with connect() as conn:
+        with conn.cursor() as cur:
+            for game_id, rows in by_game.items():
+                cur.execute("DELETE FROM nba_moneylines WHERE game_id = %s", (game_id,))
+                cur.executemany(
+                    """
+                    INSERT INTO nba_moneylines (game_id, kind, seen_at, home_ml, away_ml, home_decimal, away_decimal)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s)
+                    """,
+                    list(rows.values()),
+                )
+    print(f"moneylines: {len(by_game)} games, {sum(len(v) for v in by_game.values())} rows saved; "
+          f"{len(not_ours)} regular-season file games not ours (before 2007-08), {blank} rows without a date or odds, "
+          f"{len(NO_NBA_COM_HOME)} neutral-site games skipped")
+
+
 if __name__ == "__main__":
     command, args = sys.argv[1], sys.argv[2:]
     if command == "games":
@@ -276,5 +456,10 @@ if __name__ == "__main__":
             load_espn_lines(s)
     elif command == "kaggle":
         load_kaggle(sys.stdin.read())
+    elif command == "boxscores":
+        load_boxscores(sys.stdin)
+    elif command == "moneylines":
+        load_moneylines(sys.stdin)
     else:
-        sys.exit("usage: python -m cfb.nba_history games|lines <seasons> | kaggle < file.csv")
+        sys.exit("usage: python -m cfb.nba_history games|lines <seasons> | kaggle < file.csv"
+                 " | boxscores < team_boxscores.csv | moneylines < game_odds.csv")
