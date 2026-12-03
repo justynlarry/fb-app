@@ -367,6 +367,15 @@ Store times in UTC; display in the user's local time zone (`TZ` in `.env`).
      (played only). `nba_history players` (NBA.com 2008-26, 478,726 rows) and ESPN live via `espn.nba_box` +
      `nba_live.save_players` (name-key link to NBA.com ids; new players listed by `report_links`). Who sat is never taken
      from box scores for a prediction (hindsight): nba-v2 uses timed injury reports.
+   - **nba-v2 PARKED (user, 2026-12-03)** after step 2 (model-tests §14.3): only shrunk on-off (K 8,000) is calibrated, and
+     even with hindsight absences it cuts the miss on fresh-absence games 9.259 → 9.247; box values overstate ~4×. Steps 3-4
+     (timed injury reports, judged backtest) not built. If revisited: RAPM from play-by-play lineups (option D).
+   - **NBA predictions page (2026-12-03, Claude keyed it at the user's request, rule unchanged):** `/predictions?league=nba
+     [&day=YYYY-MM-DD]` (`nba_predictions.html`, `NBA_PREDICTIONS_SQL`, `NBA_PREDICTION_DAYS_SQL`, `NBA_CURRENT_DAY_SQL`,
+     `nba_predictions_page`, `nba_lean`): one Mountain game day (default = first game tipping off in the last 12 h or
+     later); our line / total ± backtest miss, rest (B2B), ESPN line at the 06:00 MT bet time → now (same rule as view
+     055), lean vs the 6 AM line graded only when the paper number predates the bet time ("recorded"). Paper only: no
+     tiers, no bet button. NBA tab on all three predictions pages; `check_layout.py` has `pred-nba`.
 
 ## Model
 

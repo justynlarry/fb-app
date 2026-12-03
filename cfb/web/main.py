@@ -32,6 +32,7 @@ from cfb.auth import (
 from cfb.db import connect
 from cfb.model import MODEL_VERSION
 from cfb.nfl_model import MODEL_VERSION as NFL_MODEL_VERSION
+from cfb.nba_model import MODEL_VERSION as NBA_MODEL_VERSION
 from cfb.nfl_availability import PRACTICE as NFL_PRACTICE, p_sit as nfl_p_sit
 from cfb.nfl_qbs import depth_chart as nfl_depth_chart
 from cfb.nfl_qbs import qb_out_suggestion as nfl_qb_out_suggestion
@@ -977,6 +978,94 @@ NFL_CURRENT_WEEK_SQL = """
 SELECT season, week, season_type
 FROM games
 WHERE league = 'nfl' AND start_time > now() - interval '12 hours'
+ORDER BY start_time
+LIMIT 1
+"""
+
+
+# NBA predictions page (nba-v1, PAPER ONLY: model-tests.md 13.6-13.7). One game day at a time (Mountain date, the
+# bet-time rule's day).  ESPN's line (DraftKings, logged on change in espn_lines): "6 AM" = the line showing at the
+# bet time, 06:00 MT on game day (the last row at or before it, else the first after it before tip-off); "now" = the
+# latest row before tip-off.  Rest = days since each team's previous game (US Eastern dates, as the model counts):
+# 1 = back-to-back.  ± = nba-v1's backtest miss by weeks into the season.
+NBA_PREDICTIONS_SQL = """
+WITH model_miss AS (
+    SELECT LEAST(p.weeks_played, 4) AS bucket,
+           avg(abs((g.away_points - g.home_points) - p.spread)) AS spread_miss,
+           avg(abs((g.home_points + g.away_points) - p.total)) AS total_miss
+    FROM predictions p
+    JOIN games g ON g.id = p.game_id
+    WHERE p.is_backtest AND p.model_version = %(version)s AND g.completed
+    GROUP BY 1
+),
+day_games AS (
+    SELECT g.*,
+           ((g.start_time AT TIME ZONE 'America/Denver')::date + time '06:00') AT TIME ZONE 'America/Denver'
+             AS bet_time
+    FROM games g
+    WHERE g.league = 'nba' AND (g.start_time AT TIME ZONE 'America/Denver')::date = %(day)s
+)
+SELECT g.id AS game_id, a.school AS away, h.school AS home, a.espn_id AS away_espn_id, h.espn_id AS home_espn_id,
+       g.start_time, g.start_time_tbd, g.start_time <= now() AS started, g.bet_time, g.bet_time <= now() AS past_bet_time,
+       p.spread, p.total, p.weeks_played, mm.spread_miss, mm.total_miss,
+       bet.home_spread AS bet_spread, bet.total AS bet_total, bet.seen_at AS bet_seen_at,
+       nw.home_spread AS now_spread, nw.total AS now_total,
+       pp.spread AS paper_spread, pp.total AS paper_total,
+       (g.start_time AT TIME ZONE 'America/New_York')::date - ra.day AS away_rest,
+       (g.start_time AT TIME ZONE 'America/New_York')::date - rh.day AS home_rest,
+       COALESCE(l.state, CASE WHEN g.completed THEN 'post' END) AS state,
+       COALESCE(l.away_score, g.away_points) AS away_score,
+       COALESCE(l.home_score, g.home_points) AS home_score,
+       l.status_detail, l.away_record, l.home_record, g.completed
+FROM day_games g
+JOIN teams h ON h.id = g.home_id
+JOIN teams a ON a.id = g.away_id
+LEFT JOIN LATERAL (     -- the live pre-game prediction (kept as it was at tip-off)
+    SELECT * FROM predictions pr
+    WHERE pr.game_id = g.id AND NOT pr.is_backtest AND pr.model_version = %(version)s
+) p ON true
+LEFT JOIN model_miss mm ON mm.bucket = LEAST(p.weeks_played, 4)
+LEFT JOIN LATERAL (     -- the paper record: our number made before the bet time
+    SELECT pa.spread, pa.total FROM paper_predictions pa
+    WHERE pa.game_id = g.id AND pa.model_version = %(version)s AND pa.created_at < g.bet_time
+    ORDER BY pa.created_at DESC LIMIT 1
+) pp ON true
+LEFT JOIN LATERAL (     -- the line at the bet time (logged on change: the last row at or before it, else the next)
+    SELECT e.home_spread, e.total, e.seen_at FROM espn_lines e
+    WHERE e.game_id = g.id AND e.home_spread IS NOT NULL AND e.seen_at < g.start_time
+    ORDER BY (e.seen_at > g.bet_time), CASE WHEN e.seen_at <= g.bet_time THEN -extract(epoch FROM e.seen_at)
+                                            ELSE extract(epoch FROM e.seen_at) END
+    LIMIT 1
+) bet ON true
+LEFT JOIN LATERAL (     -- the latest line before tip-off
+    SELECT e.home_spread, e.total FROM espn_lines e
+    WHERE e.game_id = g.id AND e.home_spread IS NOT NULL AND e.seen_at < g.start_time
+    ORDER BY e.seen_at DESC LIMIT 1
+) nw ON true
+LEFT JOIN LATERAL (     -- each team's previous regular-season game day (Eastern), for rest
+    SELECT max((q.start_time AT TIME ZONE 'America/New_York')::date) AS day FROM games q
+    WHERE q.league = 'nba' AND q.season = g.season AND q.start_time < g.start_time AND g.away_id IN (q.home_id, q.away_id)
+) ra ON true
+LEFT JOIN LATERAL (
+    SELECT max((q.start_time AT TIME ZONE 'America/New_York')::date) AS day FROM games q
+    WHERE q.league = 'nba' AND q.season = g.season AND q.start_time < g.start_time AND g.home_id IN (q.home_id, q.away_id)
+) rh ON true
+LEFT JOIN live_scores l ON l.game_id = g.id
+ORDER BY g.start_time, a.school
+"""
+
+# NBA game days with a live (non-backtest) prediction, for the day picker, and the default day: the Mountain date
+# of the first game that tipped off within the last 12 hours or later (the NBA "this week" rule on Scores).
+NBA_PREDICTION_DAYS_SQL = """
+SELECT DISTINCT (g.start_time AT TIME ZONE 'America/Denver')::date AS day
+FROM games g
+WHERE g.league = 'nba' AND EXISTS (SELECT 1 FROM predictions p WHERE p.game_id = g.id AND NOT p.is_backtest)
+ORDER BY 1
+"""
+NBA_CURRENT_DAY_SQL = """
+SELECT (start_time AT TIME ZONE 'America/Denver')::date AS day
+FROM games
+WHERE league = 'nba' AND start_time > now() - interval '12 hours'
 ORDER BY start_time
 LIMIT 1
 """
@@ -2407,8 +2496,11 @@ def cfp_round(notes):
 
 @app.get("/predictions")
 def predictions_page(request: Request, season: int | None = None, week: int | None = None,
-                     season_type: str = "regular", league: str = "cfb"):
-    """Our model's lines for this week, or for a past week (?season=2026&week=11); &league=nfl for the NFL."""
+                     season_type: str = "regular", league: str = "cfb", day: str | None = None):
+    """Our model's lines for this week, or for a past week (?season=2026&week=11); &league=nfl for the NFL;
+    &league=nba[&day=2026-12-04] for one NBA game day."""
+    if league == "nba":
+        return nba_predictions_page(request, day)
     if season is None or week is None or season_type not in ("regular", "postseason"):
         season, week, season_type = None, None, "regular"      # anything incomplete: this week
     if pick_league(league) == "nfl":
@@ -2464,6 +2556,59 @@ def nfl_predictions_page(request, season, week, season_type):
          "pick_rates": {r["tier"]: r for r in rates}, "moves": moves,
          "week_nav": make_week_nav(games, weeks, current, season, week, season_type)},
     )
+
+
+def nba_predictions_page(request, day):
+    """NBA tab of the predictions page: nba-v1's line and total for one game day beside ESPN's line at the 06:00 MT
+    bet time and now.  Paper only: no tiers, no bet button (model-tests.md 13.6-13.7)."""
+    try:
+        chosen = datetime.strptime(day, "%Y-%m-%d").date() if day else None
+    except ValueError:
+        chosen = None
+    with connect() as conn:
+        conn.row_factory = dict_row
+        days = [r["day"] for r in conn.execute(NBA_PREDICTION_DAYS_SQL).fetchall()]
+        current = conn.execute(NBA_CURRENT_DAY_SQL).fetchone()
+        today = current["day"] if current else (days[-1] if days else datetime.now(LOCAL_TZ).date())
+        shown = chosen or today
+        games = conn.execute(NBA_PREDICTIONS_SQL, {"version": NBA_MODEL_VERSION, "day": shown}).fetchall()
+    tz = viewer_tz(request)
+    for g in games:
+        g["local_start"] = g["start_time"].astimezone(tz)
+        g["lean"] = nba_lean(g)
+    earlier = [d for d in days if d < shown]
+    later = [d for d in days if d > shown]
+    nav = {"days": days, "shown": shown, "today": today, "is_today": shown == today,
+           "prev": earlier[-1] if earlier else None, "next": later[0] if later else None}
+    return templates.TemplateResponse(
+        request,
+        "nba_predictions.html",
+        {"games": games, "version": NBA_MODEL_VERSION, "active": "predictions", "league": "nba", "nav": nav},
+    )
+
+
+def nba_lean(g):
+    """Our side against ESPN's line at the bet time (the paper record), and its grade once the game is final.
+    Uses the paper number made before the bet time when there is one, else the live prediction (not yet recorded).
+    Spreads are home-side numbers: we lean home when our number is below the line (home more favoured)."""
+    ours = g["paper_spread"] if g["paper_spread"] is not None else g["spread"]
+    line = g["bet_spread"] if g["bet_spread"] is not None else g["now_spread"]
+    if ours is None or line is None:
+        return None
+    gap = float(line) - float(ours)              # > 0: we like the home team more than the line does
+    lean = {"side": "home" if gap > 0 else "away", "gap": abs(gap), "line": line,
+            "recorded": g["paper_spread"] is not None and g["bet_spread"] is not None and g["past_bet_time"],
+            "outcome": None}
+    if abs(gap) < 0.05:
+        lean["side"] = None
+    final = g["completed"] and g["home_score"] is not None and g["away_score"] is not None
+    if final and lean["side"] and lean["recorded"]:
+        cover = (g["home_score"] - g["away_score"]) + float(line)        # > 0: home covered
+        if cover == 0:
+            lean["outcome"] = "push"
+        else:
+            lean["outcome"] = "win" if (cover > 0) == (lean["side"] == "home") else "loss"
+    return lean
 
 
 @app.get("/bowls")
