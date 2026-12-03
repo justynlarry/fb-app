@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Sif">
+  <defs><clipPath id="c"><circle cx="64" cy="64" r="64"/></clipPath></defs>
+  <g clip-path="url(#c)" stroke="#241913" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round">
+    <rect width="128" height="128" fill="#3f6f73" stroke="none"/>
+    <!-- wheat -->
+    <g stroke="#e8b53a" stroke-width="2" fill="#e8b53a" opacity="0.75">
+      <path d="M10 128 L18 70 M118 128 L110 70" fill="none"/>
+      <ellipse cx="17" cy="78" rx="2.4" ry="4" transform="rotate(-25 17 78)" stroke="none"/><ellipse cx="21" cy="84" rx="2.4" ry="4" transform="rotate(25 21 84)" stroke="none"/>
+      <ellipse cx="14" cy="88" rx="2.4" ry="4" transform="rotate(-25 14 88)" stroke="none"/><ellipse cx="19" cy="72" rx="2" ry="3.4" stroke="none"/>
+      <ellipse cx="111" cy="78" rx="2.4" ry="4" transform="rotate(25 111 78)" stroke="none"/><ellipse cx="107" cy="84" rx="2.4" ry="4" transform="rotate(-25 107 84)" stroke="none"/>
+      <ellipse cx="114" cy="88" rx="2.4" ry="4" transform="rotate(25 114 88)" stroke="none"/><ellipse cx="109" cy="72" rx="2" ry="3.4" stroke="none"/>
+    </g>
+    <!-- long golden hair -->
+    <path d="M30 60 C26 36 42 14 64 14 C86 14 102 36 98 60 C104 76 98 88 104 100 C96 104 92 112 94 122 L34 122 C36 112 32 104 24 100 C30 88 24 76 30 60 Z" fill="#e8b53a"/>
+    <path d="M34 64 C32 76 36 86 32 96 M94 64 C96 76 92 86 96 96 M40 92 C40 100 42 108 40 116 M88 92 C88 100 86 108 88 116" fill="none" stroke="#f7d77a" stroke-width="2"/>
+    <!-- green dress -->
+    <path d="M10 130 C12 108 28 98 46 96 L82 96 C100 98 116 108 118 130 Z" fill="#4f7a3a"/>
+    <path d="M52 96 C56 104 72 104 76 96" fill="none" stroke="#e0b040" stroke-width="2.6"/>
+    <path d="M57 80 L57 96 L71 96 L71 80 Z" fill="#f3c9a8"/>
+    <!-- face -->
+    <path d="M47 46 C47 68 54 82 64 82 C74 82 81 68 81 46 C76 38 52 38 47 46 Z" fill="#f3c9a8"/>
+    <!-- side-swept fringe -->
+    <path d="M45 56 C40 34 52 22 66 22 C80 22 88 34 84 52 C80 42 70 36 58 38 C52 42 48 48 45 56 Z" fill="#e8b53a"/>
+    <path d="M52 30 C60 27 70 28 78 33" fill="none" stroke="#f7d77a" stroke-width="2"/>
+    <!-- wheat ear tucked in -->
+    <path d="M82 40 L94 26" stroke="#8a6a2a" stroke-width="1.6"/>
+    <ellipse cx="92" cy="29" rx="2.4" ry="4" transform="rotate(40 92 29)" fill="#f2c95a" stroke-width="1.2"/><ellipse cx="88" cy="32" rx="2.4" ry="4" transform="rotate(40 88 32)" fill="#f2c95a" stroke-width="1.2"/>
+    <!-- eyes, freckles, smile -->
+    <ellipse cx="56" cy="58" rx="2.3" ry="3" fill="#241913" stroke="none"/><circle cx="56.8" cy="57" r="0.9" fill="#fff" stroke="none"/>
+    <ellipse cx="72" cy="58" rx="2.3" ry="3" fill="#241913" stroke="none"/><circle cx="72.8" cy="57" r="0.9" fill="#fff" stroke="none"/>
+    <path d="M53 55.5 L51 54 M75 55.5 L77 54" stroke-width="1.4"/>
+    <path d="M51.5 51.5 C54 50 58 50 60.5 51.5 M67.5 51.5 C70 50 74 50 76.5 51.5" fill="none" stroke="#b5862e" stroke-width="1.6"/>
+    <path d="M64 61 C63 64.5 62.8 66.5 65 67" fill="none" stroke="#c98a6a" stroke-width="1.4"/>
+    <g fill="#c98a5a" stroke="none"><circle cx="50" cy="65" r="0.9"/><circle cx="53" cy="66.5" r="0.9"/><circle cx="51" cy="68.5" r="0.9"/><circle cx="78" cy="65" r="0.9"/><circle cx="75" cy="66.5" r="0.9"/><circle cx="77" cy="68.5" r="0.9"/></g>
+    <path d="M58 71.5 C61 76 67 76 70 71.5 Z" fill="#fff" stroke-width="1.6"/>
+  </g>
+</svg>

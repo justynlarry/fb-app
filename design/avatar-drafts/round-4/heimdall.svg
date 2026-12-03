@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Heimdall">
+  <defs><clipPath id="c"><circle cx="64" cy="64" r="64"/></clipPath></defs>
+  <g clip-path="url(#c)" stroke="#241913" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round">
+    <rect width="128" height="128" fill="#2b3450" stroke="none"/>
+    <g fill="none" stroke-width="6" opacity="0.6">
+      <circle cx="64" cy="128" r="88" stroke="#c0574a"/><circle cx="64" cy="128" r="82" stroke="#d99a45"/>
+      <circle cx="64" cy="128" r="76" stroke="#d8c95a"/><circle cx="64" cy="128" r="70" stroke="#5f9e6a"/>
+      <circle cx="64" cy="128" r="64" stroke="#4a7fb0"/>
+    </g>
+    <!-- mail shirt + blue cloak -->
+    <path d="M-2 130 C0 106 20 94 44 92 L84 92 C108 94 128 106 130 130 Z" fill="#7d8794"/>
+    <g fill="#5d6773" stroke="none"><circle cx="50" cy="104" r="1.2"/><circle cx="58" cy="104" r="1.2"/><circle cx="66" cy="104" r="1.2"/><circle cx="74" cy="104" r="1.2"/><circle cx="54" cy="111" r="1.2"/><circle cx="62" cy="111" r="1.2"/><circle cx="70" cy="111" r="1.2"/><circle cx="78" cy="111" r="1.2"/><circle cx="50" cy="118" r="1.2"/><circle cx="58" cy="118" r="1.2"/><circle cx="66" cy="118" r="1.2"/><circle cx="74" cy="118" r="1.2"/></g>
+    <path d="M-2 130 C0 108 14 96 34 93 L42 100 C28 106 22 116 22 130 Z M130 130 C128 108 114 96 94 93 L86 100 C100 106 106 116 106 130 Z" fill="#2f4f86"/>
+    <circle cx="38" cy="98" r="4.5" fill="#e0b040"/>
+    <!-- face -->
+    <path d="M46 48 C46 68 53 84 64 84 C75 84 82 68 82 48 Z" fill="#eebb96"/>
+    <!-- short beard -->
+    <path d="M46 66 C47 82 54 92 64 94 C74 92 81 82 82 66 C78 74 72 77 64 77 C56 77 50 74 46 66 Z" fill="#5a3a22"/>
+    <!-- grin with a gold tooth -->
+    <path d="M55 73 C58 82 70 82 73 73 Z" fill="#fff"/>
+    <rect x="65" y="73.5" width="4" height="4" fill="#e0b040" stroke-width="1"/>
+    <path d="M64 69.5 C59 66.5 52 68.5 50 73 C56 72 60 72 64 72 C68 72 72 72 78 73 C76 68.5 69 66.5 64 69.5 Z" fill="#6a4628"/>
+    <!-- eyes -->
+    <ellipse cx="56" cy="60" rx="3.6" ry="3" fill="#fff" stroke-width="1.4"/><ellipse cx="56.4" cy="60.4" rx="1.9" ry="2.2" fill="#2d5f9a" stroke="none"/>
+    <ellipse cx="72" cy="60" rx="3.6" ry="3" fill="#fff" stroke-width="1.4"/><ellipse cx="71.6" cy="60.4" rx="1.9" ry="2.2" fill="#2d5f9a" stroke="none"/>
+    <!-- spangenhelm: cheek guards, nose guard, gold bands -->
+    <path d="M42 48 C42 26 52 16 64 16 C76 16 86 26 86 48 Z" fill="#aab3be"/>
+    <path d="M50 22 C47 28 46 34 46 42" fill="none" stroke="#d3d9e0" stroke-width="2.4"/>
+    <path d="M61 16.5 L67 16.5 L67 46 L61 46 Z" fill="#e0b040"/>
+    <path d="M41 44 C56 48 72 48 87 44 L87 52 C72 56 56 56 41 52 Z" fill="#e0b040"/>
+    <path d="M61 54 L67 54 L66.5 68 C65 69.5 63 69.5 61.5 68 Z" fill="#aab3be"/>
+    <path d="M41 51 L49 54 L50 72 C46 72 43 70 41 66 Z M87 51 L79 54 L78 72 C82 72 85 70 87 66 Z" fill="#aab3be"/>
+    <!-- Gjallarhorn -->
+    <g transform="translate(-6 -2)">
+      <path d="M88 128 C100 122 106 112 106 100 L122 98 C122 116 108 128 94 132 Z" fill="#ead9b0"/>
+      <ellipse cx="114" cy="98.5" rx="8.2" ry="3.6" fill="#8c7a55" transform="rotate(-6 114 98.5)"/>
+      <path d="M98 121 L102 128 M104 111 L114 113" stroke="#e0b040" stroke-width="3"/>
+    </g>
+  </g>
+</svg>

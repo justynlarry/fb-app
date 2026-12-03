@@ -15,19 +15,27 @@ Add a small JS chart library for rating trends and backtest results.
 *Source: design brief, Architecture (app container).*
 
 ### Avatars (Norse gods, cartoon)
+**Status (2026-12-02): artwork DONE and final for now (user: "ah-mazing"). Next: integrate. Pick up 2026-12-03.**
 Each user picks an avatar from a fixed set (no uploads). Shown in the header, home greeting, My bets, Results
 bettor tables; initials in a coloured circle until one is picked.
-- **Drafts:** `design/avatar-drafts/` (round 3: Odin, Thor, Loki, Toboggan Loki, preview `big.png`; round 1 in
-  `round-1/`). Hand-written SVG, 128×128 in a circle, ~4–5 KB each.
-- **Style so far (user):** fun cartoon, but closer to the modern look (younger, athletic, armour); round 1 was too
-  old-fashioned, round 2 had thick mouths/brows, round 3 "not quite there". Stay clear of Marvel's own designs
-  (Loki's curved gold horns, Odin's gold eyepatch, Thor's red cape with chest discs, actor likenesses).
-- **Planned set of 12+:** Odin, Thor, Loki, Toboggan Loki, Freyja, Heimdall, Tyr, Frigg, Sif, Baldr, a Valkyrie,
-  Fenrir, Sleipnir.
-- **Build:** user types `049` (`users.avatar TEXT`), `AVATARS` list + `AvatarIn` + `POST /api/account/avatar`,
-  `session_user` returns avatar, `u.avatar` in the queries that list other users; Claude does the images, picker on
-  /account and display.
-*Source: user, 2026-12-02; parked the same night to settle the style later.*
+- **Final set (13):** `design/avatar-drafts/round-4/` = odin, thor, loki, loki-toboggan, freyja, heimdall, tyr, frigg,
+  sif, baldr, valkyrie, fenrir, sleipnir (`.svg`, 128×128 in a circle, ~3 KB each, 39 KB total). Contact sheet
+  `round-4/big.png` (128/64/40/28 px, light + green header). Rounds 1 and 3 kept for history.
+- **Style (settled):** from the user's two stock references (not in the repo): chunky dark outline, flat muted fills,
+  each god told apart by hat / helmet / beard / props, minimal faces. Mythological details, not Marvel's: Odin's
+  wanderer hat + leather patch + raven, red-bearded Thor with an iron cap and a short-handled hammer, Loki hooded (no
+  horns), Tyr's Tiwaz shield, Baldr's mistletoe, Fenrir's broken fetter. Weak spots: Sleipnir is just a horse at bust
+  size (the name carries it), hooded Loki least clear at 28 px.
+- **Next step, integration (user, 2026-12-02):** users pick one on /account, and **the avatar's name is shown when
+  picking** (e.g. a labelled grid: picture + "Toboggan Loki" under it, and the current choice named). Display names:
+  Odin, Thor, Loki, Toboggan Loki, Freyja, Heimdall, Tyr, Frigg, Sif, Baldr, Valkyrie, Fenrir, Sleipnir.
+- **Build:** user types `050` (`users.avatar TEXT`; 049 is the NBA migration), `AVATARS` list (key → display name) +
+  `AvatarIn` + `POST /api/account/avatar`, `session_user` returns avatar, `u.avatar` in the queries that list other
+  users. Claude copies the SVGs to `cfb/web/static/img/avatars/` (with `?v=`), builds the picker on /account and the
+  display (header, home greeting, My bets, Results bettor tables; name as tooltip / alt text).
+- **Coordinate with the NBA session:** the build touches `_macros.html`, `style.css` (+ `?v=` in base.html),
+  `main.py`, `CLAUDE.md`: one session edits those at a time; commit only your own files by name.
+*Source: user, 2026-12-02.*
 
 ## Model / data
 

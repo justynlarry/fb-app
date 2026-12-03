@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Tyr">
+  <defs><clipPath id="c"><circle cx="64" cy="64" r="64"/></clipPath></defs>
+  <g clip-path="url(#c)" stroke="#241913" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round">
+    <rect width="128" height="128" fill="#6b302b" stroke="none"/>
+    <path d="M20 22 L20 50 M12 30 L20 22 L28 30" fill="none" stroke="#e7b48a" stroke-width="3" opacity="0.35"/>
+    <!-- leather armour, steel shoulders -->
+    <path d="M-2 130 C0 104 20 90 44 88 L84 88 C108 90 128 104 130 130 Z" fill="#7a4a2c"/>
+    <path d="M6 112 C8 98 20 90 38 89 L44 100 C30 102 18 108 12 120 Z" fill="#8f99a5"/>
+    <path d="M44 88 L84 88 L80 100 L48 100 Z" fill="#5a3520"/>
+    <!-- hair behind -->
+    <path d="M43 46 C39 56 40 66 43 72 L85 72 C88 66 89 56 85 46 Z" fill="#3b2418"/>
+    <path d="M58 20 C58 12 70 12 70 20 Z" fill="#3b2418"/><rect x="60" y="17" width="8" height="4" rx="1" fill="#c9a25a" stroke-width="1.4"/>
+    <!-- face -->
+    <path d="M45 44 C45 66 52 80 64 80 C76 80 83 66 83 44 Z" fill="#e2a882"/>
+    <path d="M43 52 C40 32 50 19 64 19 C78 19 88 32 85 52 C82 42 76 34 66 33 C58 37 50 42 43 52 Z" fill="#3b2418"/>
+    <!-- stern brows, eyes, scar -->
+    <ellipse cx="55.5" cy="58" rx="3.6" ry="3" fill="#fff" stroke-width="1.4"/><ellipse cx="56" cy="58.6" rx="1.9" ry="2.2" fill="#241913" stroke="none"/>
+    <ellipse cx="72.5" cy="58" rx="3.6" ry="3" fill="#fff" stroke-width="1.4"/><ellipse cx="72" cy="58.6" rx="1.9" ry="2.2" fill="#241913" stroke="none"/>
+    <path d="M49 52 L61 53.5 L61 56 L49 55 Z M79 52 L67 53.5 L67 56 L79 55 Z" fill="#2e1c13" stroke-width="1.4"/>
+    <path d="M70 47 L77 65" stroke="#b5544a" stroke-width="1.8"/>
+    <path d="M71 51 L74 50 M72.5 55 L75.5 54 M74 59 L77 58" stroke="#b5544a" stroke-width="1"/>
+    <!-- short black beard -->
+    <path d="M45 62 C46 80 54 92 64 97 C74 92 82 80 83 62 C79 71 72 75 64 75 C56 75 49 71 45 62 Z" fill="#2e1c13"/>
+    <path d="M58 77 L70 77" stroke="#c9826a" stroke-width="1.6"/>
+    <path d="M64 68.5 C59 66 52 68 50 72 C56 71 60 71 64 71 C68 71 72 71 78 72 C76 68 69 66 64 68.5 Z" fill="#3d271a"/>
+    <path d="M64 55 C60.5 57 59.5 62 60.5 64 C61.5 66 66.5 66 67.5 64 C68.5 62 67.5 57 64 55 Z" fill="#d6926c"/>
+    <!-- shield with the Tiwaz rune -->
+    <circle cx="104" cy="112" r="24" fill="#c9a25a"/>
+    <circle cx="104" cy="112" r="19" fill="none" stroke="#8a6a32" stroke-width="1.6"/>
+    <path d="M104 96 L104 124 M95 105 L104 96 L113 105" fill="none" stroke-width="3.4"/>
+  </g>
+</svg>
