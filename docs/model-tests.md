@@ -2322,3 +2322,22 @@ putting it in the regression removes only part of the shared open noise (errors 
 - **Note for NFL T-OPEN-B (already run, 2026-11-17):** it used the same two-gap regression, so its a = +0.087 has the same
   weakness. There B1's own move slope (+0.103) was far below ours (+0.388) and b ≈ −0.02 (noise alone would make a ≈ b), so
   its reading is probably right, but it is not proven by that test. Recorded here; nothing changes for the NFL now.
+
+### 13.6 S-MOVE-B result (run once 2026-12-03, `python -m cfb.nba_model s-move-b`, commit 5652a3c, log `research/nba/s-move-b-2026-12-03.log`): **SUPPORTED**
+- Replication: S-MOVE +0.1491 ± 0.0113, n 11,979 (exact). B1 computed for all 11,979 games.
+- **Judged (IV, instrument ours − B1): k = +0.288 ± 0.018 (16.2 SE; bar t(G−1) 2.132, G 1,596), positive in 10 of 10
+  seasons → SUPPORTED.** By season: 2016 +0.10, 2017 +0.06, 2018 +0.04, 2019 +0.32, 2020 +0.30, 2022 +0.42, 2023 +0.31,
+  2024 +0.41, 2025 +0.28, 2026 +0.44 (weak 2016-18, strong since). First stage corr 0.416.
+- Reported: two-gap OLS a +0.201 ± 0.011, b −0.081 ± 0.010 (b < 0, not ≈ a as noise alone would give). **B1's own
+  S-MOVE slope +0.045 ± 0.011**, about a third of nba-v1's +0.149: the open-noise artifact is small. B1 and nba-v1 on the
+  same side of the open 67.7%, gap correlation 0.634. Spread MAE: nba-v1 10.417, B1 10.472, open 10.210, close 10.034.
+- **Reported, not judged, and NOT a finding yet:** result − open on both gaps gives a **+0.244 ± 0.052** (4.7 SE),
+  b −0.096 ± 0.052: our gap seems to predict results at the day-before open, not just the move. That OLS has the same
+  errors-in-variables weakness found in 13.5 (result − open shares the open's noise), and the open is a converted
+  moneyline, not a bettable spread. It would need its own registration (IV, at a real bettable line) before it means
+  anything. At the close nothing is left (S-CLOSE failed).
+- **Reading.** Between ~a day before tip and the close the NBA line moves toward nba-v1, by about 29% of the part of
+  our gap the market's earlier closes don't share. Not open-line noise. The market gets there by the close.
+- **Consequence (as registered):** S-MOVE stands. NBA paper-tracking at a timed day-before line for the rest of 2026-27
+  (live source `espn_lines`, first-seen DraftKings line before a fixed bet time, set in step 5); the 2027-28 live test is
+  registered before October 2027. No real bets.

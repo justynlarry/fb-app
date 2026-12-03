@@ -351,6 +351,13 @@ Store times in UTC; display in the user's local time zone (`TZ` in `.env`).
      noise biases it toward 0: the shared noisy open inflates it, so nothing is concluded until a registered follow-up
      (market-implied benchmark, like NFL T-OPEN-B).** Injury gap (hindsight): only slightly larger with a 25+ min player
      out. No real bets; live NBA = paper only.
+   - **S-MOVE-B (§13.5-13.6, 2026-12-03): SUPPORTED.** NBA B1 (`cfb/nba_benchmark.py`, ridge on earlier Kaggle closes).
+     The registered two-gap regression was found (synthetic check, before the real run) to pass on noise alone; the user
+     approved an IV amendment (instrument ours − B1). k = +0.288 ± 0.018 (16 SE), 10 of 10 seasons (weak 2016-18). B1's own
+     move slope +0.045. Reported only: our gap vs result at the open +0.244 ± 0.052 (same OLS weakness, converted ML open:
+     needs its own registration). Next: step 5 paper tracking at a timed day-before line (`espn_lines`); 2027-28 live
+     test registered before Oct 2027. **Lesson: check every new test design on simulated noise-only data before
+     registering it** (T-OPEN-B used the same flawed regression; its reading probably holds, not proven).
 
 ## Model
 
