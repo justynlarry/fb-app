@@ -187,3 +187,19 @@ Review; personal use only; read straight from the zip, never extracted).** Six N
 settings: half-life 45 days, last season 0.5 fading over 40 days, alpha 1): ratings beat season-to-date averages on all
 7 metrics in all 6 seasons (ORtg MAE 7.9-8.6 vs 8.1-8.7 per 100, pace 3.05-3.14 vs 3.11-3.22). Home ORtg edge per side
 +1.53 / 1.63 / 1.56 / 1.74 / 1.26 / 1.15 (2010-15), falling as league-wide. 2016+ not looked at (judging seasons).
+
+**Step 3 of nba-v1 (2026-12-03): points model built, `cfb/nba_model.py`.** Walk-forward on the settings seasons 2010-2015
+only (provisional rating settings), vs the Kaggle close:
+
+| season | n | spread miss ours / close | slope at close | total miss ours / close | calibration |
+|---|---|---|---|---|---|
+| 2010 | 1,230 | 9.44 / 9.33 | +0.38 ± 0.12 | 13.70 / 13.26 | 1.01 |
+| 2011 | 1,230 | 8.87 / 8.74 | +0.27 ± 0.12 | 14.13 / 13.88 | 1.03 |
+| 2012 | 990 | 9.57 / 9.27 | +0.07 ± 0.13 | 14.22 / 13.18 | 1.03 |
+| 2013 | 1,229 | 9.34 / 9.12 | +0.32 ± 0.13 | 13.74 / 13.53 | 0.97 |
+| 2014 | 1,230 | 9.37 / 9.19 | +0.23 ± 0.11 | 13.95 / 13.60 | 0.99 |
+| 2015 | 1,230 | 9.52 / 9.14 | +0.08 ± 0.10 | 13.95 / 13.41 | 1.04 |
+
+Schedule coefficients (trained through 2014, points for this team): home +1.11 (on top of the ratings' home edge),
+own back-to-back −0.78, opponent's +1.15, 3+ days rest +0.29 / +0.35. The positive slopes are on the seasons used to
+set things up, so they are not evidence; the judging seasons 2016-2026 come in step 4 with frozen settings.

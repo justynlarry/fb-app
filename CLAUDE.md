@@ -339,6 +339,11 @@ Store times in UTC; display in the user's local time zone (`TZ` in `.env`).
      pace (per 48, OT scaled), eFG, TOV%, ORB%, FT rate, 3PA rate; bubble games (2020-07-30+) home = 0. `SETTINGS` are
      provisional: chosen in step 4 on 2010-15 only. `python -m cfb.nba_ratings check 2010-2015` (one step ahead vs
      season-to-date averages; ratings better on every metric, every season; ~6 s/season). 2016+ not looked at.
+   - **nba-v1 step 3 (2026-12-03, Claude keyed it at the user's request):** `cfb/nba_model.py`: two rows per game, full
+     matchup ratings + `exp_points` (expected pace × ortg) + home / back-to-back / 3+ rest days for both teams;
+     LinearRegression trained on earlier seasons, no-crowd games (bubble, 2020-21) predicted but not trained on.
+     `python -m cfb.nba_model check 2010-2015` (~30 s): spread miss 0.1-0.4 behind the Kaggle close, totals 0.2-1.0
+     behind, calibration 0.97-1.04. Provisional settings; nothing saved to `predictions` yet (step 4).
 
 ## Model
 
