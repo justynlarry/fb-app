@@ -331,6 +331,55 @@ WHERE game_id = %(game_id)s
 ORDER BY recorded_at
 """
 
+# NBA "Our numbers" (no pick_log for the NBA): the same columns as GAME_PICKS_SQL so game.html and the chart reuse
+# them. One row per nba-v1 paper run (paper_predictions, every morning's number kept), against ESPN's line showing when
+# it was made (else the first after it, before tip-off). Games from before paper tracking get the backtest replay
+# against the Kaggle close instead (recorded_at NULL, is_backtest true). tier is NULL: NBA leans are paper only.
+GAME_NBA_OURS_SQL = """
+SELECT p.created_at AS recorded_at,
+       (extract(epoch FROM p.created_at) * 1000)::float8 AS t,
+       p.spread::float8 AS our_spread, p.total::float8 AS our_total,
+       e.home_spread::float8 AS market_spread, e.total::float8 AS market_total,
+       1 AS books, NULL::text AS tier,
+       CASE WHEN p.spread < e.home_spread THEN 'home' WHEN p.spread > e.home_spread THEN 'away' END AS side,
+       e.home_spread::float8 AS bet_spread,
+       CASE WHEN p.spread < e.home_spread THEN e.home_spread_price ELSE e.away_spread_price END AS bet_price,
+       e.provider AS bet_book,
+       CASE WHEN p.total > e.total THEN 'over' WHEN p.total < e.total THEN 'under' END AS total_side,
+       e.total::float8 AS bet_total,
+       CASE WHEN p.total > e.total THEN e.over_price ELSE e.under_price END AS total_price,
+       e.provider AS total_book,
+       false AS is_backtest
+FROM paper_predictions p
+JOIN games g ON g.id = p.game_id
+LEFT JOIN LATERAL (     -- ESPN's line showing when our number was made, else the first one after it (before tip-off)
+    SELECT * FROM espn_lines e
+    WHERE e.game_id = p.game_id AND e.home_spread IS NOT NULL AND e.seen_at < g.start_time
+    ORDER BY (e.seen_at > p.created_at),
+             CASE WHEN e.seen_at <= p.created_at THEN -extract(epoch FROM e.seen_at) ELSE extract(epoch FROM e.seen_at) END
+    LIMIT 1
+) e ON true
+WHERE p.game_id = %(game_id)s AND p.model_version = %(version)s
+
+UNION ALL
+
+SELECT NULL, NULL,
+       pr.spread::float8, pr.total::float8,
+       k.spread::float8, k.over_under::float8,
+       1, NULL,
+       CASE WHEN pr.spread < k.spread THEN 'home' WHEN pr.spread > k.spread THEN 'away' END,
+       k.spread::float8, NULL, NULL,
+       CASE WHEN pr.total > k.over_under THEN 'over' WHEN pr.total < k.over_under THEN 'under' END,
+       k.over_under::float8, NULL, NULL,
+       true
+FROM predictions pr
+LEFT JOIN lines k ON k.game_id = pr.game_id AND k.provider = 'kaggle'
+WHERE pr.game_id = %(game_id)s AND pr.model_version = %(version)s AND pr.is_backtest
+  AND NOT EXISTS (SELECT 1 FROM paper_predictions q WHERE q.game_id = %(game_id)s AND q.model_version = %(version)s)
+
+ORDER BY recorded_at NULLS FIRST
+"""
+
 # Every book's line in the last save before kickoff.
 GAME_BOOKS_SQL = """
 SELECT s.book, s.fetched_at, s.spread::float8 AS spread, s.home_price, s.away_price,
@@ -2888,10 +2937,11 @@ def game_page(request: Request, game_id: int):
         game = conn.execute(GAME_SQL, {"game_id": game_id}).fetchone()
         if game is None:
             raise HTTPException(status_code=404, detail="No such game")
-        version = NFL_MODEL_VERSION if game["league"] == "nfl" else MODEL_VERSION
+        version = {"cfb": MODEL_VERSION, "nfl": NFL_MODEL_VERSION, "nba": NBA_MODEL_VERSION}[game["league"]]
         params = {"game_id": game_id, "version": version}
         history = conn.execute(GAME_LINE_HISTORY_SQL, params).fetchall()
-        ours = conn.execute(GAME_PICKS_SQL, params).fetchall()
+        ours_sql = GAME_NBA_OURS_SQL if game["league"] == "nba" else GAME_PICKS_SQL
+        ours = conn.execute(ours_sql, params).fetchall()
         books = conn.execute(GAME_BOOKS_SQL, params).fetchall()
         espn_lines = []
         if game["league"] == "nba":          # no Odds API snapshots for the NBA: ESPN's logged line instead
@@ -2901,7 +2951,7 @@ def game_page(request: Request, game_id: int):
     return templates.TemplateResponse(
         request, "game.html",
         {"active": "", "game": game, "league": game["league"],
-         "history": history, "ours": ours, "books": books, "espn_lines": espn_lines},
+         "history": history, "ours": ours, "books": books, "espn_lines": espn_lines, "version": version},
     )
 
 

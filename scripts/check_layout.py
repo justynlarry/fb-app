@@ -17,7 +17,7 @@ PAGES = {
     "pred": "/predictions", "pred-nfl": "/predictions?league=nfl", "pred-nba": "/predictions?league=nba", "results-nba": "/results?league=nba", "team-nba": "/team?league=nba&name=Denver%20Nuggets&season=2026", "bowls": "/bowls",
     "results": "/results", "results-nfl": "/results?league=nfl", "bets": "/bets", "backtest": "/backtest",
     "overrides": "/overrides", "overrides-nfl": "/overrides?league=nfl",
-    "team": "/team?league=cfb&name=Alabama", "game": f"/game/{GAME_ID}",
+    "team": "/team?league=cfb&name=Alabama", "game": f"/game/{GAME_ID}", "game-nba": "/game/493983",
     "admin": "/admin", "password": "/account/password",
 }
 

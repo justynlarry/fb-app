@@ -388,6 +388,12 @@ Store times in UTC; display in the user's local time zone (`TZ` in `.env`).
      4 team-seasons checked); `team_page` league from `SCORE_LEAGUES`, version per league; NBA in `TEAM_SEARCH_SQL`. NBA
      names link everywhere (`team_cell`, game page); seasons shown "2025–26" (`season_text` in team.html). Nuggets 2015-16
      33–49 = real record. `check_layout.py` has `team-nba`.
+   - **NBA game page "Our numbers" (2026-12-03; Claude typed the main.py part at the user's request, rule unchanged):**
+     `GAME_NBA_OURS_SQL` (same columns as `GAME_PICKS_SQL`): one row per nba-v1 `paper_predictions` run vs ESPN's line at
+     that time; games before paper tracking get the backtest replay vs the Kaggle close (`recorded_at` NULL,
+     `is_backtest`). Cards show a "Paper" / "Backtest" chip, our numbers are dots on the ESPN line chart; `game_page`
+     version per league. **Found:** ESPN names the book "DraftKings" or "Draft Kings" (26 games have both), so
+     `save_espn_lines`' per-book comparison can log a spurious row when the spelling flips.
 
 ## Model
 

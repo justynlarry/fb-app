@@ -129,9 +129,11 @@
        data-tz="{{ request.state.tz_name if request.state.tz_name is defined else 'America/Denver' }}"></div>
   <p class="chart-legend muted small">
     <span class="key key-market"></span> {{ now_line.provider }}'s line, held until it changed · {{ espn_lines|length }} {{ 'line' if espn_lines|length == 1 else 'lines' }} seen
+    {%- if ours|selectattr('t')|list %} · <span class="key key-ours"></span> our number from each morning's run{% endif %}
   </p>
   {%- set market_points = [] %}{% for e in espn_lines %}{% set _ = market_points.append({'t': e.t, 'spread': e.home_spread, 'total': e.total}) %}{% endfor %}
-  <script type="application/json" id="game-chart-data">{{ {'market': market_points, 'ours': []}|tojson }}</script>
+  {%- set ours_points = [] %}{% for o in ours if o.t %}{% set _ = ours_points.append({'t': o.t, 'spread': o.our_spread, 'total': o.our_total}) %}{% endfor %}
+  <script type="application/json" id="game-chart-data">{{ {'market': market_points, 'ours': ours_points}|tojson }}</script>
 </section>
 {%- endif %}
 
@@ -152,14 +154,17 @@
       {%- if last.our_total is not none and last.market_total is not none %} · gap {{ '%.1f'|format((last.our_total - last.market_total)|abs) }}{% endif %}</div>
   </div>
   <div class="card">
-    <div class="card-label">{{ 'Pick' if last.tier in ('play', 'caution') else 'Lean' }}{% if not final and state == 'pre' %} now{% else %}, last before kickoff{% endif %}</div>
+    <div class="card-label">{{ 'Pick' if last.tier in ('play', 'caution') else 'Lean' }}
+      {%- if last.is_backtest is defined and last.is_backtest %} vs the close{% elif not final and state == 'pre' %} now{% else %}, last before {{ 'tip-off' if lg == 'nba' else 'kickoff' }}{% endif %}</div>
     <div class="card-value">
       {%- if last.side and last.bet_spread is not none -%}
       {{ team_name(g[last.side], lg) }} {{ side_number(last.bet_spread, last.side == 'home') }}
       {%- else %}–{% endif %}
     </div>
     <div class="card-sub">
-      <span class="tier tier-{{ last.tier }}">{{ (last.tier or 'pass')|capitalize }}</span>
+      {%- if last.is_backtest is defined and last.is_backtest %}<span class="tier tier-pass" title="A walk-forward replay, not a prediction made at the time">Backtest</span>
+      {%- elif lg == 'nba' %}<span class="tier tier-pass" title="NBA leans are a paper record, not bets">Paper</span>
+      {%- else %}<span class="tier tier-{{ last.tier }}">{{ (last.tier or 'pass')|capitalize }}</span>{% endif %}
       {%- if last.bet_book %} · {{ book_name(last.bet_book) }} {{ price_text(last.bet_price) }}{% endif %}
     </div>
   </div>
@@ -169,8 +174,17 @@
     <div class="card-sub">{% if last.total_book %}{{ book_name(last.total_book) }} {{ price_text(last.total_price) }}{% else %}&nbsp;{% endif %}</div>
   </div>
 </section>
-<p class="muted small">As of {{ last.recorded_at.astimezone(g.local_start.tzinfo).strftime('%a %b %-d, %-I:%M %p') }}
-  ({{ last.books }} books). Lines are {{ team_name(g.home, lg) }}'s: negative = {{ team_name(g.home, lg) }} favoured.</p>
+<p class="muted small">
+  {%- if last.is_backtest is defined and last.is_backtest -%}
+  Backtest replay ({{ version }}): walk-forward, made only from games before this one, but not a prediction we made at
+  the time; against the closing line (Kaggle).
+  {%- elif lg == 'nba' -%}
+  As of {{ last.recorded_at.astimezone(g.local_start.tzinfo).strftime('%a %b %-d, %-I:%M %p') }} ({{ version }}'s morning run),
+  against ESPN's ({{ last.bet_book }}) line at that time. The paper record grades the number made before 6 AM Mountain on
+  game day at the 6 AM line (<a href="/results?league=nba">Results</a>).
+  {%- else -%}
+  As of {{ last.recorded_at.astimezone(g.local_start.tzinfo).strftime('%a %b %-d, %-I:%M %p') }} ({{ last.books }} books).
+  {%- endif %} Lines are {{ team_name(g.home, lg) }}'s: negative = {{ team_name(g.home, lg) }} favoured.</p>
 {%- endif %}
 
 {#- ---------- Line history chart (static/game-chart.js) ---------- #}
