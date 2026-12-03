@@ -394,7 +394,7 @@ Store times in UTC; display in the user's local time zone (`TZ` in `.env`).
      `is_backtest`). Cards show a "Paper" / "Backtest" chip, our numbers are dots on the ESPN line chart; `game_page`
      version per league. **Fixed same day:** ESPN names the book "DraftKings" or "Draft Kings" (26 games had both), so
      `save_espn_lines`' per-book comparison logged a repeat row when the spelling flipped: `espn.PROVIDER_NAMES` maps
-     spellings to one name; the 39 old-spelling rows were renamed (34 repeat rows left in place).
+     spellings to one name; the 39 old-spelling rows were renamed and the 34 repeat rows deleted (user, 2026-12-03).
 
 ## Model
 
