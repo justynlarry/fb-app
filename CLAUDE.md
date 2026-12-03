@@ -283,9 +283,13 @@ Store times in UTC; display in the user's local time zone (`TZ` in `.env`).
    (ESPN ids −1/−2, e.g. NBA Cup knockout "TBD at TBD"; they hit `teams (league, school)` unique). Web: `SCORE_LEAGUES` /
    `pick_score_league` (NBA on Scores only; `LEAGUES` stays cfb/nfl for every other page), "this week" = 24 h for college,
    12 h for NFL and NBA; `league_tabs(nba=true)` on Scores; `team_name` nicknames for NBA ("Trail Blazers" kept whole);
-   no NBA team links (no team page); game page / home live cards league-aware. **Not yet:** timeouts and possession
-   (only in ESPN's per-game `summary`: `header.competitions[0].competitors[].timeoutsRemaining`, `possession`, `fouls`,
-   1 request per live game), records on days the poller hasn't reached, playoffs, the NBA Cup final. Next steps:
+   no NBA team links (no team page); game page / home live cards league-aware.
+   **Step 2 (same day): timeouts + bonus.** `espn.add_live_details` (leagues in `SUMMARIES`) fetches ESPN's per-game
+   `summary` for each live game (1 request per live game per poll, own try): `timeoutsRemaining` → timeouts (shown as
+   numbers, up to 7); `fouls.bonusState` ≠ NONE marks the team IN the bonus → its `shortDisplayName` stored in
+   `live_scores.down_distance` (the football down-and-distance slot; no migration), shown under a "Bonus" column.
+   **ESPN never sets `possession` for the NBA** (false for both teams in every live game checked), so NBA rows show no ball.
+   **Not yet:** records on days the poller hasn't reached, playoffs, the NBA Cup final. Next steps:
    `docs/basketball-research-2026-11-28.md` §5 (log ESPN lines with first-seen time, then models).
 
 ## Model

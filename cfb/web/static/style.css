@@ -707,6 +707,8 @@ a.news-flag:hover { background: var(--caution); color: var(--surface); }
   background: var(--pip-off);
 }
 .pips i.on { background: var(--pip-on); }
+/* NBA timeouts (up to 7): the number instead of pips */
+.to-count { font-variant-numeric: tabular-nums; font-weight: 600; }
 
 /* ---------- Results ---------- */
 .section-title { margin: 1.75rem 0 0.6rem; font-size: 1.05rem; }

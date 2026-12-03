@@ -3,9 +3,11 @@
 {%- set COLS = 8 -%}
 {%- set league = league | default('cfb') -%}
 
-{%- macro timeouts(n) -%}
+{%- macro timeouts(n, league) -%}
   {%- if n is none -%}
     <span class="muted">–</span>
+  {%- elif league == 'nba' -%}
+    <span class="to-count" title="{{ n }} timeouts left">{{ n }}</span>{# up to 7 in the NBA: a number, not pips #}
   {%- else -%}
     <span class="pips" title="{{ n }} timeouts left">
       {%- for i in range(3) -%}<i class="{{ 'on' if i < n }}"></i>{%- endfor -%}
@@ -49,15 +51,18 @@
       <span class="final">{{ g.status_detail or 'Final' }}</span>
     {%- endif -%}
   </td>
-  <td class="possession" data-label="Ball:">
-    {%- if state == 'in' -%}
+  <td class="possession" data-label="{{ 'Bonus:' if league == 'nba' else 'Ball:' }}">
+    {%- if state == 'in' and league == 'nba' -%}
+      {#- ESPN sends no NBA possession; down_distance holds the team in the bonus (espn.add_live_details) -#}
+      {%- if g.down_distance %}<span title="{{ g.down_distance }} shoot free throws on every foul this quarter">{{ g.down_distance }}</span>{% endif -%}
+    {%- elif state == 'in' -%}
       {%- if g.away_has_ball %}{{ team_name(g.away, league) }}{% elif g.home_has_ball %}{{ team_name(g.home, league) }}{% endif -%}
       {%- if g.down_distance %}<div class="muted small">{{ g.down_distance }}</div>{% endif -%}
     {%- endif -%}
   </td>
   <td class="timeouts">
     {%- if state == 'in' -%}
-      {{ timeouts(g.away_timeouts) }} <span class="muted">/</span> {{ timeouts(g.home_timeouts) }}
+      {{ timeouts(g.away_timeouts, league) }} <span class="muted">/</span> {{ timeouts(g.home_timeouts, league) }}
     {%- endif -%}
   </td>
   <td class="line">

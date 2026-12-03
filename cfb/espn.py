@@ -25,6 +25,12 @@ SCOREBOARDS = {
             {}),
 }
 LEAGUES = ("cfb", "nfl", "nba")
+
+# The NBA scoreboard leaves out timeouts; ESPN's per-game summary has them, one request per live game.
+# (It has a possession flag too, but ESPN never sets it for the NBA, so NBA games show no ball.)
+SUMMARIES = {
+    "nba": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/summary",
+}
 SCHEDULE_FROM_ESPN = ("nfl", "nba")    # leagues whose teams/games come from ESPN (college uses CFBD)
 SEASON_TYPES = {1: "preseason", 2: "regular", 3: "postseason"}  # ESPN's season "type" codes
 
@@ -242,6 +248,30 @@ def sync_schedule(league, games):
             )
 
 
+def add_live_details(league, games):
+    """Fill in timeouts and the foul bonus for live games from ESPN's per-game summary (leagues in SUMMARIES).
+    The bonus goes in down_distance, the football down-and-distance slot: the name of the team shooting
+    free throws on every foul ("Grizzlies"), or None.  A failed request leaves that game as it was."""
+    for g in games:
+        if g["state"] != "in":
+            continue
+        try:
+            resp = httpx.get(SUMMARIES[league], params={"event": g["espn_id"]}, timeout=10)
+            resp.raise_for_status()
+            competitors = resp.json()["header"]["competitions"][0]["competitors"]
+        except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError) as err:
+            print(f"ESPN {league} summary for {g['espn_id']} failed: {err!r}")
+            continue
+        for c in competitors:
+            side = c.get("homeAway")
+            if side not in ("home", "away"):
+                continue
+            g[side + "_timeouts"] = to_int(c.get("timeoutsRemaining"))
+            # bonusState is set on the team that is IN the bonus (the other team is over its foul limit)
+            if (c.get("fouls") or {}).get("bonusState") not in (None, "NONE"):
+                g["down_distance"] = (c.get("team") or {}).get("shortDisplayName")
+
+
 def sync_upcoming(league, days=7):
     """Add the next `days` days of games to the schedule, one ESPN request per day.
     The NBA scoreboard shows only today's games, so without this the Scores page couldn't list the week ahead.
@@ -434,6 +464,8 @@ def poll():
                 sync_schedule(league, games)
             else:
                 save_final_scores(league, games)
+            if league in SUMMARIES:
+                add_live_details(league, games)     # catches its own errors: never costs us the scores
             saved = save_live_scores(league, games)
             update_start_times(league, games)
             try:
