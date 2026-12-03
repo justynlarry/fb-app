@@ -268,6 +268,7 @@
               {%- if same_fav and move|abs >= 0.5 %}{{ '%.1f'|format(-(market_spread|float|abs)) }}{% else %}{{ line_text(market_spread, home, away) }}{% endif -%}
             </span>
             {%- if started and n_books %} <span class="muted small">close</span>{% endif -%}
+            {%- if n_books %} <span class="muted small cards-only">({{ n_books }} books)</span>{% endif -%}
             {%- if has_open and move|abs >= 0.5 -%}
               {%- if odiff|abs >= 0.5 %}
               <span class="chip {{ 'chip-toward' if toward else 'chip-against' }}" title="How far the line has moved since it opened, relative to our number">

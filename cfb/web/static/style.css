@@ -574,7 +574,6 @@ body.full main { max-width: none; padding: 1rem 1.5rem; }
 .pick-total.bet .rate { font-weight: 400; }
 
 /* Pick cell lines (2026-12-02): main line, the numbers behind it, then flags */
-.predictions td.pick { min-width: 19.5rem; }
 .predictions .rate, .predictions .pick .book { white-space: nowrap; }
 .predictions td.team .record { white-space: nowrap; }
 .pick-meta { margin-top: 0.15rem; }
@@ -586,6 +585,10 @@ a.news-flag:hover { background: var(--caution); color: var(--surface); }
 /* Kickoff cell: Details / Adjust / Bet on their own quiet line under the time */
 .predictions td.kickoff .row-actions { margin-top: 0.15rem; white-space: nowrap; }
 .predictions td.kickoff .row-actions .adjust-link:first-child { margin-left: 0; }
+
+/* Book count: hover text on desktop; written out on the game cards (≤1024 px), where there's no hover */
+.cards-only { display: none; }
+@media (max-width: 1024px) { .predictions .cards-only { display: inline; } }
 
 /* Weather: ordinary forecasts stay quiet so the ⚠ ones stand out */
 .predictions td.weather.calm { color: var(--muted); }
@@ -848,7 +851,7 @@ a.news-flag:hover { background: var(--caution); color: var(--surface); }
   .predictions.nfl th, .predictions.nfl td { padding: 0.5rem 0.6rem; }
   .predictions.nfl th { font-size: 0.7rem; }
   .predictions.nfl .qbs { font-size: 0.8rem; }
-  .predictions.nfl td.pick { min-width: 12rem; }
+  .predictions.nfl td.pick { min-width: 16rem; }   /* was 12rem; Details/Adjust/Bet now sit under the kickoff (2026-12-02) */
   .predictions.nfl td.line-move { min-width: 10rem; }   /* a little narrower than college (one more column) */
 }
 /* Both predictions tables fit a 1440 px window at 100% zoom: column names, our line and the weather may wrap
@@ -860,7 +863,7 @@ a.news-flag:hover { background: var(--caution); color: var(--surface); }
   .predictions td.team { white-space: normal; }
   .predictions td.kickoff { white-space: normal; min-width: 6.5rem; }     /* Bet drops under the time when tight */
   .predictions td.kickoff .final, .predictions td.kickoff .live-score { white-space: nowrap; }   /* "Final 13–26" stays whole */
-  .predictions td.pick { min-width: 15rem; }
+  .predictions td.pick { min-width: 18rem; }      /* was 15rem; room freed in the kickoff column (2026-12-02) */
 }
 .qbs .at { color: var(--muted); }
 .nfl-note { margin: -0.25rem 0 1rem; }

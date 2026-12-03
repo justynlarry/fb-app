@@ -244,8 +244,8 @@ Store times in UTC; display in the user's local time zone (`TZ` in `.env`).
    from 2024, 2/1 before) + bowl card grid. Rows = `PREDICTIONS_SQL` (now also `game_notes`, `is_cfp`) for week 1
    postseason (CFBD files every postseason game as week 1), live predictions only, so past seasons are empty.
    `add_college_picks()` is shared with `predictions_page` (one place for "the pick shown is the pick recorded").
-   Linked from Our Lines (college). **Trial:** header `#1d3a27` (dark `#132a1b`), dark mode tinted green (block at the end
-   of style.css). **Scores card:** the pitch picture behind the rows is gone (user); it stays on the page-title band.
+   Linked from Our Lines (college). **Header (kept, user 2026-12-02):** `#1d3a27` (dark `#132a1b`); dark mode tinted green, taken darker
+   toward black-green the same day (block near the end of style.css). **Scores card:** the pitch picture behind the rows is gone (user); it stays on the page-title band.
    **Line-move watch (same day, Claude keyed it at the user's request):** `LINE_MOVES_SQL` / `line_moves(conn)`: unstarted
    games first flagged Play/Caution in `pick_log` (live versions) whose `market_now` median moved 1+ pt since that first
    flag; `toward` > 0 = toward our side then. `move_chip` macro: home "Plays" column "Line since flagged", and in
@@ -1086,6 +1086,9 @@ Store times in UTC; display in the user's local time zone (`TZ` in `.env`).
       `market_now_rule`, `settings.LOGGED_RULES`).
     - `038_pick_log_predicted_at.sql` (`record_picks` returns (saved, stale), `STALE_HOURS` 20).
     - `cfb/alerts.py` (ntfy: `NTFY_URL` in `.env`; a push on every failed job_run, plus job `alert_digest` 07:45).
+      **Phone setup: `docs/phone-alerts.md`** (user's phone subscribed 2026-12-02). Gotcha: the app's Default server is
+      `https://ntfy.sh` only, NOT the `.env` URL (that gives a 404); topic = the part after `ntfy.sh/`; a mistyped topic
+      subscribes silently to an empty channel. Never print the topic in chat (it is the only access control).
     - Worker:
       - `cfbd_fetch` is its own job; a retry reloads stored responses and won't fetch under 40 calls left.
       - NFL predicts before injuries and weather, with job `nfl_retry` at 05:45.
