@@ -2260,3 +2260,47 @@ close on 2010-2015 (provisional settings, slopes +0.07 to +0.38). Nothing from 2
   +0.018 ± 0.043). Absences of this kind explain only a small part of our gap to the close.
 - **Consequence (as registered):** no real bets; step 5 = paper only for the rest of 2026-27. S-CLOSE failed; S-MOVE's
   pass is held pending the follow-up, so the 2027-28 live test is not set up on it yet. nba-v1 = an accuracy model.
+
+### 13.5 S-MOVE-B: is S-MOVE more than open-line noise? (registered 2026-12-03, approved by the user as written before any code was written or run)
+**Question.** S-MOVE found the line moves toward nba-v1 between TeamRankings' day-before open and the close (+0.149,
+13 SE). The open is a moneyline converted to a spread (~0.8 pts of conversion noise, plus the quote's own noise), and
+that noise e sits in both x = ours − open and y = close − open, so any line built without e "sees the line move toward
+it". This asks whether nba-v1 knows anything about the move beyond the market's own earlier view. Same design as NFL
+T-OPEN-B (§ T-OPEN-B).
+
+**Benchmark (fixed now): NBA B1, a market-implied line** built only from earlier Kaggle closing spreads, no basketball
+data, no scores:
+- *Fit:* close = R_away − R_home − H · home, home = 1 except neutral sites and the bubble (0), exactly
+  `nba_ratings.load_team_games`' flag. Ridge on the standardised close, alpha 10, no other terms.
+- *Games and weights:* exactly nba-v1's frozen ratings (`nba_ratings.SETTINGS`): games that tipped off before the game
+  day's first tip, this season at 0.5^(age / 45 days), last season at 0.25 × fade (1 → 0 over 40 days), regular season.
+- *Prediction:* B1 spread = R_away − R_home − H · home.
+- B1 never sees nba-v1, the open, results or anything after the cutoff.
+
+**Games and lines.** Exactly S-MOVE's set: the same 11,979 judged games, the same converted open, the same Kaggle close.
+No new data. Replication first: S-MOVE's slope must reproduce (+0.1491) before the main test is read.
+
+**Main test.** One regression over the 11,979 games, move = close − open:
+
+  move = a · (ours − open) + b · (B1 − open) + c
+
+(equivalently a · (ours − B1) + (a + b) · (B1 − open) + c: e enters only through B1 − open, so a is free of it).
+**Supported if a ≥ 2.13 SE above zero** (S-MOVE's bar; SE clustered by game day, t(G − 1)) **and a > 0 in ≥ 7 of the 10
+judged seasons** (same regression per season).
+
+**Reported, deciding nothing:** b; B1's own S-MOVE slope (move on B1 − open) beside nba-v1's +0.149; the same two-gap
+regression with result − open as the outcome (does our gap predict results at the open once B1 is in?); how often B1
+and nba-v1 sit on the same side of the open and their gap correlation; spread MAE of nba-v1, B1, open and close.
+
+**Expectation, written now.** If open noise drives S-MOVE, B1's own slope will be close to ours (≈ 0.1–0.2) and a small.
+If nba-v1 adds information, a stays clearly positive with B1 in.
+
+**Then:**
+- *Supported:* S-MOVE stands as a real finding. NBA paper-tracking is built at a timed day-before line for the rest of
+  2026-27 (live source: our ESPN line log, `espn_lines`, first-seen DraftKings line before a fixed bet time to be set in
+  step 5), and the 2027-28 live test is registered before October 2027. Still no real bets.
+- *Not supported:* S-MOVE is recorded as explained by open-line noise; nba-v1 stays an accuracy model; next is nba-v2
+  (player availability).
+- No variants afterwards: no other benchmarks, weights, opens, conversions, seasons or gap sizes.
+
+**Count.** One judged run. NBA judged tests after this: four.
