@@ -15,7 +15,7 @@
   <link rel="icon" type="image/webp" href="/static/img/lokis-toboggan-icon.webp?v=2026-11-30a">
   <link rel="apple-touch-icon" href="/static/img/apple-touch-icon.png?v=2026-12-02a">
   <link rel="preload" href="/static/fonts/barlow-condensed-700.woff2?v=2026-12-02a" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/static/style.css?v=2026-12-02-nba3">
+  <link rel="stylesheet" href="/static/style.css?v=2026-12-03-avatars">
   <script src="/static/htmx.min.js" defer></script>
   <script src="/static/site.js?v=2026-12-02b" defer></script>
   <script src="/static/team-search.js?v=2026-12-03a" defer></script>
@@ -82,7 +82,10 @@
       </label>
       {%- endif %}
       {#- first_name (users.first_name, set on the account page); the username until one is set #}
-      <a href="/account/password" title="Your account (signed in as {{ user.username }})">{{ user.first_name or user.username }}</a>
+      {%- from "_macros.html" import avatar as nav_avatar %}
+      <a class="nav-account" href="/account/password" title="Your account (signed in as {{ user.username }})">
+        {{- nav_avatar(user.avatar, ((user.first_name ~ ' ' ~ (user.last_name or '')) if user.first_name else user.username), 26) }}
+        <span>{{ user.first_name or user.username }}</span></a>
       <form method="post" action="/logout">
         <button type="submit" class="link-button">Log out</button>
       </form>

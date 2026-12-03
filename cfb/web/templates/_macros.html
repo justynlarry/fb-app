@@ -528,3 +528,20 @@
   {%- set name = request.state.tz_name if request.state.tz_name is defined else 'America/Denver' -%}
   {{- TIME_ZONES.get(name, 'Mountain') if TIME_ZONES is defined else 'Mountain' -}}
 {%- endmacro -%}
+
+{#- A user's avatar (users.avatar, main.py AVATARS): the picture with its name as a tooltip, or, when none is picked
+    (or the key is unknown), the initials of `label` (their name, else username) in a coloured circle.  Decorative next
+    to a visible name, so alt is empty; title gives the avatar's name.  Bump ?v= when the SVGs change. -#}
+{%- macro avatar(key, label, size=28) -%}
+  {%- set av_name = AVATARS.get(key) if (key and AVATARS is defined) else none -%}
+  {%- if av_name -%}
+    <img class="avatar" src="/static/img/avatars/{{ key }}.svg?v=2026-12-03a" width="{{ size }}" height="{{ size }}"
+         alt="" title="{{ av_name }}" loading="lazy">
+  {%- else -%}
+    {%- set words = (label or '?').split() -%}
+    {%- set initials = (words[0][0] ~ (words[1][0] if words|length > 1 else ''))|upper -%}
+    {%- set pick = ('abcdefghijklmnopqrstuvwxyz'.find(initials[0]|lower) + (label or '')|length) % 6 -%}
+    <span class="avatar avatar-initials avatar-c{{ pick if pick >= 0 else 0 }}" style="--av-size: {{ size }}px"
+          aria-hidden="true">{{ initials }}</span>
+  {%- endif -%}
+{%- endmacro -%}

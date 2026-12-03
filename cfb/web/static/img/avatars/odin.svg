@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Odin">
+  <defs><clipPath id="c"><circle cx="64" cy="64" r="64"/></clipPath></defs>
+  <g clip-path="url(#c)" stroke="#241913" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round">
+    <rect width="128" height="128" fill="#3b4c62" stroke="none"/>
+    <circle cx="26" cy="30" r="9" fill="#d9d2b4" stroke="none" opacity="0.35"/>
+    <!-- spear -->
+    <path d="M108 128 L112 40" stroke-width="5" stroke="#241913"/>
+    <path d="M108 128 L112 40" stroke-width="2.6" stroke="#8a5a34"/>
+    <path d="M112 18 L118 36 L112 44 L106 36 Z" fill="#c9d0d8"/>
+    <!-- cloak + fur collar -->
+    <path d="M-2 130 C0 104 20 90 44 88 L84 88 C108 90 128 104 130 130 Z" fill="#2c3647"/>
+    <path d="M14 108 C10 98 18 92 26 92 C28 86 36 84 42 88 L86 88 C92 84 100 86 102 92 C110 92 118 98 114 108 C104 100 24 100 14 108 Z" fill="#6f6152"/>
+    <!-- long white hair behind -->
+    <path d="M40 46 C34 62 34 82 40 96 L88 96 C94 82 94 62 88 46 Z" fill="#d8d6d0"/>
+    <!-- face -->
+    <path d="M45 46 C45 66 52 78 64 78 C76 78 83 66 83 46 Z" fill="#eeb994"/>
+    <!-- beard -->
+    <path d="M42 56 C40 80 46 102 64 116 C82 102 88 80 86 56 C82 66 74 70 64 68 C54 70 46 66 42 56 Z" fill="#ecebe6"/>
+    <path d="M56 84 C57 94 60 102 64 108 M72 84 C71 94 68 102 64 108" fill="none" stroke="#b9b7b0" stroke-width="1.4"/>
+    <!-- moustache -->
+    <path d="M64 63 C58 60 49 64 45 72 C52 70 58 70 64 68 C70 70 76 70 83 72 C79 64 70 60 64 63 Z" fill="#f7f6f2"/>
+    <!-- nose -->
+    <path d="M64 50 C60 52 58 58 59 61 C60 64 68 64 69 61 C70 58 68 52 64 50 Z" fill="#e39f78"/>
+    <!-- eye (his left) and heavy brow -->
+    <ellipse cx="73.5" cy="54.5" rx="3.6" ry="3" fill="#fff" stroke-width="1.4"/><ellipse cx="73.2" cy="55" rx="1.9" ry="2.2" fill="#241913" stroke="none"/>
+    <circle cx="73.9" cy="54.2" r="0.7" fill="#fff" stroke="none"/>
+    <path d="M67 50 C70 47 77 46 81 49 C78 50 72 51 67 51.5 Z" fill="#f2f1ed"/>
+    <!-- eyepatch + strap -->
+    <path d="M44 46 L60 52" stroke-width="2"/>
+    <path d="M48 50 C50 47 59 47 61 50 C62 55 58 59 54.5 59 C51 59 47 55 48 50 Z" fill="#3a2a20"/>
+    <!-- wanderer's hat -->
+    <path d="M47 41 C45 30 52 20 62 19 C64 23 68 23 70 19 C80 20 85 30 82 41 Z" fill="#646a73"/>
+    <path d="M47 35 C58 38 72 38 82 35 L82 41 L47 41 Z" fill="#3b3e44"/>
+    <path d="M18 44 C30 35 98 35 110 44 C100 50 28 50 18 44 Z" fill="#555b63"/>
+    <!-- raven on his shoulder -->
+    <path d="M14 96 C12 86 16 76 24 72 C26 66 34 64 38 70 L44 72 L38 75 C40 82 36 92 30 96 Z" fill="#17181d"/>
+    <path d="M38 72 L46 73 L39 75 Z" fill="#c89b3c" stroke-width="1"/>
+    <circle cx="33" cy="70" r="1.3" fill="#e8d27a" stroke="none"/>
+  </g>
+</svg>

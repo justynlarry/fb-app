@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Valkyrie">
+  <defs><clipPath id="c"><circle cx="64" cy="64" r="64"/></clipPath></defs>
+  <g clip-path="url(#c)" stroke="#241913" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round">
+    <rect width="128" height="128" fill="#4b3f63" stroke="none"/>
+    <g fill="#3a3050" stroke="none"><ellipse cx="20" cy="86" rx="24" ry="9"/><ellipse cx="112" cy="20" rx="22" ry="8"/></g>
+    <!-- spear -->
+    <path d="M112 128 L114 30" stroke-width="5"/><path d="M112 128 L114 30" stroke="#8a5a34" stroke-width="2.6"/>
+    <path d="M114 8 L120 26 L114 34 L108 26 Z" fill="#c9d0d8"/>
+    <!-- mail + red cloak -->
+    <path d="M-2 130 C0 106 20 94 44 92 L84 92 C108 94 128 106 130 130 Z" fill="#7d8794"/>
+    <path d="M-2 130 C0 108 14 96 34 93 L40 102 C26 108 20 118 20 130 Z M130 130 C128 108 114 96 94 93 L88 102 C102 108 108 118 108 130 Z" fill="#9a3a2e"/>
+    <path d="M56 80 L56 94 L72 94 L72 80 Z" fill="#ecc0a0"/>
+    <!-- auburn hair + braid -->
+    <path d="M42 50 C38 62 38 74 42 84 L86 84 C90 74 90 62 86 50 Z" fill="#9a4a2a"/>
+    <g fill="#9a4a2a"><ellipse cx="42" cy="86" rx="5" ry="6"/><ellipse cx="40" cy="96" rx="5" ry="6"/><ellipse cx="38" cy="106" rx="4.6" ry="5.6"/></g>
+    <rect x="33" y="110" width="9" height="4" rx="1" fill="#e0b040"/>
+    <!-- face -->
+    <path d="M47 46 C47 68 54 82 64 82 C74 82 81 68 81 46 Z" fill="#ecc0a0"/>
+    <!-- eyes, determined brows, war paint -->
+    <ellipse cx="56" cy="59" rx="2.3" ry="3" fill="#241913" stroke="none"/><circle cx="56.8" cy="58" r="0.9" fill="#fff" stroke="none"/>
+    <ellipse cx="72" cy="59" rx="2.3" ry="3" fill="#241913" stroke="none"/><circle cx="72.8" cy="58" r="0.9" fill="#fff" stroke="none"/>
+    <path d="M53 56.5 L51 55 M75 56.5 L77 55" stroke-width="1.4"/>
+    <path d="M51 52 L60.5 54 M77 52 L67.5 54" fill="none" stroke="#6a2e1a" stroke-width="2"/>
+    <path d="M49 64 L54 64 M49 67 L53 67 M79 64 L74 64 M79 67 L75 67" stroke="#3f5fa8" stroke-width="1.8"/>
+    <path d="M64 61 C63 64.5 62.8 66.5 65 67" fill="none" stroke="#c98a6a" stroke-width="1.4"/>
+    <path d="M58.5 73 C61.5 75 66.5 75 70 72" fill="none" stroke-width="1.8"/>
+    <!-- helmet with swan wings -->
+    <path d="M43 30 C34 24 24 22 14 26 C20 28 22 30 22 32 C16 32 12 34 10 38 C18 38 22 40 24 42 C20 44 18 46 18 50 C28 46 36 44 44 46 Z" fill="#f4f3ef"/>
+    <path d="M85 30 C94 24 104 22 114 26 C108 28 106 30 106 32 C112 32 116 34 118 38 C110 38 106 40 104 42 C108 44 110 46 110 50 C100 46 92 44 84 46 Z" fill="#f4f3ef"/>
+    <path d="M43 48 C43 28 52 18 64 18 C76 18 85 28 85 48 Z" fill="#aab3be"/>
+    <path d="M51 24 C48 30 47 36 47 42" fill="none" stroke="#d3d9e0" stroke-width="2.4"/>
+    <path d="M42 43 C56 47 72 47 86 43 L86 50 C72 54 56 54 42 50 Z" fill="#e0b040"/>
+  </g>
+</svg>

@@ -55,10 +55,31 @@ TIME_ZONES = {
     "Pacific/Honolulu": "Hawaii",
 }
 
+
+# Avatars users can pick on /account: key = the file name in static/img/avatars/ (and what users.avatar stores),
+# value = the name shown under the picture.  Order = order in the picker.
+AVATARS = {
+    "odin": "Odin",
+    "thor": "Thor",
+    "loki": "Loki",
+    "loki-toboggan": "Toboggan Loki",
+    "freyja": "Freyja",
+    "heimdall": "Heimdall",
+    "tyr": "Tyr",
+    "frigg": "Frigg",
+    "sif": "Sif",
+    "baldr": "Baldr",
+    "valkyrie": "Valkyrie",
+    "fenrir": "Fenrir",
+    "sleipnir": "Sleipnir",
+}
+
+
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 app.mount("/static", StaticFiles(directory=WEB_DIR / "static"), name="static")
 templates = Jinja2Templates(directory=WEB_DIR / "templates")
 templates.env.globals["TIME_ZONES"] = TIME_ZONES     # the header picker and the "times in ..." labels
+templates.env.globals["AVATARS"] = AVATARS          # the account page's picker and every avatar's name
 
 SESSION_COOKIE = "session"
 DOCKER_NETWORK = ipaddress.ip_network("172.16.0.0/12")   # the cloudflared container lives here
@@ -2024,6 +2045,12 @@ class TimeZoneIn(BaseModel):
     time_zone: str
 
 
+class AvatarIn(BaseModel):
+    """What the avatar picker on the account page sends (None = no avatar: show initials)."""
+    avatar: str | None
+
+
+
 class ProfileIn(BaseModel):
     """What the "Your details" form on the account page sends (blank fields = not given)."""
     first_name: str = Field(max_length=40)
@@ -3507,6 +3534,18 @@ def save_time_zone(request: Request, form: TimeZoneIn):
             {"time_zone": form.time_zone, "user_id": request.state.user["id"]},
         )
     return {"time_zone": form.time_zone}
+
+@app.post("/api/account/avatar")
+def save_avatar(request: Request, form: AvatarIn):
+    """Save the logged-in user's avatar (None clears it)."""
+    if form.avatar is not None and form.avatar not in AVATARS:
+        raise HTTPException(status_code=400, detail="Unknown avatar.")
+    with connect() as conn:
+        conn.execute(
+            "UPDATE users SET avatar = %(avatar)s WHERE id = %(user_id)s",
+            {"avatar": form.avatar, "user_id": request.state.user["id"]},
+        )
+    return {"avatar": form.avatar}
 
 
 @app.post("/api/account/profile")

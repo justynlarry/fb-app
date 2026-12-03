@@ -1809,3 +1809,36 @@ details.fold > summary:hover .section-title { color: var(--pick); }
 details.fold > summary:focus-visible { outline: 2px solid var(--pick); outline-offset: 3px; border-radius: 4px; }
 details.fold:not([open]) > summary .section-title { margin-bottom: 0.4rem; }
 @media (prefers-reduced-motion: reduce) { details.fold > summary .section-title::before { transition: none; } }
+
+/* Avatars (2026-12-03; _macros.html avatar(), static/img/avatars/*.svg = 128x128 circles; main.py AVATARS).
+   No avatar picked: initials in a coloured circle; the six colours keep white text at 6:1 or better. */
+.avatar { display: inline-block; flex: none; border-radius: 50%; vertical-align: middle; }
+.avatar-initials {
+  width: var(--av-size, 28px); height: var(--av-size, 28px);
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: calc(var(--av-size, 28px) * 0.42); font-weight: 600; line-height: 1; letter-spacing: 0.02em;
+  color: #fff; background: #3d5566;
+}
+.avatar-c0 { background: #2e6b4a; } .avatar-c1 { background: #6b3d8c; } .avatar-c2 { background: #1f56a0; }
+.avatar-c3 { background: #9a3f17; } .avatar-c4 { background: #725a12; } .avatar-c5 { background: #3d5566; }
+.site-user .nav-account { display: inline-flex; align-items: center; gap: 0.45rem; }
+.site-user .nav-account .avatar { box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.55); }
+.site-user .nav-account:hover span { text-decoration: underline; }
+.site-user .nav-account:hover { text-decoration: none; }
+/* Account page picker: a labelled grid (each avatar's name under it), the current one ringed */
+.avatar-panel { max-width: 36rem; }
+.avatar-current { display: flex; align-items: center; gap: 0.9rem; margin-bottom: 1rem; }
+.avatar-current p { margin: 0; }
+.avatar-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(5.4rem, 1fr)); gap: 0.6rem; }
+.avatar-choice {
+  display: flex; flex-direction: column; align-items: center; gap: 0.35rem;
+  padding: 0.55rem 0.3rem 0.45rem; background: var(--surface); color: var(--text);
+  border: 1px solid var(--border); border-radius: 10px; cursor: pointer; font: inherit;
+}
+.avatar-choice img { border-radius: 50%; }
+.avatar-choice:hover { border-color: var(--pick); }
+.avatar-choice:focus-visible { outline: 2px solid var(--pick); outline-offset: 2px; }
+.avatar-choice[aria-checked="true"] { border-color: var(--pick); background: var(--pick-bg); box-shadow: 0 0 0 1px var(--pick); }
+.avatar-name { font-size: 0.8rem; line-height: 1.2; text-align: center; }
+.avatar-choice[aria-checked="true"] .avatar-name { font-weight: 600; }
+.avatar-clear { margin-top: 0.8rem; color: var(--pick); }

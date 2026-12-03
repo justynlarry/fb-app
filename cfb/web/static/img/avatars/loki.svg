@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Loki">
+  <defs><clipPath id="c"><circle cx="64" cy="64" r="64"/></clipPath></defs>
+  <g clip-path="url(#c)" stroke="#241913" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round">
+    <rect width="128" height="128" fill="#3a2b4a" stroke="none"/>
+    <path d="M4 128 C0 112 8 102 12 92 C14 102 20 104 18 94 C24 102 28 114 24 128 Z M124 128 C128 112 120 102 116 92 C114 102 108 104 110 94 C104 102 100 114 104 128 Z" fill="#d9772e" stroke="none" opacity="0.8"/>
+    <!-- cloak -->
+    <path d="M-2 130 C0 106 20 94 44 92 L84 92 C108 94 128 106 130 130 Z" fill="#2f5c3a"/>
+    <path d="M50 92 L64 116 L78 92 Z" fill="#1d2a22"/>
+    <g transform="translate(64 60) scale(1.14) translate(-64 -60)">
+    <!-- hood -->
+    <path d="M28 128 C26 92 32 62 38 44 C44 22 56 10 64 10 C72 10 84 22 90 44 C96 62 102 92 100 128 Z" fill="#4c8a58"/>
+    <path d="M36 74 C40 96 52 110 64 112 C76 110 88 96 92 74" fill="none" stroke="#386b44" stroke-width="2"/>
+    <path d="M43 52 C43 30 53 20 64 20 C75 20 85 30 85 52 C85 72 80 88 64 94 C48 88 43 72 43 52 Z" fill="#17291d"/>
+    <!-- auburn hair -->
+    <path d="M45 58 C44 40 52 26 64 26 C77 26 85 40 83 58 C80 46 74 38 66 36 C60 42 52 46 47 54 Z" fill="#7a3220"/>
+    <!-- face -->
+    <path d="M49 48 C48 68 54 84 64 88 C74 84 80 68 79 48 C74 42 68 40 64 41 C58 41 52 43 49 48 Z" fill="#ecc0a0"/>
+    <path d="M64 40 C60 44 54 47 49 50 C51 42 58 38 64 38 C71 38 77 42 79 48 C74 46 68 44 64 40 Z" fill="#7a3220"/>
+    <!-- sly eyes: one brow up -->
+    <path d="M51 58.5 C53 56 58 56 60 58.5 C58 60.5 53 60.5 51 58.5 Z" fill="#fff" stroke-width="1.4"/>
+    <circle cx="56.5" cy="58.5" r="1.8" fill="#2f7a3f" stroke="none"/>
+    <path d="M68 58.5 C70 56 75 56 77 58.5 C75 60.5 70 60.5 68 58.5 Z" fill="#fff" stroke-width="1.4"/>
+    <circle cx="73.5" cy="58.5" r="1.8" fill="#2f7a3f" stroke="none"/>
+    <path d="M50 54 C53 52.5 57 52.5 61 54.5 L60.5 56 C57 55 53 55 50.5 55.6 Z" fill="#4a1d12" stroke-width="1.2"/>
+    <path d="M67 54 C69 49 74 47.5 79 50 L78.5 51.6 C74.5 50 70.5 51 68 55 Z" fill="#4a1d12" stroke-width="1.2"/>
+    <!-- nose -->
+    <path d="M64 59 C63.5 64 61 67 61.5 69 C63 70 66 69.6 67 68.6" fill="none" stroke-width="1.5"/>
+    <!-- curled moustache, smirk, goatee -->
+    <path d="M64 72 C60 70 55 71 52 73 C50 71.5 49 70 49.5 68.5 C50 72 52 74 54 74.5 C58 73.5 61 73.5 64 74 C68 73 72 72.5 76 73 C78 71 79 69 78.5 67.5 C79 71 78 73.5 76 74.5 C72 72 68 71 64 72 Z" fill="#4a1d12" stroke-width="1.2"/>
+    <path d="M57 77 C62 79.5 69 79 73.5 74.5" fill="none" stroke-width="1.8"/>
+    <path d="M59 81 C60 86 63 92 64 95 C65 92 68 86 69 81 C66 82.5 62 82.5 59 81 Z" fill="#4a1d12" stroke-width="1.4"/>
+    </g>
+    <!-- gold serpent clasp -->
+    <circle cx="64" cy="110" r="5.5" fill="#d9a43a"/>
+    <path d="M61 110 C61 106 67 106 67 110 C67 113 62 113 63 110" fill="none" stroke-width="1.3"/>
+  </g>
+</svg>

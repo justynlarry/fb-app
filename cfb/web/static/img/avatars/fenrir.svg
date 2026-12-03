@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Fenrir">
+  <defs><clipPath id="c"><circle cx="64" cy="64" r="64"/></clipPath></defs>
+  <g clip-path="url(#c)" stroke="#241913" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round">
+    <rect width="128" height="128" fill="#262a3e" stroke="none"/>
+    <circle cx="64" cy="54" r="46" fill="#a8423a" stroke="none" opacity="0.85"/>
+    <!-- shaggy neck -->
+    <path d="M4 130 C8 104 26 90 44 92 L84 92 C102 90 120 104 124 130 Z" fill="#5f6774"/>
+    <path d="M22 106 L28 98 L32 108 L38 98 L42 108 M86 108 L90 98 L96 108 L100 98 L106 106" fill="none" stroke-width="1.6"/>
+    <!-- ears -->
+    <path d="M34 46 L30 12 L56 30 Z" fill="#7d8592"/><path d="M37 38 L35 20 L49 30 Z" fill="#c45f55" stroke="none"/>
+    <path d="M94 46 L98 12 L72 30 Z" fill="#7d8592"/><path d="M91 38 L93 20 L79 30 Z" fill="#c45f55" stroke="none"/>
+    <!-- head with cheek tufts -->
+    <path d="M32 50 C32 34 46 26 64 26 C82 26 96 34 96 50 C96 60 100 66 106 72 L94 74 L100 84 L86 84 L78 100 L50 100 L42 84 L28 84 L34 74 L22 72 C28 66 32 60 32 50 Z" fill="#7d8592"/>
+    <path d="M58 28 L64 42 L70 28" fill="#4f5663" stroke="none"/>
+    <!-- muzzle -->
+    <path d="M50 70 C50 60 56 54 64 54 C72 54 78 60 78 70 L76 88 C72 98 56 98 52 88 Z" fill="#c9cdd3"/>
+    <!-- snarl with fangs -->
+    <path d="M52 80 C56 90 72 90 76 80 C72 84 56 84 52 80 Z" fill="#6a1f22"/>
+    <path d="M55 81 L57 87 L59 82 Z M73 81 L71 87 L69 82 Z" fill="#fff" stroke-width="1"/>
+    <path d="M57 66 C57 61 71 61 71 66 C71 70 67 72 64 72 C61 72 57 70 57 66 Z" fill="#1c1c22"/>
+    <path d="M64 72 L64 77 C61 80 58 80 56 79 M64 77 C67 80 70 80 72 79" fill="none" stroke-width="1.6"/>
+    <!-- glowing eyes -->
+    <path d="M42 50 L57 54 L55 59 C50 59 45 56 42 50 Z" fill="#f2c94c"/>
+    <path d="M86 50 L71 54 L73 59 C78 59 83 56 86 50 Z" fill="#f2c94c"/>
+    <path d="M51.5 53 L51 58 M76.5 53 L77 58" stroke-width="2"/>
+    <!-- broken fetter: collar + snapped links -->
+    <path d="M40 98 C54 106 74 106 88 98 L90 106 C74 114 54 114 38 106 Z" fill="#8a929e"/>
+    <g fill="none"><ellipse cx="96" cy="112" rx="7" ry="4.5" stroke="#241913" stroke-width="5"/><ellipse cx="96" cy="112" rx="7" ry="4.5" stroke="#b7bec8" stroke-width="2.6"/>
+      <path d="M106 116 C108 110 116 110 117 115" stroke="#241913" stroke-width="5"/><path d="M106 116 C108 110 116 110 117 115" stroke="#b7bec8" stroke-width="2.6"/></g>
+  </g>
+</svg>

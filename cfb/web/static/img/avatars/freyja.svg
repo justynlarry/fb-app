@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Freyja">
+  <defs><clipPath id="c"><circle cx="64" cy="64" r="64"/></clipPath></defs>
+  <g clip-path="url(#c)" stroke="#241913" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round">
+    <rect width="128" height="128" fill="#6a3d55" stroke="none"/>
+    <path d="M22 26 L24 31 L29 33 L24 35 L22 40 L20 35 L15 33 L20 31 Z M106 50 L107.5 54 L111.5 55.5 L107.5 57 L106 61 L104.5 57 L100.5 55.5 L104.5 54 Z" fill="#f0d77a" stroke="none" opacity="0.8"/>
+    <!-- gown + falcon-feather cloak -->
+    <path d="M-2 130 C0 106 20 94 44 92 L84 92 C108 94 128 106 130 130 Z" fill="#2f6f6a"/>
+    <path d="M6 116 C4 104 14 94 28 92 L44 92 L40 104 C30 104 18 110 10 122 Z M122 116 C124 104 114 94 100 92 L84 92 L88 104 C98 104 110 110 118 122 Z" fill="#8a5a3a"/>
+    <path d="M14 110 C18 104 22 102 26 102 M22 104 C24 98 28 96 32 96 M114 110 C110 104 106 102 102 102 M106 104 C104 98 100 96 96 96" fill="none" stroke-width="1.4"/>
+    <!-- hair behind -->
+    <path d="M36 50 C32 30 46 16 64 16 C82 16 96 30 92 50 C94 70 92 88 88 98 L40 98 C36 88 34 70 36 50 Z" fill="#e9c35c"/>
+    <!-- face -->
+    <path d="M47 46 C47 68 54 82 64 82 C74 82 81 68 81 46 C76 38 52 38 47 46 Z" fill="#f3c9a8"/>
+    <!-- neck -->
+    <path d="M57 80 L57 92 L71 92 L71 80 Z" fill="#f3c9a8"/>
+    <!-- fringe, middle parting -->
+    <path d="M45 54 C42 34 52 24 64 24 C76 24 86 34 83 54 C80 44 72 36 64 33 C56 36 48 44 45 54 Z" fill="#f0cd6b"/>
+    <!-- gold circlet with amber -->
+    <path d="M46 42 C56 37 72 37 82 42" fill="none" stroke="#241913" stroke-width="5"/>
+    <path d="M46 42 C56 37 72 37 82 42" fill="none" stroke="#e0b040" stroke-width="2.6"/>
+    <ellipse cx="64" cy="38.5" rx="3.4" ry="4" fill="#d9772e"/>
+    <!-- eyes, lashes, brows -->
+    <ellipse cx="56" cy="58" rx="2.3" ry="3" fill="#241913" stroke="none"/><circle cx="56.8" cy="57" r="0.9" fill="#fff" stroke="none"/>
+    <ellipse cx="72" cy="58" rx="2.3" ry="3" fill="#241913" stroke="none"/><circle cx="72.8" cy="57" r="0.9" fill="#fff" stroke="none"/>
+    <path d="M53 55.5 L51 54 M75 55.5 L77 54" stroke-width="1.4"/>
+    <path d="M51.5 51 C54 49.5 58 49.5 60.5 51 M67.5 51 C70 49.5 74 49.5 76.5 51" fill="none" stroke="#a87a2a" stroke-width="1.6"/>
+    <path d="M64 61 C63 64.5 62.8 66.5 65 67" fill="none" stroke="#c98a6a" stroke-width="1.4"/>
+    <circle cx="51" cy="67" r="3.4" fill="#ec8f88" stroke="none" opacity="0.55"/><circle cx="77" cy="67" r="3.4" fill="#ec8f88" stroke="none" opacity="0.55"/>
+    <path d="M58.5 72 C61.5 75.5 66.5 75.5 69.5 72" fill="none" stroke-width="1.7"/>
+    <!-- braids over the shoulders -->
+    <g fill="#e9c35c">
+      <ellipse cx="44" cy="80" rx="5" ry="6"/><ellipse cx="43" cy="90" rx="5" ry="6"/><ellipse cx="42" cy="100" rx="4.6" ry="5.6"/><ellipse cx="41" cy="109" rx="4.2" ry="5"/>
+      <ellipse cx="84" cy="80" rx="5" ry="6"/><ellipse cx="85" cy="90" rx="5" ry="6"/><ellipse cx="86" cy="100" rx="4.6" ry="5.6"/><ellipse cx="87" cy="109" rx="4.2" ry="5"/>
+    </g>
+    <rect x="37" y="113" width="8" height="4" rx="1" fill="#e0b040"/><rect x="83" y="113" width="8" height="4" rx="1" fill="#e0b040"/>
+    <!-- Brisingamen -->
+    <path d="M52 94 C56 102 72 102 76 94" fill="none" stroke="#e0b040" stroke-width="2.6"/>
+    <circle cx="56" cy="98.5" r="2" fill="#e0b040" stroke-width="1.2"/><circle cx="72" cy="98.5" r="2" fill="#e0b040" stroke-width="1.2"/>
+    <path d="M64 100 L69 105 L64 112 L59 105 Z" fill="#d9772e"/>
+  </g>
+</svg>
