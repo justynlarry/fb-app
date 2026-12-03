@@ -70,7 +70,7 @@
                               'nfl_weather': 'NFL stadiums (ESPN) and kickoff weather (Open-Meteo)',
                               'cfbd_fetch': 'CFBD fetch (4 calls; a retry reuses it)',
                               'drives': 'CFBD drives (1 call; a retry reuses it): possession time, three-and-outs'} %}
-        {%- for job in ['coach_watch', 'coordinator_watch', 'cfbd_fetch', 'daily_update', 'drives', 'paper_models', 'paper_check', 'nfl_daily_update', 'paper_models_nfl', 'paper_check_nfl', 'nfl_injuries', 'nfl_availability', 'nfl_weather', 'odds_snapshot', 'alert_digest'] %}
+        {%- for job in ['coach_watch', 'coordinator_watch', 'nba_schedule', 'cfbd_fetch', 'daily_update', 'drives', 'paper_models', 'paper_check', 'nfl_daily_update', 'paper_models_nfl', 'paper_check_nfl', 'nfl_injuries', 'nfl_availability', 'nfl_weather', 'odds_snapshot', 'alert_digest'] %}
         {%- set r = st.jobs.get(job) %}
         <tr>
           <td class="label">{{ paper_jobs[job] if job in paper_jobs else st.job_labels[job] }}</td>
@@ -435,7 +435,7 @@
   if (!box) return;
   var DAYS = [["daily", "Daily"], ["mon", "Mon"], ["tue", "Tue"], ["wed", "Wed"], ["thu", "Thu"],
               ["fri", "Fri"], ["sat", "Sat"], ["sun", "Sun"]];
-  var ORDER = ["odds_snapshot", "daily_update", "daily_retry", "nfl_daily_update", "coach_watch", "coordinator_watch"];
+  var ORDER = ["odds_snapshot", "daily_update", "daily_retry", "nfl_daily_update", "coach_watch", "coordinator_watch", "nba_schedule"];
   var labels = JSON.parse(box.dataset.labels);
   var saved = { jobs: JSON.parse(box.dataset.jobs), odds: JSON.parse(box.dataset.odds) };
   var state;

@@ -5,24 +5,6 @@ When we decide to build one, move it into the build order in `CLAUDE.md` and del
 
 ## Pages / UI
 
-### Time zone toggle
-Let each viewer choose the time zone used to show kickoff times, instead of only the
-`TZ` set in `.env`. The choices for now are the mainland US zones:
-- Eastern (`America/New_York`)
-- Central (`America/Chicago`)
-- Mountain (`America/Denver`), the default
-- Arizona (`America/Phoenix`, Mountain time without daylight saving)
-- Pacific (`America/Los_Angeles`)
-
-Notes:
-- Times are already stored in UTC, so this only changes how they're displayed.
-- The pages are rendered on the server, so save the choice in a cookie that the server
-  reads. Pages, including the HTMX fragments that refresh every 30 s, then render in the
-  viewer's zone. `.env` `TZ` stays the default when there's no cookie.
-- Show the zone abbreviation next to times (MST/MDT etc.) so it's clear which zone is active.
-- Adding Alaska/Hawaii later is just more entries in the list.
-- *Source: user request, 2026-11-10.*
-
 ### Team ratings page
 Adjusted offense and defense ratings for each team, with a chart of how they changed
 week by week through the season.
@@ -31,6 +13,21 @@ week by week through the season.
 ### Charts
 Add a small JS chart library for rating trends and backtest results.
 *Source: design brief, Architecture (app container).*
+
+### Avatars (Norse gods, cartoon)
+Each user picks an avatar from a fixed set (no uploads). Shown in the header, home greeting, My bets, Results
+bettor tables; initials in a coloured circle until one is picked.
+- **Drafts:** `design/avatar-drafts/` (round 3: Odin, Thor, Loki, Toboggan Loki, preview `big.png`; round 1 in
+  `round-1/`). Hand-written SVG, 128×128 in a circle, ~4–5 KB each.
+- **Style so far (user):** fun cartoon, but closer to the modern look (younger, athletic, armour); round 1 was too
+  old-fashioned, round 2 had thick mouths/brows, round 3 "not quite there". Stay clear of Marvel's own designs
+  (Loki's curved gold horns, Odin's gold eyepatch, Thor's red cape with chest discs, actor likenesses).
+- **Planned set of 12+:** Odin, Thor, Loki, Toboggan Loki, Freyja, Heimdall, Tyr, Frigg, Sif, Baldr, a Valkyrie,
+  Fenrir, Sleipnir.
+- **Build:** user types `049` (`users.avatar TEXT`), `AVATARS` list + `AvatarIn` + `POST /api/account/avatar`,
+  `session_user` returns avatar, `u.avatar` in the queries that list other users; Claude does the images, picker on
+  /account and display.
+*Source: user, 2026-12-02; parked the same night to settle the style later.*
 
 ## Model / data
 
@@ -66,18 +63,43 @@ it and judge it on seasons not used in the exploration (2026 on), since 1999–2
 Division games and head-to-head records: parked (see CLAUDE.md, NFL situations).
 *Source: user, 2026-11-16.*
 
-## Tracking
-
-### Bet log
-A table and page to record the bets placed (game, side, line, odds, stake, result) and
-track results and closing line value. It needs the nightly backup because it can't be
-re-fetched.
-*Source: design brief (backups section mentions "my overrides and bet log").*
-
 ## Bigger scope
 
-### NFL support
-Add NFL as a second league. The schema is already league-aware (`league` column, our own
-ids, source ids unique per league). Likely sources: ESPN for live scores, nflverse for
-stats/EPA. NFL-specific logic goes in NFL-only modules.
-*Source: CLAUDE.md Decisions.*
+### NBA and men's college basketball
+Add both as new leagues, college first. Research done 2026-11-28 (nothing built):
+`docs/basketball-research-2026-11-28.md`, with sources, scheduling and the suggested order.
+- **Sources:** ESPN scoreboard for live scores and schedules (free, already polled for football);
+  sportsdataverse play-by-play for the college backfill (0 calls); CollegeBasketballData (CBBD, free tier) for
+  college lines; The Odds API for live lines (needs a credit budget decision first).
+- **Scheduling:** games almost every day, so pages navigate by **slate day** (Mountain date of tip-off, ‹ Today ›
+  picker); a Monday–Sunday **week** stored in `games.week` keeps the week machinery (`pick_results`, Results and
+  My bets week pickers) working. `season` = ending year (2026-27 = 2027).
+- **Model:** college fits the football design (ridge team ratings, home court, ≈ 5× the games of FBS). NBA lines
+  move 3–8 points on player availability, so a team-only model will look flat (as nfl-v1 did): likely paper-only
+  at first, with player values × the timed injury report, plus rest / back-to-backs.
+- **Order:** live scores for both → start logging lines (free ESPN DraftKings line, first-seen time) → college
+  backfill + backtest → NBA with injury work → Odds API plan.
+- **Before starting:** split `main.py` (below). Every league adds pages, queries and league tabs.
+- League-aware already: `league` column, our own ids, `pick_league()`, league tabs. New code should keep
+  sport-specific logic in sport-specific modules, as football does (`nflverse.py`, `nfl_model.py`).
+*Source: user, 2026-12-02 ("we're gonna build NBA in the near future, possibly NCAA Basketball as well").*
+
+### Split `cfb/web/main.py` into routers
+As of 2026-12-02 it is 3,196 lines: 40 routes, 70 functions, 17 input models, 58 SQL queries (~1,250 lines of SQL).
+Same code, only moved, using FastAPI's `APIRouter`:
+```
+cfb/web/
+  main.py            app, login middleware, include the routers (~150 lines)
+  common.py          connect, viewer_tz, pick_league, add_my_bets, attach_parlay_legs, ...
+  models.py          the input models (BetIn, ParlayIn, ...)
+  routes/            predictions.py (+ /bowls), scores.py (+ /game, /team), results.py,
+                     bets.py (+ parlays), admin.py, account.py (login, signup, favourites, time zone)
+```
+Each route file keeps its SQL next to the code that runs it.
+- **When:** off-season, after the bowls; **before basketball** (each new league would otherwise add to the one file).
+  Not mid-season: a pure move gains nothing on game days.
+- **How:** one area at a time, starting with `bets.py` (newest, self-contained). Before each move, save every page's
+  HTML (and the API answers); after it, compare: they must be identical.
+- **Typing:** `.py` is the user's under the CLAUDE.md rule (mostly cut/paste + imports; Claude gives the plan per
+  file and checks), unless the user makes an exception for the move.
+*Source: user question, 2026-12-02 ("does it feel like main.py is getting really long?").*

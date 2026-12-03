@@ -8,7 +8,8 @@ that week's teams and games (sync_schedule).  ESPN reuses id numbers across
 leagues, so every lookup is by (league, espn_id).
 """
 
-from datetime import datetime
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 import httpx
 
@@ -20,24 +21,34 @@ SCOREBOARDS = {
             {"groups": 80, "limit": 300}),
     "nfl": ("https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard",
             {}),
+    "nba": ("https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard",
+            {}),
 }
-LEAGUES = ("cfb", "nfl")
-SCHEDULE_FROM_ESPN = ("nfl",)       # leagues whose teams/games come from ESPN (college uses CFBD)
+LEAGUES = ("cfb", "nfl", "nba")
+SCHEDULE_FROM_ESPN = ("nfl", "nba")    # leagues whose teams/games come from ESPN (college uses CFBD)
 SEASON_TYPES = {1: "preseason", 2: "regular", 3: "postseason"}  # ESPN's season "type" codes
 
 # ESPN numbers NFL playoff weeks 1-5; nflverse (our schedule of record) numbers them 19-22.
 # ESPN's week 4 is the Pro Bowl, which we don't store.
 NFL_PLAYOFF_WEEKS = {1: 19, 2: 20, 3: 21, 5: 22}   # wild card, divisional, conference, Super Bowl
 
+# ESPN sends no week number for the NBA, so we count our own: Monday to Sunday in Mountain time,
+# week 1 = the week of opening night.  Add each new season's opening Monday in October.
+MOUNTAIN = ZoneInfo("America/Denver")
+NBA_WEEK1_MONDAY = {2027: date(2026, 10, 19)}     # 2026-27 opened Tue Oct 20
 
-def fetch_scoreboard(league, week=None, season_type=None):
-    """Download one league's scoreboard from ESPN: this week's, or a given week.
+
+def fetch_scoreboard(league, week=None, season_type=None, day=None):
+    """Download one league's scoreboard from ESPN: this week's (today's for the NBA), a given week, or a
+    given day (a date; ESPN takes one day per request, not a range).
     season_type uses ESPN's numbers: 2 = regular season, 3 = postseason."""
     url, params = SCOREBOARDS[league]
     params = dict(params)          # a copy, so the shared defaults never change
     if week is not None:
         params["week"] = week
         params["seasontype"] = season_type
+    if day is not None:
+        params["dates"] = day.strftime("%Y%m%d")
     resp = httpx.get(url, params=params, timeout=20)
     resp.raise_for_status()
     return resp.json()
@@ -162,6 +173,12 @@ def schedule_week(league, g):
     """The week number we store.  NFL playoff weeks are renumbered to match nflverse."""
     if league == "nfl" and g["season_type"] == "postseason":
         return NFL_PLAYOFF_WEEKS.get(g["week"])     # None for the Pro Bowl
+    if league == "nba":
+        monday = NBA_WEEK1_MONDAY.get(g["season"])
+        if monday is None or g["season_type"] != "regular":
+            return None         # preseason, or a season without an opening Monday yet: not stored
+        day = g["start_time"].astimezone(MOUNTAIN).date()
+        return (day - monday).days // 7 + 1
     return g["week"]
 
 
@@ -175,6 +192,10 @@ def sync_schedule(league, games):
                       home["espn_id"], home["name"], away["espn_id"], away["name"])
             if None in needed:
                 print(f"ESPN: {league} game {g['espn_id']} is missing schedule fields, skipping")
+                continue
+            # Matchups not decided yet (e.g. NBA Cup knockout games) come with placeholder "TBD" teams, ids -1 / -2.
+            # Skip them; once ESPN fills in the real teams, a later sync adds the game.
+            if home["espn_id"] < 0 or away["espn_id"] < 0:
                 continue
 
             team_ids = {}
@@ -219,6 +240,19 @@ def sync_schedule(league, games):
                  not g["time_valid"], g["neutral_site"], team_ids["home"], team_ids["away"],
                  g["home_score"] if done else None, g["away_score"] if done else None, done),
             )
+
+
+def sync_upcoming(league, days=7):
+    """Add the next `days` days of games to the schedule, one ESPN request per day.
+    The NBA scoreboard shows only today's games, so without this the Scores page couldn't list the week ahead.
+    Returns how many games ESPN listed."""
+    today = datetime.now(MOUNTAIN).date()
+    seen = 0
+    for ahead in range(1, days + 1):
+        games = parse_scoreboard(fetch_scoreboard(league, day=today + timedelta(days=ahead)))
+        sync_schedule(league, games)
+        seen += len(games)
+    return seen
 
 
 def save_live_scores(league, games):

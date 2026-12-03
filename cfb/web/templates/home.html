@@ -2,7 +2,7 @@
 {% block body_class %}wide{% endblock %}
 {% from "_macros.html" import team_name, team_href, side_number, book_name, price_text, bet_text, money, tz_label, move_chip %}
 {#- Home dashboard (2026-12-02): "/".  main.py home_page passes (each a list, often empty):
-      live    DASH_LIVE_SQL     games in progress, both leagues
+      live    DASH_LIVE_SQL     games in progress, every league
       teams   DASH_TEAMS_SQL    each starred team's next game (or one from the last 24 h)
       plays   DASH_PLAYS_SQL    Play / Caution picks for the next 8 days (latest pick_log row per game)
       record  DASH_RECORD_SQL   graded Play + Caution spreads, last 7 days, per league and Early / Late
@@ -14,14 +14,14 @@
 {%- set record = record if record is defined else [] %}
 {%- set bets = bets if bets is defined else [] %}
 {%- set user = request.state.user %}
-{%- set lg_name = {'cfb': 'College', 'nfl': 'NFL'} %}
+{%- set lg_name = {'cfb': 'College', 'nfl': 'NFL', 'nba': 'NBA'} %}
 
 {% block title %}Home{% endblock %}
 
 {%- macro logo(espn_id, league, size=24) -%}
   {%- if espn_id -%}
   <img class="logo" alt="" loading="lazy" width="{{ size }}" height="{{ size }}"
-       src="https://a.espncdn.com/combiner/i?img=/i/teamlogos/{{ 'nfl' if league == 'nfl' else 'ncaa' }}/500/{{ espn_id }}.png&h={{ size * 2 }}&w={{ size * 2 }}"
+       src="https://a.espncdn.com/combiner/i?img=/i/teamlogos/{{ league if league in ('nfl', 'nba') else 'ncaa' }}/500/{{ espn_id }}.png&h={{ size * 2 }}&w={{ size * 2 }}"
        onerror="this.style.visibility='hidden'">
   {%- endif -%}
 {%- endmacro -%}

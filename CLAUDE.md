@@ -274,6 +274,20 @@ Store times in UTC; display in the user's local time zone (`TZ` in `.env`).
    under Pending (amber) / Final (green) bars. Predictions Pick column trimmed to 3 lines (explanations in tooltips, the
    legend folded under "How to read this page"); dark mode darker black-green (header unchanged).
 
+23. **NBA live scores (2026-12-02; Claude typed 049, the espn.py / worker / schedule / main.py parts at the user's request,
+   rule unchanged):** third league `'nba'` (049 widens `games_league_check` / `teams_league_check`). ESPN is the schedule
+   source (`SCHEDULE_FROM_ESPN`); its NBA scoreboard has no week number and one day per request (date ranges → 400), so
+   `espn.schedule_week` counts **Mon–Sun weeks in Mountain time from `NBA_WEEK1_MONDAY[season]`** (2027: Oct 19, 2026;
+   season = ending year, shown "2026–27"); preseason / play-in / playoffs return None = not stored yet. Job
+   `nba_schedule` (daily 04:15) = `espn.sync_upcoming("nba")`, the next 7 days. `sync_schedule` skips placeholder teams
+   (ESPN ids −1/−2, e.g. NBA Cup knockout "TBD at TBD"; they hit `teams (league, school)` unique). Web: `SCORE_LEAGUES` /
+   `pick_score_league` (NBA on Scores only; `LEAGUES` stays cfb/nfl for every other page), "this week" = 24 h for college,
+   12 h for NFL and NBA; `league_tabs(nba=true)` on Scores; `team_name` nicknames for NBA ("Trail Blazers" kept whole);
+   no NBA team links (no team page); game page / home live cards league-aware. **Not yet:** timeouts and possession
+   (only in ESPN's per-game `summary`: `header.competitions[0].competitors[].timeoutsRemaining`, `possession`, `fouls`,
+   1 request per live game), records on days the poller hasn't reached, playoffs, the NBA Cup final. Next steps:
+   `docs/basketball-research-2026-11-28.md` §5 (log ESPN lines with first-seen time, then models).
+
 ## Model
 
 - **Goal: our own independent line, not a copy of the market.** Market lines (CFBD `lines`,
@@ -632,6 +646,8 @@ Store times in UTC; display in the user's local time zone (`TZ` in `.env`).
      pauses 0.5 s between stadiums (Nov 17–18 lost 4 and 9 of ~68 stadiums to connection resets).
   2. `cfb/coaches.py load_coach_changes(last_season=2025)`: each August, once CFBD fills last season's `/coaches`,
      run it with the new `last_season` (replaces hand-entered 'manual' rows only where source is 'cfbd').
+  4. **NBA, each October:** add the new season's opening Monday to `espn.NBA_WEEK1_MONDAY` (else no NBA games are
+     stored: `schedule_week` returns None).
   3. NFL daily refresh is done (`nfl_daily_update`, 5:30 AM MT). Still to do each August: check the first NFL
      snapshot and nflverse load for the new season.
 

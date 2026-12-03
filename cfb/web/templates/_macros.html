@@ -1,18 +1,23 @@
 {#- Shared pieces used by more than one page. -#}
 
-{#- College / NFL switch for a page, e.g. league_tabs('/results', league).  extra = more query string ('&week=3'). -#}
-{%- macro league_tabs(path, league, extra='') -%}
+{#- College / NFL switch for a page, e.g. league_tabs('/results', league).  extra = more query string ('&week=3').
+    nba = also show an NBA tab (only Scores has NBA data so far). -#}
+{%- macro league_tabs(path, league, extra='', nba=false) -%}
+  {%- set tabs = [('cfb', 'College'), ('nfl', 'NFL')] + ([('nba', 'NBA')] if nba else []) %}
   <nav class="league-tabs" aria-label="League">
-    <a href="{{ path }}?league=cfb{{ extra }}" class="{{ 'active' if league != 'nfl' }}" {{ 'aria-current="page"' if league != 'nfl' }}>College</a>
-    <a href="{{ path }}?league=nfl{{ extra }}" class="{{ 'active' if league == 'nfl' }}" {{ 'aria-current="page"' if league == 'nfl' }}>NFL</a>
+    {%- for key, label in tabs %}
+    <a href="{{ path }}?league={{ key }}{{ extra }}" class="{{ 'active' if league == key }}" {{ 'aria-current="page"' if league == key }}>{{ label }}</a>
+    {%- endfor %}
   </nav>
 {%- endmacro -%}
 
-{#- A team's name. NFL names ("Washington Commanders") are long, so on phones and tablets only the
-    nickname shows ("Commanders"); the city is hidden by CSS (.team-city). College names are unchanged. -#}
+{#- A team's name. NFL and NBA names ("Washington Commanders") are long, so on phones and tablets only the
+    nickname shows ("Commanders"); the city is hidden by CSS (.team-city). College names are unchanged.
+    The one two-word nickname, "Trail Blazers", is kept whole. -#}
 {%- macro team_name(name, league='cfb') -%}
-  {%- if league == 'nfl' and name and ' ' in name -%}
-    {%- set parts = name.rsplit(' ', 1) -%}
+  {%- if league in ('nfl', 'nba') and name and ' ' in name -%}
+    {%- if name.endswith(' Trail Blazers') -%}{%- set parts = [name[:-14], 'Trail Blazers'] -%}
+    {%- else -%}{%- set parts = name.rsplit(' ', 1) -%}{%- endif -%}
     <span class="team-city">{{ parts[0] }}</span> {{ parts[1] }}
   {%- else -%}{{ name }}{%- endif -%}
 {%- endmacro -%}
@@ -28,20 +33,21 @@
 {#- p4 = show a "P4" chip after the name (college predictions page) -#}
 {#- fav: the viewer starred this team (request.state.favorites, a set of (league, school)). -#}
 {%- macro team_cell(name, espn_id, rank, record, conf_record, has_ball=false, won=false, league='cfb', p4=false, fav=false) -%}
-  <td class="team {{ 'winner' if won }}"{% if league == 'nfl' %} title="{{ name }}"{% endif %}>
+  <td class="team {{ 'winner' if won }}"{% if league in ('nfl', 'nba') %} title="{{ name }}"{% endif %}>
     <div class="team-cell">
       {%- if espn_id %}
       <img class="logo" alt="" loading="lazy" width="24" height="24"
-           src="https://a.espncdn.com/combiner/i?img=/i/teamlogos/{{ 'nfl' if league == 'nfl' else 'ncaa' }}/500/{{ espn_id }}.png&h=48&w=48"
+           src="https://a.espncdn.com/combiner/i?img=/i/teamlogos/{{ league if league in ('nfl', 'nba') else 'ncaa' }}/500/{{ espn_id }}.png&h=48&w=48"
            onerror="this.style.visibility='hidden'">
       {%- endif %}
       <div>
         <div class="team-name">
           {%- if rank %}<span class="rank">{{ rank }}</span>{% endif -%}
-          <a class="team-link" href="{{ team_href(name, league) }}">{{ team_name(name, league) }}</a>
+          {%- if league == 'nba' %}{{ team_name(name, league) }}{# no NBA team page yet #}
+          {%- else %}<a class="team-link" href="{{ team_href(name, league) }}">{{ team_name(name, league) }}</a>{% endif -%}
           {%- if fav %} <span class="fav-star" title="One of your teams" aria-label="one of your teams">★</span>{% endif -%}
           {%- if p4 %} <span class="p4-chip" title="Power 4: SEC, Big Ten, Big 12, ACC or Notre Dame">P4</span>{% endif -%}
-          {%- if has_ball %} <span class="ball" title="Has the ball">🏈</span>{% endif -%}
+          {%- if has_ball %} <span class="ball" title="Has the ball">{{ '🏀' if league == 'nba' else '🏈' }}</span>{% endif -%}
         </div>
         {%- if record %}
         <div class="record">{{ record }}{% if conf_record %} <span>({{ conf_record }} conf)</span>{% endif %}</div>

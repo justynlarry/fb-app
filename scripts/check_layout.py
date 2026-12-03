@@ -13,7 +13,7 @@ GAME_ID = sys.argv[2]
 SIZES = {"phone": (390, 844), "tablet": (820, 1180), "desktop": (1440, 900)}
 ONLY = sys.argv[3:] or list(SIZES)
 PAGES = {
-    "home": "/", "scores": "/scores", "scores-nfl": "/scores?league=nfl",
+    "home": "/", "scores": "/scores", "scores-nfl": "/scores?league=nfl", "scores-nba": "/scores?league=nba",
     "pred": "/predictions", "pred-nfl": "/predictions?league=nfl", "bowls": "/bowls",
     "results": "/results", "results-nfl": "/results?league=nfl", "bets": "/bets", "backtest": "/backtest",
     "overrides": "/overrides", "overrides-nfl": "/overrides?league=nfl",

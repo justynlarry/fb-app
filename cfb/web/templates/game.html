@@ -24,15 +24,17 @@
   <div>
     <h1>{{ team_name(g.away, lg) }} <span class="week-title">at</span> {{ team_name(g.home, lg) }}</h1>
     <p class="muted">
-      {{ 'NFL' if lg == 'nfl' else 'College' }} ·
-      {%- if g.season_type == 'postseason' %} {{ g.notes or 'Postseason' }}{% else %} Week {{ g.week }}{% endif %}, {{ g.season }}
+      {{ {'nfl': 'NFL', 'nba': 'NBA'}.get(lg, 'College') }} ·
+      {%- if g.season_type == 'postseason' %} {{ g.notes or 'Postseason' }}{% else %} Week {{ g.week }}{% endif %}, {% if lg == 'nba' %}{{ g.season - 1 }}–{{ '%02d'|format(g.season % 100) }}{% else %}{{ g.season }}{% endif %}
       {%- if g.neutral_site %} · neutral site{% endif %}
       · times in {{ tz_label(request) }}
     </p>
   </div>
   <div class="head-actions">
-    <a class="toggle" href="/scores{{ '?league=nfl' if lg == 'nfl' }}">Scores</a>
+    <a class="toggle" href="/scores{{ '?league=' ~ lg if lg != 'cfb' }}">Scores</a>
+    {%- if lg != 'nba' %}{# no NBA predictions yet #}
     <a class="toggle" href="/predictions{{ '?league=nfl' if lg == 'nfl' }}">Predictions</a>
+    {%- endif %}
   </div>
 </div>
 
@@ -46,12 +48,13 @@
   <div class="board-team board-{{ side }} {{ 'winner' if won }}">
     {%- if g[side ~ '_espn_id'] %}
     <img class="board-logo" alt="" width="64" height="64"
-         src="https://a.espncdn.com/combiner/i?img=/i/teamlogos/{{ 'nfl' if lg == 'nfl' else 'ncaa' }}/500/{{ g[side ~ '_espn_id'] }}.png&h=128&w=128"
+         src="https://a.espncdn.com/combiner/i?img=/i/teamlogos/{{ lg if lg in ('nfl', 'nba') else 'ncaa' }}/500/{{ g[side ~ '_espn_id'] }}.png&h=128&w=128"
          onerror="this.style.visibility='hidden'">
     {%- endif %}
     <div class="board-name">
       {%- if g[side ~ '_rank'] %}<span class="rank">{{ g[side ~ '_rank'] }}</span> {% endif -%}
-      <a href="{{ team_href(name, lg) }}">{{ team_name(name, lg) }}</a>
+      {%- if lg == 'nba' %}{{ team_name(name, lg) }}{# no NBA team page yet #}
+      {%- else %}<a href="{{ team_href(name, lg) }}">{{ team_name(name, lg) }}</a>{% endif %}
       {%- if g[side ~ '_has_ball'] %} <span class="ball" title="Has the ball">🏈</span>{% endif %}
     </div>
     <div class="muted small">{{ g[side ~ '_record'] or '' }}{% if side == 'home' and not g.neutral_site %}{{ ' · ' if g[side ~ '_record'] }}home{% endif %}</div>

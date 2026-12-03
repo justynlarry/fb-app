@@ -430,7 +430,7 @@ WITH current_week AS (
     WHERE league = %(league)s
       AND (league <> 'cfb' OR 'fbs' IN (home_classification, away_classification))
       AND (
-            (%(week)s::int IS NULL AND start_time > now() - (CASE WHEN league = 'nfl' THEN interval '12 hours' ELSE interval '24 hours' END))
+            (%(week)s::int IS NULL AND start_time > now() - (CASE WHEN league = 'cfb' THEN interval '24 hours' ELSE interval '12 hours' END))
          OR (season = %(season)s::int AND week = %(week)s::int AND season_type = %(season_type)s::text)
       )
     ORDER BY start_time
@@ -480,13 +480,13 @@ GROUP BY season, week, season_type
 ORDER BY first_kickoff
 """
 
-# "This week" on the scores page (same 24-hour / NFL 12-hour rule as SCORES_SQL), so the picker knows which week is current.
+# "This week" on the scores page (same rule as SCORES_SQL: 24 hours for college, 12 for the NFL and NBA), so the picker knows which week is current.
 SCORES_CURRENT_WEEK_SQL = """
 SELECT season, week, season_type
 FROM games
 WHERE league = %(league)s
   AND (league <> 'cfb' OR 'fbs' IN (home_classification, away_classification))
-  AND start_time > now() - CASE WHEN league = 'nfl' THEN interval '12 hours' ELSE interval '24 hours' END
+  AND start_time > now() - CASE WHEN league = 'cfb' THEN interval '24 hours' ELSE interval '12 hours' END
 ORDER BY start_time
 LIMIT 1
 """
@@ -2041,11 +2041,17 @@ def backtest_summary(group, include_2020, version=MODEL_VERSION):
 
 
 LEAGUES = ("cfb", "nfl")
+SCORE_LEAGUES = ("cfb", "nfl", "nba")      # the NBA has live scores only so far (no predictions or picks)
 
 
 def pick_league(league):
     """The league from the URL, or 'cfb' for anything we don't know."""
     return league if league in LEAGUES else "cfb"
+
+
+def pick_score_league(league):
+    """The scores page's league: like pick_league, but the NBA is allowed too."""
+    return league if league in SCORE_LEAGUES else "cfb"
 
 
 def score_games(league, season=None, week=None, season_type="regular", tz=LOCAL_TZ):
@@ -2309,8 +2315,8 @@ def clean_email(value):
 @app.get("/scores")
 def scores_page(request: Request, league: str = "cfb", season: int | None = None,
                 week: int | None = None, season_type: str = "regular"):
-    """The scores page for one league (?league=cfb or nfl), this week or a chosen one (&season=2026&week=11)."""
-    league = pick_league(league)
+    """The scores page for one league (?league=cfb, nfl or nba), this week or a chosen one (&season=2026&week=11)."""
+    league = pick_score_league(league)
     if season is None or week is None or season_type not in ("regular", "postseason"):
         season, week, season_type = None, None, "regular"      # anything incomplete: this week
     games = score_games(league, season, week, season_type, viewer_tz(request))
@@ -2329,7 +2335,7 @@ def scores_page(request: Request, league: str = "cfb", season: int | None = None
 @app.get("/scores/rows")
 def scores_rows(request: Request, league: str = "cfb"):
     """Just the table rows; HTMX swaps these in every 30 seconds."""
-    league = pick_league(league)
+    league = pick_score_league(league)
     games = score_games(league, tz=viewer_tz(request))
     add_my_bets(games, request.state.user["id"])
     return templates.TemplateResponse(

@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Thor">
+  <defs>
+    <clipPath id="c"><circle cx="64" cy="64" r="64"/></clipPath>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b3550"/><stop offset="1" stop-color="#46577a"/></linearGradient>
+  </defs>
+  <g clip-path="url(#c)">
+    <rect width="128" height="128" fill="url(#sky)"/>
+    <path d="M18 8 L10 30 L18 30 L12 48 L28 24 L20 24 L26 8 Z" fill="#9fd3ff" opacity="0.85"/>
+    <path d="M112 40 L106 54 L112 54 L108 66 L118 50 L112 50 L116 40 Z" fill="#9fd3ff" opacity="0.6"/>
+    <!-- shoulders: armour over dark tunic, fur trim -->
+    <path d="M2 128 C4 104 24 92 46 90 L82 90 C104 92 124 104 126 128 Z" fill="#2a2f3a"/>
+    <path d="M10 112 C14 98 28 92 44 92 L46 104 C32 104 20 110 14 122 Z" fill="#7b8698"/>
+    <path d="M118 112 C114 98 100 92 84 92 L82 104 C96 104 108 110 114 122 Z" fill="#7b8698"/>
+    <path d="M44 92 C50 100 78 100 84 92 L86 128 L42 128 Z" fill="#5c6678"/>
+    <path d="M50 104 L78 104 M50 114 L78 114" stroke="#465061" stroke-width="2.5"/>
+    <path d="M42 90 C50 96 78 96 86 90 C82 86 46 86 42 90 Z" fill="#c9b79a"/>
+    <!-- neck -->
+    <path d="M54 80 L54 92 C58 95 70 95 74 92 L74 80 Z" fill="#e3b088"/>
+    <!-- face: squarer jaw -->
+    <path d="M44 56 C44 36 50 26 64 26 C78 26 84 36 84 56 C84 70 80 80 72 84 C68 86 60 86 56 84 C48 80 44 70 44 56 Z" fill="#f1c39a"/>
+    <!-- short trimmed beard -->
+    <path d="M44 62 C45 74 50 84 58 88 C62 90 66 90 70 88 C78 84 83 74 84 62 C82 70 78 74 74 74 C70 72 58 72 54 74 C50 74 46 70 44 62 Z" fill="#d4a13e"/>
+    <path d="M57 78.6 C61 80.4 67 80.4 71 78.6" stroke="#7a4a22" stroke-width="1.4" fill="none" stroke-linecap="round"/>
+    <path d="M60 82 C62.5 83 65.5 83 68 82" stroke="#b07f34" stroke-width="1" fill="none" stroke-linecap="round"/>
+    <!-- hair: swept back on top, short sides -->
+    <path d="M42 54 C40 46 41 40 43 36 L46 50 Z M86 54 C88 46 87 40 85 36 L82 50 Z" fill="#b98a30"/>
+    <path d="M42 44 C40 28 50 18 64 18 C80 18 90 28 86 44 C84 38 80 34 76 32 C70 30 58 30 52 32 C48 34 44 38 42 44 Z" fill="#e6b54c"/>
+    <path d="M42 44 C42 38 46 34 52 33 C58 31 62 35 66 33 C72 31 80 32 86 44 C88 36 84 30 78 28 Z" fill="#e6b54c"/>
+    <path d="M52 33 C50 27 54 21 62 19 M62 33 C62 27 66 21 72 20 M72 32 C74 27 78 24 82 26" stroke="#c9952f" stroke-width="2" fill="none" stroke-linecap="round"/>
+    <!-- eyes, brows, nose -->
+    <ellipse cx="55" cy="56" rx="3.2" ry="2.6" fill="#fff"/><circle cx="55.5" cy="56" r="1.9" fill="#3f7fc4"/>
+    <ellipse cx="73" cy="56" rx="3.2" ry="2.6" fill="#fff"/><circle cx="72.5" cy="56" r="1.9" fill="#3f7fc4"/>
+    <path d="M48.5 50.5 C52 48.6 56.5 48.6 60.5 50.6 C56.5 50 52 50.2 48.5 51.6 Z M79.5 50.5 C76 48.6 71.5 48.6 67.5 50.6 C71.5 50 76 50.2 79.5 51.6 Z" fill="#a8792a" stroke="#a8792a" stroke-width="0.9" stroke-linejoin="round"/>
+    <path d="M64.5 55 C63.5 61 62 64.5 64.8 65.6 M61.5 66 C62.8 66.8 65.5 66.8 67 65.8" stroke="#c48a62" stroke-width="1.4" fill="none" stroke-linecap="round"/>
+        <!-- detail: ears, eyelids, highlights, cheek shading, beard texture, rivets -->
+    <path d="M44 54 C40 53 40 62 44.5 63" fill="#e9b58c" stroke="#d29f78" stroke-width="1"/>
+    <path d="M84 54 C88 53 88 62 83.5 63" fill="#e9b58c" stroke="#d29f78" stroke-width="1"/>
+    <path d="M51.5 54.6 C53.5 53.2 57 53.2 58.8 54.8 M69.2 54.8 C71 53.2 74.5 53.2 76.5 54.6" stroke="#6b4a2e" stroke-width="1.1" fill="none" stroke-linecap="round"/>
+    <circle cx="56.2" cy="55.3" r="0.7" fill="#fff"/><circle cx="73.2" cy="55.3" r="0.7" fill="#fff"/>
+    <path d="M47 64 C49 69 52 71 55 72 M81 64 C79 69 76 71 73 72" stroke="#dca783" stroke-width="1.2" fill="none" stroke-linecap="round" opacity="0.8"/>
+    <path d="M50 76 L51 80 M54 79 L55 83 M74 79 L73 83 M78 76 L77 80 M61 85 L61.5 88 M67 85 L66.5 88" stroke="#b4862f" stroke-width="0.9" stroke-linecap="round"/>
+    <circle cx="48" cy="104" r="1.3" fill="#3d4553"/><circle cx="80" cy="104" r="1.3" fill="#3d4553"/>
+    <circle cx="48" cy="114" r="1.3" fill="#3d4553"/><circle cx="80" cy="114" r="1.3" fill="#3d4553"/>
+    <path d="M14 112 C18 102 28 96 40 95" stroke="#a3adbb" stroke-width="1.4" fill="none"/>
+    <path d="M114 112 C110 102 100 96 88 95" stroke="#a3adbb" stroke-width="1.4" fill="none"/>
+    <!-- hammer: wrapped handle, runed head -->
+    <g transform="rotate(-25 104 100)">
+      <rect x="100" y="98" width="8" height="34" rx="2" fill="#5a3a22"/>
+      <path d="M100 104 L108 107 M100 110 L108 113 M100 116 L108 119 M100 122 L108 125" stroke="#3e2716" stroke-width="1.6"/>
+      <rect x="86" y="80" width="36" height="20" rx="3" fill="#8f99a8"/>
+      <rect x="86" y="80" width="36" height="5" rx="2" fill="#b4bcc8"/>
+      <path d="M100 86 L104 94 L108 86 M104 86 L104 94" stroke="#5c6678" stroke-width="1.8" fill="none"/>
+    </g>
+  </g>
+</svg>

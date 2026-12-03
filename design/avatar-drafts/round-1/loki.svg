@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Loki">
+  <defs><clipPath id="c"><circle cx="64" cy="64" r="64"/></clipPath></defs>
+  <g clip-path="url(#c)">
+    <rect width="128" height="128" fill="#3a1f3d"/>
+    <!-- little flames, his old fire link -->
+    <path d="M10 128 C8 112 18 106 16 94 C24 102 26 110 24 118 C28 112 30 106 30 100 C38 110 36 122 32 128 Z" fill="#f08a2c"/>
+    <path d="M118 128 C120 114 112 108 114 98 C106 106 104 114 106 120 C102 114 100 110 100 104 C92 114 94 122 98 128 Z" fill="#f08a2c"/>
+    <!-- tunic -->
+    <path d="M14 128 C18 102 38 92 64 92 C90 92 110 102 114 128 Z" fill="#7a2e5c"/>
+    <path d="M56 92 L64 106 L72 92 Z" fill="#5c2145"/>
+    <!-- hair -->
+    <path d="M40 58 C38 70 40 82 44 88 L46 60 Z M88 58 C90 70 88 82 84 88 L82 60 Z" fill="#1c1418"/>
+    <!-- face -->
+    <ellipse cx="64" cy="64" rx="21" ry="24" fill="#efc8a4"/>
+    <!-- goatee + sly grin -->
+    <path d="M60 84 C62 90 66 90 68 84 Z" fill="#1c1418"/>
+    <path d="M54 76 C60 80 68 80 76 72" stroke="#6a2a2a" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+    <path d="M76 72 L78 70" stroke="#6a2a2a" stroke-width="2.5" stroke-linecap="round"/>
+    <!-- eyes: one narrowed, one brow raised -->
+    <path d="M51 61 C54 59 58 59 60 61" stroke="#1d2430" stroke-width="3" fill="none" stroke-linecap="round"/>
+    <circle cx="74" cy="61" r="3" fill="#1d2430"/>
+    <path d="M49 54 L60 56" stroke="#1c1418" stroke-width="3" stroke-linecap="round"/>
+    <path d="M68 52 C72 47 77 47 80 50" stroke="#1c1418" stroke-width="3" fill="none" stroke-linecap="round"/>
+    <path d="M64 63 C62 69 62 71 65 72" stroke="#c99a76" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+    <!-- the toboggan: striped knit hat with a bobble -->
+    <path d="M40 50 C40 26 52 16 64 16 C76 16 88 26 88 50 Z" fill="#e8622c"/>
+    <path d="M42 36 C56 32 72 32 86 36 L87 42 C72 38 56 38 41 42 Z" fill="#f4e6c8"/>
+    <path d="M47 24 C58 21 70 21 81 24 L83 29 C70 26 58 26 45 29 Z" fill="#f4e6c8"/>
+    <rect x="37" y="46" width="54" height="10" rx="5" fill="#f4e6c8"/>
+    <path d="M44 48 L44 54 M52 48 L52 54 M60 48 L60 54 M68 48 L68 54 M76 48 L76 54 M84 48 L84 54" stroke="#d9c7a3" stroke-width="2"/>
+    <circle cx="64" cy="13" r="8" fill="#f4e6c8"/>
+  </g>
+</svg>

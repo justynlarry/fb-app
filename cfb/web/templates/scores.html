@@ -10,6 +10,10 @@
   {%- elif key[2] == 'postseason' -%}Bowls
   {%- else -%}Week {{ key[1] }}{%- endif -%}
 {%- endmacro -%}
+{#- NBA seasons are named by both years ("2026–27"; stored as the ending year, 2027) -#}
+{%- macro season_label(season, league) -%}
+  {%- if league == 'nba' and season -%}{{ season - 1 }}–{{ '%02d'|format(season % 100) }}{%- else -%}{{ season }}{%- endif -%}
+{%- endmacro -%}
 
 {% block content %}
 {%- set league = league | default('cfb') %}
@@ -18,11 +22,11 @@
 {%- set live = nav is none or nav.is_current %}
 <div class="page-head page-head-row">
   <div>
-    <h1>{{ 'NFL' if league == 'nfl' else 'FBS' }} Scores{% if nav and nav.shown[1] is not none %} <span class="week-title">· {{ week_label(nav.shown, league) }}, {{ nav.shown[0] }}</span>{% endif %}</h1>
+    <h1>{{ {'nfl': 'NFL', 'nba': 'NBA'}.get(league, 'FBS') }} Scores{% if nav and nav.shown[1] is not none %} <span class="week-title">· {{ week_label(nav.shown, league) }}, {{ season_label(nav.shown[0], league) }}</span>{% endif %}</h1>
     <p class="muted">{% if live %}Updates every 30 seconds{% else %}Final scores{% endif %} · times in {{ tz_label(request) }}</p>
   </div>
   <div class="head-actions">
-    {{ league_tabs('/scores', league) }}
+    {{ league_tabs('/scores', league, nba=true) }}
     {%- if nav and nav.weeks %}
     <nav class="week-nav" aria-label="Choose a week">
       {%- if nav.prev %}<a class="toggle" href="{{ week_href(nav.prev, league) }}" aria-label="Previous week">‹</a>
@@ -32,7 +36,7 @@
         <optgroup label="{{ season }}">
           {%- for w in season_weeks %}
           {%- set key = (w.season, w.week, w.season_type) %}
-          <option value="{{ week_href(key, league) }}" {{ 'selected' if key == nav.shown }}>{{ week_label(key, league) }}, {{ w.season }} · {{ w.first_kickoff.strftime('%b %-d') }}</option>
+          <option value="{{ week_href(key, league) }}" {{ 'selected' if key == nav.shown }}>{{ week_label(key, league) }}, {{ season_label(w.season, league) }} · {{ w.first_kickoff.strftime('%b %-d') }}</option>
           {%- endfor %}
         </optgroup>
         {%- endfor %}
@@ -60,7 +64,7 @@
       <tr>
         <th>Visitor</th>
         <th>Home</th>
-        <th>Kickoff</th>
+        <th>{{ 'Tip-off' if league == 'nba' else 'Kickoff' }}</th>
         <th class="num">Score</th>
         <th>Clock</th>
         <th>Ball</th>

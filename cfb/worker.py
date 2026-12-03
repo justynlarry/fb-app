@@ -347,6 +347,13 @@ def coach_watch_job():
             run.fail(f"{counts['failed']} teams failed")
 
 
+def nba_schedule_job():
+    """Load the next 7 days of NBA games from ESPN (the live poll only sees today's)."""
+    with job_run("nba_schedule") as run:
+        seen = espn.sync_upcoming("nba")
+        run.message = f"{seen} games in the next 7 days"
+
+
 def coordinator_watch_job():
     """Keep coordinators current from Wikipedia: add the season's rows, queue mid-season changes for an admin."""
     season = current_season()
@@ -368,6 +375,7 @@ JOB_FUNCTIONS = {
     "odds_snapshot": odds_snapshot,
     "coach_watch": coach_watch_job,
     "coordinator_watch": coordinator_watch_job,
+    "nba_schedule": nba_schedule_job,
 }
 
 

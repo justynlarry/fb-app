@@ -108,5 +108,5 @@
 </tr>
 {%- endif %}
 {%- else %}
-<tr><td colspan="{{ COLS }}" class="empty">No {{ 'NFL' if league == 'nfl' else 'FBS' }} games this week.</td></tr>
+<tr><td colspan="{{ COLS }}" class="empty">No {{ {'nfl': 'NFL', 'nba': 'NBA'}.get(league, 'FBS') }} games this week.</td></tr>
 {%- endfor %}

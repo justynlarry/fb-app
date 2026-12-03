@@ -29,6 +29,7 @@ JOBS = {
     "odds_snapshot": "Odds snapshot + picks",
     "coach_watch": "Head-coach detector (ESPN)",
     "coordinator_watch": "Coordinator detector (Wikipedia)",
+    "nba_schedule": "NBA schedule: the next 7 days from ESPN",
 }
 OPTIONAL_JOBS = {"daily_retry", "nfl_retry", "alert_digest"}   # may have no times; every other job needs at least one
 
@@ -42,6 +43,7 @@ DEFAULT_JOB_SCHEDULE = {
     "alert_digest": [{"days": "daily", "time": "07:45"}],       # after the 7:30 college retry
     "coach_watch": [{"days": "daily", "time": "04:30"}],
     "coordinator_watch": [{"days": "mon", "time": "04:45"}],
+    "nba_schedule": [{"days": "daily", "time": "04:15"}],
 }
 DEFAULT_ODDS_SCHEDULE = {
     "odds_snapshot": [

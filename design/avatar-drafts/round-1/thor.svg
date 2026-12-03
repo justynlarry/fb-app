@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Thor">
+  <defs><clipPath id="c"><circle cx="64" cy="64" r="64"/></clipPath></defs>
+  <g clip-path="url(#c)">
+    <rect width="128" height="128" fill="#3b3966"/>
+    <path d="M22 10 L12 34 L22 34 L14 54 L34 26 L24 26 L32 10 Z" fill="#ffd23f"/>
+    <!-- tunic -->
+    <path d="M8 128 C12 100 34 90 64 90 C94 90 116 100 120 128 Z" fill="#6e4b2f"/>
+    <path d="M40 98 C50 104 78 104 88 98" stroke="#8a6440" stroke-width="4" fill="none"/>
+    <!-- hair -->
+    <path d="M34 70 C26 46 36 18 64 16 C92 18 102 46 94 70 C92 58 88 50 84 46 L44 46 C40 50 36 58 34 70 Z" fill="#c4472a"/>
+    <!-- face -->
+    <ellipse cx="64" cy="60" rx="22" ry="24" fill="#f2c49b"/>
+    <path d="M44 44 C52 34 76 34 84 44 C76 40 52 40 44 44 Z" fill="#c4472a"/>
+    <!-- beard (two braids) -->
+    <path d="M42 62 C40 86 52 100 64 102 C76 100 88 86 86 62 C80 74 48 74 42 62 Z" fill="#c4472a"/>
+    <path d="M56 100 L54 116 L60 116 L62 101 Z M66 101 L68 116 L74 116 L72 100 Z" fill="#a83a21"/>
+    <rect x="53" y="108" width="8" height="3" rx="1" fill="#e0b44c"/>
+    <rect x="67" y="108" width="8" height="3" rx="1" fill="#e0b44c"/>
+    <!-- mouth -->
+    <path d="M56 78 C61 81 67 81 72 78" stroke="#7a2615" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+    <!-- eyes + brows -->
+    <circle cx="55" cy="58" r="3" fill="#1d2430"/>
+    <circle cx="73" cy="58" r="3" fill="#1d2430"/>
+    <path d="M48 51 L60 53 M80 51 L68 53" stroke="#9e3519" stroke-width="3.5" stroke-linecap="round"/>
+    <path d="M64 60 C62 66 62 69 64 70" stroke="#c9946a" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+    <!-- hammer: plain short handle, block head -->
+    <g transform="rotate(-20 104 98)">
+      <rect x="100" y="94" width="7" height="30" rx="2" fill="#6b4426"/>
+      <rect x="99" y="112" width="9" height="3" fill="#4a2d17"/>
+      <rect x="88" y="80" width="31" height="17" rx="2" fill="#8d97a6"/>
+      <rect x="88" y="80" width="31" height="4" rx="1" fill="#aab3bf"/>
+    </g>
+  </g>
+</svg>
