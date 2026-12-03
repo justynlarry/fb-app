@@ -2179,3 +2179,49 @@ in the 2027 NFL family (bar 2.24) are unchanged.
   it equals nfl-v3 except for starters already on IR.
 - **Backtest that cleared it:** docs/nfl-player-availability-2026-12-01.md A4 (spread MAE 10.2994 vs QB-only 10.3259,
   2018–25, walk-forward).
+
+---
+
+## 13. NBA: nba-v1 settings search and backtest (registered 2026-12-03 by the user, before any 2016+ run)
+
+nba-v1 = `cfb/nba_ratings.py` + `cfb/nba_model.py` as of commit 483fc77 (team box scores only: no player
+availability, by the user's choice "A" of 2026-12-03; availability is a later, separately registered nba-v2).
+Data: `nba_team_games` (NBA.com box scores), Kaggle closing lines (`lines` provider 'kaggle', evaluation only),
+TeamRankings moneylines (`nba_moneylines`, evaluation only). Market lines are never model inputs.
+**Already seen before this registration:** 2010-2015 one-step rating checks and the step 3 walk-forward vs the Kaggle
+close on 2010-2015 (provisional settings, slopes +0.07 to +0.38). Nothing from 2016 on has been run.
+
+### 13.1 Part A: settings search (2010-2015 only)
+- Grid, 72 settings: `half_life_days` 20 / 30 / 45 / 70 × `prior_days` 20 / 40 / 70 × `last_weight` 0.25 / 0.5 / 1.0 ×
+  `alpha` 1 / 10. Points model unchanged (`FEATURES`).
+- Each setting: walk-forward rows from 2008, each season 2010-2015 predicted by a model trained on earlier seasons.
+- **Choice: lowest pooled spread MAE vs actual results, 2010-2015** (no market line used). Ties at 3 decimals → longer
+  half-life, then smaller alpha, then larger last_weight, then longer prior_days. A winner on a grid edge is reported,
+  the grid is not widened. The chosen settings are frozen in `nba_ratings.SETTINGS`.
+
+### 13.2 Part B: one run on 2016-2026 with the frozen settings
+- **Judged games:** regular season 2016-2026 (seasons by ending year) except no-crowd games (Orlando bubble from
+  2020-07-30, all of 2020-21): 10 judged seasons (2016-2020 pre-bubble, 2022-2026). No-crowd games reported apart.
+- **Reported, not judged:** per season and pooled spread and total MAE (ours vs Kaggle close), calibration (slope of the
+  margin on our spread), miss by days into the season, back-to-back / rest coefficients, and **the injury gap
+  (hindsight, labelled so):** spread MAE and slope at the close split by whether either team was missing a player who
+  averaged 25+ minutes over his team's previous 10 games (from `player_boxscores.csv`: no row, or 0 minutes, in this
+  game while on the team's previous game). This sizes the availability effect for nba-v2; it decides nothing.
+- **Judged (3 tests, one-sided bar 2.13 SE; SE clustered by game day (US Eastern date), t(G − 1)):**
+
+| # | Measure | Pass |
+|---|---|---|
+| S-CLOSE | slope of (actual margin − close spread) on (our spread − close spread), Kaggle close | ≥ 2.13 SE **and** slope > 0 in ≥ 7 of the 10 judged seasons |
+| T-CLOSE | slope of (actual total − close total) on (our total − close total), Kaggle close | same |
+| S-MOVE | slope of (close spread − open spread) on (our spread − open spread) | ≥ 2.13 SE **and** > 0 in ≥ 7 of the judged seasons with an open (all 10) |
+
+- **S-MOVE's open:** the first `nba_moneylines` row with `kind = 'move'` and `seen_at < start_time` (TeamRankings, ~24-31 h
+  before tip), converted spread = −0.03148 × T × logit(no-vig home probability), where **T = the mean Kaggle closing
+  total of all games on the 30 days before the game's day** (never the game's own close). Games without an open or
+  with a home or away moneyline under |100| are left out (count reported). The ~0.8-pt conversion noise sits in both
+  the open and our gap; it biases the slope toward 0, never away from it.
+- **Fixed:** no reruns, no other settings, cut-offs, books or season splits; results recorded here pass or fail.
+- **After:** the replay is saved as `nba-v1` in `predictions` (`is_backtest = true`). **No real bets whatever the
+  result**; step 5 (live predictions) is paper only for the rest of 2026-27. A pass on S-CLOSE or S-MOVE makes 2027-28 the
+  pre-registered live test (rules written before October 2027); failing all three = nba-v1 is an accuracy model only and
+  nba-v2 (availability from the timed injury reports, 2019+) is the next step.

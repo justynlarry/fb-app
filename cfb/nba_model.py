@@ -80,13 +80,15 @@ def season_rows(season, settings, games):
     return pd.DataFrame(rows)
 
 
-def build_rows(settings=SETTINGS, first_season=FIRST_SEASON, last_season=2026):
-    """Walk-forward rows for every season (about 6 s a season)."""
-    games = add_rest(load_team_games(first_season - 1, last_season))
+def build_rows(settings=SETTINGS, first_season=FIRST_SEASON, last_season=2026, games=None, quiet=False):
+    """Walk-forward rows for every season (about 4 s a season).  `games` = add_rest(load_team_games(...)) to reuse."""
+    if games is None:
+        games = add_rest(load_team_games(first_season - 1, last_season))
     parts = []
     for season in range(first_season, last_season + 1):
         parts.append(season_rows(season, settings, games))
-        print(f"  rows {season}: {len(parts[-1])}", flush=True)
+        if not quiet:
+            print(f"  rows {season}: {len(parts[-1])}", flush=True)
     return pd.concat(parts, ignore_index=True)
 
 
@@ -127,6 +129,48 @@ def walk_forward(rows, seasons, features=FEATURES):
         model = train(rows[rows["season"] < season], features)
         parts.append(predict_games(model, rows[rows["season"] == season], features))
     return pd.concat(parts)
+
+
+# ------ ------ Settings search (model-tests.md section 13.1) ------ ------
+
+GRID = [
+    {"half_life_days": h, "prior_days": p, "last_weight": w, "alpha": a}
+    for h in (20, 30, 45, 70)
+    for p in (20, 40, 70)
+    for w in (0.25, 0.5, 1.0)
+    for a in (1, 10)
+]
+TUNE_SEASONS = range(2010, 2016)        # chosen on these only; 2016-2026 are for judging
+
+
+def spread_mae(games):
+    """Average miss of our spread against the actual margin (no market line involved)."""
+    actual = games["away_points"] - games["home_points"]
+    return float((actual - games["spread"]).abs().mean())
+
+
+def choose_settings():
+    """Every GRID setting, walk-forward on 2010-2015; lowest pooled spread miss wins.  Ties at 3 decimals: longer
+    half-life, then smaller alpha, then larger last_weight, then longer prior_days (as registered)."""
+    games = add_rest(load_team_games(FIRST_SEASON - 1, max(TUNE_SEASONS)))
+    results = []
+    for n, settings in enumerate(GRID, 1):
+        rows = build_rows(settings, FIRST_SEASON, max(TUNE_SEASONS), games=games, quiet=True)
+        mae = spread_mae(walk_forward(rows, TUNE_SEASONS))
+        key = (round(mae, 3), -settings["half_life_days"], settings["alpha"], -settings["last_weight"],
+               -settings["prior_days"])
+        results.append((key, mae, settings))
+        print(f"{n:2d}/{len(GRID)} {settings}: spread miss {mae:.4f}", flush=True)
+    results.sort(key=lambda r: r[0])
+    print("\nbest ten:")
+    for key, mae, settings in results[:10]:
+        print(f"  {mae:.4f} {settings}")
+    best = results[0][2]
+    edges = [k for k, values in (("half_life_days", (20, 70)), ("prior_days", (20, 70)),
+                                 ("last_weight", (0.25, 1.0)), ("alpha", (1, 10))) if best[k] in values]
+    print(f"\nchosen: {best} (spread miss {results[0][1]:.4f})"
+          + (f"; on the grid edge for {', '.join(edges)} (reported, grid not widened)" if edges else ""))
+    return best
 
 
 def kaggle_close(game_ids):
@@ -175,5 +219,7 @@ if __name__ == "__main__":
         model = train(rows[rows["season"] < max(seasons)])
         print(f"\npoints model trained through {max(seasons) - 1}, schedule coefficients (points):")
         print(coefficients(model)[SCHEDULE_FEATURES + ["exp_points", "exp_pace"]].round(2).to_string())
+    elif len(sys.argv) >= 2 and sys.argv[1] == "choose":
+        choose_settings()
     else:
-        sys.exit("usage: python -m cfb.nba_model check <first>-<last>")
+        sys.exit("usage: python -m cfb.nba_model check <first>-<last> | choose")
