@@ -2389,3 +2389,18 @@ window (2020-2026, timed injury reports) is not touched by anything here.
   SE) is between 0.7 and 1.3. Ties at 3 decimals → C before A before B, then larger K's. Reported: nba-v1's MAE on the
   same games, slope ± SE per setting, the best A and best B, and the same figures on all absences (not only fresh).
 - If no setting qualifies, nothing is chosen; report and stop.
+
+### 14.3 Result (run once 2026-12-03, `python -m cfb.nba_players compare`, log `research/nba/player-values-2026-12-03.log`)
+- Candidates 2010-2015: 3,979 fresh absences (2,861 games), 8,826 other recent absences, 13,186 placebo draws.
+- **Placebo precondition: passed** (largest |z| 2.12 ≤ 2.5), but every B setting's placebo slope sits near −2 SE
+  (−0.10 / −0.16 / −0.32): teams with a high on-off player do a little worse than nba-v1 even when he plays. Read the B
+  slopes against that: the absence effect is roughly the real slope minus the placebo slope.
+- **Chosen by the rule: B (on-off), K_B 8,000** — the only one of 23 settings with a slope in 0.7-1.3: slope +0.965 ±
+  0.261, MAE on fresh-absence games 9.247 vs nba-v1 9.259 (−0.012). K_B 8,000 is the grid's largest value (edge,
+  reported, grid not widened). All absences: 9.306 → 9.278, slope +1.14 ± 0.17.
+- Best A: K_A 1,000, slope +0.25 ± 0.06, MAE 9.581 (worse than nba-v1): our box values overstate absence costs about 4×.
+  Every C blend has slope 0.20-0.54 and is worse than nba-v1 or level (the A part carries the overstatement).
+- **Reading:** even knowing exactly who sat (hindsight), the best calibrated measure cuts the spread miss on those games
+  by only 0.012 points. Availability as measured here explains little of nba-v1's 0.3-0.5 pt gap to the close; with
+  timed injury reports (uncertain, earlier) the gain can only be smaller. Large on-off shrinkage (K 8,000 minutes ≈ 3
+  seasons of a starter) means most players' costs are small; stars' costs stay meaningful.
