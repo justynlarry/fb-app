@@ -2304,3 +2304,21 @@ If nba-v1 adds information, a stays clearly positive with B1 in.
 - No variants afterwards: no other benchmarks, weights, opens, conversions, seasons or gap sizes.
 
 **Count.** One judged run. NBA judged tests after this: four.
+
+**Amendment to S-MOVE-B (approved by the user 2026-12-03 before the real run; found by a synthetic check, nothing had run on real data).**
+A synthetic check of the code (truth T; ours = T + u, B1 = T + v, open = T + e, close = T, so nba-v1 knows nothing extra)
+gave **a = +0.123 ± 0.003** from the registered regression: B1 is itself a noisy measure of the market's view, so
+putting it in the regression removes only part of the shared open noise (errors in variables). The registration's line
+"e enters only through B1 − open, so a is free of it" is wrong; the registered test would pass on noise alone.
+- **Replacement estimator (proposed): instrumental variables.** move = k · (ours − open) + c, with (ours − open)
+  instrumented by **z = ours − B1** (z contains no open noise: B1 and nba-v1 never see the open). k = cov(move, z) /
+  cov(ours − open, z). Synthetic check: noise only → k −0.007 / −0.004 (open noise SD 1.2 / 2.5; the plain slope was
+  +0.140 / +0.403); market moving 15% toward nba-v1's extra information → k +0.148 / +0.162.
+- **Everything else as registered:** same games, open, close, B1 (and its code), replication first, bar k ≥ 2.13 SE
+  (day-clustered: the IV SE from day-cluster sums of z · residual), k > 0 in ≥ 7 of 10 seasons, same reported items
+  (the two-gap OLS a and b now reported only), same consequences, no variants.
+- **What k measures:** how much the line moves toward the part of our gap that B1 (the market's earlier closes) doesn't
+  share, which is the registered question.
+- **Note for NFL T-OPEN-B (already run, 2026-11-17):** it used the same two-gap regression, so its a = +0.087 has the same
+  weakness. There B1's own move slope (+0.103) was far below ours (+0.388) and b ≈ −0.02 (noise alone would make a ≈ b), so
+  its reading is probably right, but it is not proven by that test. Recorded here; nothing changes for the NFL now.

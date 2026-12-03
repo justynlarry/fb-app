@@ -400,6 +400,91 @@ def backtest(player_stream=None):
         print(f"  {name}: " + "  ".join(f"{s} {v:+.3f}" for s, v in signs.items()))
 
 
+# ------ ------ S-MOVE-B (model-tests.md section 13.5) ------ ------
+
+def cluster_ols(X, y, clusters):
+    """OLS of y on the columns of X plus an intercept, with cluster-robust (CR1) SEs.
+    Returns (coefficients, SEs, number of clusters); the intercept is last."""
+    X = np.column_stack([np.asarray(X, float), np.ones(len(y))])
+    y = np.asarray(y, float)
+    xtx_inv = np.linalg.inv(X.T @ X)
+    beta = xtx_inv @ X.T @ y
+    e = y - X @ beta
+    scores = pd.DataFrame(X * e[:, None]).groupby(np.asarray(clusters)).sum().to_numpy()
+    g, n, k = len(scores), len(y), X.shape[1]
+    meat = scores.T @ scores * g / (g - 1) * (n - 1) / (n - k)
+    cov = xtx_inv @ meat @ xtx_inv
+    return beta, np.sqrt(np.diag(cov)), g
+
+
+def cluster_iv(x, y, z, clusters):
+    """Just-identified IV slope of y on x with instrument z (both demeaned), cluster-robust (CR1) SE.
+    Returns (slope, se, number of clusters)."""
+    x, y, z = (np.asarray(v, float) for v in (x, y, z))
+    xc, yc, zc = x - x.mean(), y - y.mean(), z - z.mean()
+    k = np.sum(zc * yc) / np.sum(zc * xc)
+    r = yc - k * xc
+    scores = pd.Series(zc * r).groupby(np.asarray(clusters)).sum()
+    g, n = len(scores), len(x)
+    var = np.sum(scores ** 2) / np.sum(zc * xc) ** 2 * g / (g - 1) * (n - 1) / (n - 2)
+    return k, float(np.sqrt(var)), g
+
+
+def s_move_b():
+    """The registered S-MOVE-B run: S-MOVE's games, open and close, plus NBA B1 (cfb/nba_benchmark.py)."""
+    from scipy import stats
+    from cfb.nba_benchmark import b1_spreads
+
+    print(f"settings (frozen): {SETTINGS}")
+    rows = build_rows(SETTINGS, FIRST_SEASON, max(JUDGE_SEASONS), quiet=True)
+    games = walk_forward(rows, JUDGE_SEASONS).join(kaggle_close(rows["game_id"].unique()), how="left")
+    judge = games[~games["no_crowd"]]
+    opens, _ = open_spreads(judge)
+    j = judge.join(opens, how="inner")
+    j = j[j["close_spread"].notna() & j["open_spread"].notna()]
+
+    # Replication: S-MOVE must come out as recorded (+0.1491, n 11,979)
+    b, se, g = cluster_slope(j["spread"] - j["open_spread"], j["close_spread"] - j["open_spread"], j["day"])
+    print(f"replication: S-MOVE slope {b:+.4f} ± {se:.4f}, n {len(j)} (recorded +0.1491, n 11979)")
+
+    b1 = b1_spreads(list(JUDGE_SEASONS))
+    missing = int((~j.index.isin(b1.index)).sum())
+    j = j.join(b1, how="inner")
+    print(f"B1 computed for {len(j)} of the games ({missing} without B1)")
+
+    ours, bench = j["spread"] - j["open_spread"], j["b1_spread"] - j["open_spread"]
+    move = j["close_spread"] - j["open_spread"]
+    margin = j["away_points"] - j["home_points"]
+
+    # Judged (amendment to 13.5): move = k (ours - open) + c, (ours - open) instrumented by z = ours - B1
+    instrument = j["spread"] - j["b1_spread"]
+    k, kse, g = cluster_iv(ours, move, instrument, j["day"])
+    crit = stats.t.ppf(stats.norm.cdf(BAR), g - 1)
+    seasons = {}
+    for season, part in j.groupby("season"):
+        seasons[season] = cluster_iv(ours[part.index], move[part.index], instrument[part.index], part["day"])[0]
+    positive = sum(v > 0 for v in seasons.values())
+    ok = k / kse >= crit and positive >= 7
+    print(f"\n== judged (IV, instrument ours - B1) ==\nn {len(j)}, G {g}")
+    print(f"k = {k:+.4f} ± {kse:.4f} (z {k / kse:+.2f}, bar t(G-1) {crit:.3f}); "
+          f"positive in {positive} of {len(seasons)} seasons -> {'SUPPORTED' if ok else 'NOT SUPPORTED'}")
+    print("k by season: " + "  ".join(f"{s} {v:+.3f}" for s, v in seasons.items()))
+    print(f"first stage: corr(ours - open, ours - B1) {np.corrcoef(ours, instrument)[0, 1]:.3f}")
+
+    print("\n== reported ==")
+    beta, ses, _ = cluster_ols(np.column_stack([ours, bench]), move, j["day"])
+    print(f"two-gap OLS (the original 13.5 regression, reported only): a {beta[0]:+.4f} ± {ses[0]:.4f}, "
+          f"b {beta[1]:+.4f} ± {ses[1]:.4f}")
+    bb, bse, _ = cluster_slope(bench, move, j["day"])
+    print(f"B1's own S-MOVE slope: {bb:+.4f} ± {bse:.4f} (nba-v1's +0.1491)")
+    rb, rse, _ = cluster_ols(np.column_stack([ours, bench]), margin - j["open_spread"], j["day"])
+    print(f"result - open = a(ours - open) + b(B1 - open): a {rb[0]:+.4f} ± {rse[0]:.4f}, b {rb[1]:+.4f} ± {rse[1]:.4f}")
+    same = np.mean(np.sign(ours) == np.sign(bench))
+    print(f"same side of the open: {100 * same:.1f}%, gap correlation {np.corrcoef(ours, bench)[0, 1]:.3f}")
+    for name, col in (("nba-v1", "spread"), ("B1", "b1_spread"), ("open", "open_spread"), ("close", "close_spread")):
+        print(f"  spread MAE {name:6s} {np.mean(np.abs(margin - j[col])):.3f}")
+
+
 def coefficients(model, features=FEATURES):
     """The fitted points-model coefficients, largest first."""
     coefs = pd.Series(model.coef_, index=features)
@@ -417,9 +502,11 @@ if __name__ == "__main__":
         print(coefficients(model)[SCHEDULE_FEATURES + ["exp_points", "exp_pace"]].round(2).to_string())
     elif len(sys.argv) >= 2 and sys.argv[1] == "choose":
         choose_settings()
+    elif len(sys.argv) >= 2 and sys.argv[1] == "s-move-b":
+        s_move_b()
     elif len(sys.argv) >= 2 and sys.argv[1] == "backtest":
         # player_boxscores.csv on stdin for the injury-gap item:
         #   python3 scripts/zip-member.py reference/nba_kaggle_csv.zip player_boxscores.csv | ... backtest -
         backtest(sys.stdin if sys.argv[-1] == "-" else None)
     else:
-        sys.exit("usage: python -m cfb.nba_model check <first>-<last> | choose | backtest [-]")
+        sys.exit("usage: python -m cfb.nba_model check <first>-<last> | choose | backtest [-] | s-move-b")
