@@ -409,6 +409,12 @@ Store times in UTC; display in the user's local time zone (`TZ` in `.env`).
    size)` in `_macros.html`; shown in the header, home greeting, My bets (title + sharing links) and Results "Bets
    placed". Only the 13 keys are accepted (the key becomes an image path). Bump the SVGs' `?v=` when they change.
    **Found the same day:** college Results took 8.2 s (3.0 s after 034): `pick_results` cost growing again, not avatars.
+   **Fixed by `058_results_speed.sql` (user typed the header + indexes, Claude added the view edits and applied it at the
+   user's request, rule unchanged):** indexes `games (home_id|away_id, season, start_time)` for the previous-kickoff
+   lookup (pick_results 0.35 → 0.025 s, rows identical); `pick_results_bettable` best_spread / best_total read the side
+   from `lines` instead of re-joining the picks (planner guessed 1 row → every pick × every line), tie between books
+   with equal number and price → first book alphabetically (`l.book`; was arbitrary: 117 + 43 book labels changed, no
+   number / grade / unit). College Results 8.2 → 0.7 s, NFL 2.8 → 0.23 s.
 
 ## Model
 
@@ -1185,7 +1191,7 @@ Store times in UTC; display in the user's local time zone (`TZ` in `.env`).
   call. `/info` itself costs a call.
 - **Results page speed (2026-11-22):** `031_games_week_index.sql` (Claude typed and applied it at the user's request,
   rule unchanged): index `games (league, season, week, season_type, start_time)` for the "week's first kickoff" lookup
-  in `pick_results`; Results queries 9.1 s → 1.9 s. Indexes on (home_id/away_id, start_time) were tried and were slower.
+  in `pick_results`; Results queries 9.1 s → 1.9 s. Indexes on (home_id/away_id, start_time) were tried and were slower (with `season` and after 034 they help: 058).
   Remaining cost if needed: `pick_results_bettable` computes every model version before filtering (~0.8 s), and the
   page reads `pick_results` 6 times.
   **2026-11-23: back to 22 s** (CPU-bound; RAM fine, DB 107 MB): Postgres folded `bet_time` into the join, running the
