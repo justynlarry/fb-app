@@ -4,7 +4,7 @@
     nba = also show an NBA tab (only Scores has NBA data so far). -#}
 {%- macro league_tabs(path, league, extra='', nba=false, cbb=false) -%}
   {#- cbb = men's college basketball (Scores only so far) -#}
-  {%- set tabs = [('cfb', 'College'), ('nfl', 'NFL')] + ([('nba', 'NBA')] if nba else []) + ([('cbb', 'NCAAB')] if cbb else []) %}
+  {%- set tabs = [('cfb', 'CFB'), ('nfl', 'NFL')] + ([('nba', 'NBA')] if nba else []) + ([('cbb', 'NCAAB')] if cbb else []) %}
   <nav class="league-tabs" aria-label="League">
     {%- for key, label in tabs %}
     <a href="{{ path }}?league={{ key }}{{ extra }}" class="{{ 'active' if league == key }}" {{ 'aria-current="page"' if league == key }}>{{ label }}</a>

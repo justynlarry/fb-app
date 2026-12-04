@@ -24,7 +24,7 @@
   <div>
     <h1>{{ team_name(g.away, lg) }} <span class="week-title">at</span> {{ team_name(g.home, lg) }}</h1>
     <p class="muted">
-      {{ {'nfl': 'NFL', 'nba': 'NBA', 'cbb': 'NCAAB'}.get(lg, 'College') }} ·
+      {{ {'nfl': 'NFL', 'nba': 'NBA', 'cbb': 'NCAAB'}.get(lg, 'CFB') }} ·
       {%- if g.season_type == 'postseason' %} {{ g.notes or 'Postseason' }}{% else %} Week {{ g.week }}{% endif %}, {% if lg in ('nba', 'cbb') %}{{ g.season - 1 }}–{{ '%02d'|format(g.season % 100) }}{% else %}{{ g.season }}{% endif %}
       {%- if g.neutral_site %} · neutral site{% endif %}
       · times in {{ tz_label(request) }}
