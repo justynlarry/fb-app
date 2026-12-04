@@ -61,6 +61,17 @@ def scoreboard_venues(week=None, season_type=None):
     return games
 
 
+def geocode(params):
+    """First (latitude, longitude) the geocoder finds for these search params, or None."""
+    resp = httpx.get(GEOCODE_URL, params=params, timeout=20)
+    resp.raise_for_status()
+    results = resp.json().get("results", [])
+    if not results:
+        return None
+    return results[0]["latitude"], results[0]["longitude"]
+
+
+
 def locate(venue_espn_id, city):
     """(latitude, longitude) of an NFL stadium, or None if it can't be found.
 
@@ -72,18 +83,14 @@ def locate(venue_espn_id, city):
     zip_code = resp.json().get("address", {}).get("zipCode")
 
     if zip_code:
-        params = {"name": zip_code[:5], "count": 1, "countryCode": "US"}
-    elif city:
-        params = {"name": city, "count": 1}
-    else:
-        return None
-
-    resp = httpx.get(GEOCODE_URL, params=params, timeout=20)
-    resp.raise_for_status()
-    results = resp.json().get("results", [])
-    if not results:
-        return None
-    return results[0]["latitude"], results[0]["longitude"]
+        found = geocode({"name": zip_code[:5], "count": 1, "countryCode": "US"})
+        if found is None and city:
+            # The geocoder doesn't know every ZIP (Foxborough's 02035): try the town's name in the US
+            found = geocode({"name": city, "count": 1, "countryCode": "US"})
+        return found
+    if city:
+        return geocode({"name": city, "count": 1})
+    return None
 
 
 VENUE_SQL = """
