@@ -37,6 +37,8 @@ claude-resume.txt
 reference/*.csv
 reference/*.zip
 reference/clean/
+# SBRO college basketball files (user's copy, personal use only: never commit or republish)
+reference/ncaam/
 
 # --- Third-party papers (copyrighted; personal copies only) ---
 docs/*.pdf

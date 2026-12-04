@@ -452,8 +452,24 @@ Store times in UTC; display in the user's local time zone (`TZ` in `.env`).
    predicted, not trained on). `python -m cfb.cbb_model check 2010-2015` (~95 s, no lines): spread miss 8.61–8.76 per
    season (8.652 pooled, n 32,609), raw ratings-only 8.66–8.79; calibration 0.96–1.01; total miss 13.2–13.8 with a
    season bias of −1.2 to +1.8 (scoring trend); first 3 weeks 9.0–9.7 vs later 8.4–8.6. Provisional settings.
-   Next: step 4 = register the settings grid (2010–15) and the judged run (2016–26) vs closing lines: needs phase 4's
-   lines first (SBRO 2008–22 user's copy into `reference/`, CBBD `/lines` ~2–3 calls/season). Then phase 3 (live pages).
+   **Phase 4 lines, CBBD part (same day, Claude keyed it at the user's request; user approved the calls):** `cfbd.get(...,
+   source='cbbd')` = CollegeBasketballData (same key, **same monthly quota**, raw stored as source 'cbbd'). **18 calls**
+   (12 approved, then 6 more: every Jan–Apr call hit CBBD's 3,000-game cap at late Feb / early Mar; lesson: test the
+   biggest range first) = 2020-21 to 2025-26, three date ranges per season. `cfb/cbb_lines.py cbbd` (0 calls, ~40 s)
+   → `lines` provider `cbbd-<book>`: matched by start time ±30 h + final score, names break ties, 5 home/away flips;
+   31,737 of 32,760 games; skipped 1,007 cancelled 0–0 (COVID), 16 other. Books: consensus / teamrankings (2021–23),
+   numberfire (2021), espn-bet (2023–26), bovada / draftkings (2026, with openers; espn-bet 2025 has a third). Market
+   spread MAE 8.7–9.2, total 12.7–13.6, result − line within ±0.5. **`cbbd-consensus` has the wrong sign on
+   1.3–2.3% of games** (2021–22; SBRO and TeamRankings agree with each other, misses 8.7 vs 16.5): don't use it.
+   **SBRO (same day):** user's CSVs 2007-08 to 2021-22 in `reference/ncaam/` (git-ignored; SBRO terms: personal use,
+   never republish). `for f in reference/ncaam/*.csv; do docker compose exec -T worker python -m cfb.cbb_lines sbro <
+   "$f"; done` → provider `sbro` (close in spread / over_under, untimed open in *_open, moneylines): date ±1 + score, and
+   both SBRO names must agree with the team each maps to (`sbro_team_map`, learned from the file's unambiguous games;
+   date + score alone matched wrong games). **62,202 games** (3,391–5,585 / season, 99%+ of pairs); totals missing for
+   25–29% of 2013 / 2015 games (file NL). Close: result − line within ±0.5, spread MAE 8.2–9.1 (open 0.05–0.14 worse),
+   total 13.0–13.7; vs CBBD TeamRankings 0.28–0.32 apart. File flaws handled: title line (2021-22), date typos, blank V/H,
+   nbsp, total '1414'. Next: step 4 = register the settings grid (2010–15) and the judged run (2016–26) vs the SBRO /
+   CBBD close. Then phase 3 (live pages).
 
 ## Model
 
