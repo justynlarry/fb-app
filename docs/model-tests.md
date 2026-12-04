@@ -2495,3 +2495,15 @@ of ours from 2016 on has been run.**
   noise alone: decides nothing).
 - **Consequence (as registered):** no real bets; phase 3 = paper only for 2026-27. T-CLOSE passed → a 2027-28 live
   totals test at a timed line, registered before November 2027. S-CLOSE: held pending the follow-up.
+
+### 15.5 S-CLOSE-B: spreads vs the close on corrected lines (registered 2026-12-04, approved by the user before it ran)
+- **Not blind:** the §15.4 outlier diagnostics (+0.078 to +0.131 depending on the cut) were seen before this was written;
+  hence the stricter bar.
+- Predictions: the saved `cbb-v1` backtest rows (unchanged; no model rerun). Judged games: as §15.2 (both D-I, 10 seasons,
+  2021 apart). Close: §15.2's order, on lines as of commit 7b7657f (SBRO minus-signed spreads fixed).
+- **Line-quality rule (fixed before running):** leave out a game when any other provider in `lines` for that game (except
+  `cbbd-consensus`) has a spread more than 6 points from the close. Games with no second book are kept. Count reported.
+- **Pass:** slope of (actual margin − close) on (our spread − close) ≥ **2.24** day-clustered SE (t(G − 1)) **and** > 0 in
+  ≥ 7 of the 10 judged seasons. Same noise check as §15.2 first (≤ 5% of 200 draws).
+- One run; result recorded pass or fail. A pass → spreads join the 2027-28 live test with totals; a fail → cbb-v1 spreads
+  are an accuracy number only.

@@ -17,6 +17,7 @@ but not trained on.
     python -m cfb.cbb_model check 2010-2015     walk-forward on the settings seasons, no lines (step 3)
     python -m cfb.cbb_model choose              settings grid on 2010-2015 (model-tests.md section 15.1)
     python -m cfb.cbb_model backtest            Part B, ONCE, after SETTINGS are frozen (section 15.2)
+    python -m cfb.cbb_model s-close-b           S-CLOSE-B, ONCE (section 15.5)
 
 Settings frozen 2026-12-04 (cbb_ratings.SETTINGS, model-tests.md section 15.3).
 """
@@ -420,6 +421,65 @@ def backtest(save=True):
     return games
 
 
+QUALITY_GAP = 6.0                       # S-CLOSE-B: another book this far from the close -> game left out
+S_CLOSE_B_BAR = 2.24
+
+
+def s_close_b():
+    """model-tests.md section 15.5, run once: S-CLOSE on the saved cbb-v1 backtest rows, corrected lines, games whose
+    close disagrees with another book by more than QUALITY_GAP left out."""
+    from scipy import stats
+    with connect() as conn:
+        found = conn.execute(
+            """
+            SELECT p.game_id, g.season, (g.start_time AT TIME ZONE 'America/New_York')::date AS game_day,
+                   p.spread::float8, (g.away_points - g.home_points)::float8
+            FROM predictions p JOIN games g ON g.id = p.game_id
+            WHERE p.model_version = %s AND p.is_backtest AND g.league = 'cbb' AND g.season = ANY(%s)
+              AND g.home_classification = 'd1' AND g.away_classification = 'd1'
+            """, (MODEL_VERSION, JUDGED_SEASONS)).fetchall()
+        others = conn.execute(
+            """
+            SELECT game_id, provider, spread::float8 FROM lines
+            WHERE provider <> 'cbbd-consensus' AND spread IS NOT NULL AND game_id = ANY(%s)
+            """, ([r[0] for r in found],)).fetchall()
+    g = pd.DataFrame(found, columns=["game_id", "season", "day", "spread", "margin"]).set_index("game_id")
+    g = g.join(closes(g.index)).dropna(subset=["close_spread"])
+    o = pd.DataFrame(others, columns=["game_id", "provider", "other"])
+    o = o.join(g[["close_spread", "spread_book"]], on="game_id", how="inner")
+    o = o[o["provider"] != o["spread_book"]]
+    bad = set(o.loc[(o["other"] - o["close_spread"]).abs() > QUALITY_GAP, "game_id"])
+    print(f"judged games with a close: {len(g)}; left out by the line-quality rule: {len(bad & set(g.index))}")
+    g = g[~g.index.isin(bad)]
+
+    sd = float((g["margin"] - g["spread"]).std())
+    rng = np.random.default_rng(20261204)
+    passes = 0
+    for _ in range(NOISE_DRAWS):
+        fake = g.assign(fake=g["close_spread"] + rng.normal(0, sd, len(g)))
+        b, se, n_days = cluster_slope(fake["fake"] - fake["close_spread"], fake["margin"] - fake["close_spread"], fake["day"])
+        pos = sum(cluster_slope(s["fake"] - s["close_spread"], s["margin"] - s["close_spread"], s["day"])[0] > 0
+                  for _, s in fake.groupby("season"))
+        passes += b / se >= stats.t.ppf(1 - 0.0125, n_days - 1) and pos >= 7
+    print(f"noise check: passed {passes} of {NOISE_DRAWS} ({100 * passes / NOISE_DRAWS:.1f}%)")
+    if passes / NOISE_DRAWS > 0.05:
+        print("NOISE CHECK FAILED: back to the user before reading the result.")
+        return
+
+    b, se, n_days = cluster_slope(g["spread"] - g["close_spread"], g["margin"] - g["close_spread"], g["day"])
+    bar = max(S_CLOSE_B_BAR, float(stats.t.ppf(1 - 0.0125, n_days - 1)))
+    per = {s: cluster_slope(x["spread"] - x["close_spread"], x["margin"] - x["close_spread"], x["day"])[:2]
+           for s, x in g.groupby("season")}
+    pos = sum(v[0] > 0 for v in per.values())
+    ok = b / se >= bar and pos >= 7
+    print(f"S-CLOSE-B: slope {b:+.4f} +- {se:.4f} (n {len(g)}, {n_days} game days), z {b / se:+.2f} vs bar {bar:.3f}; "
+          f"positive in {pos} of {len(per)} seasons -> {'PASS' if ok else 'FAIL'}")
+    print("    by season: " + ", ".join(f"{s} {v[0]:+.3f}+-{v[1]:.3f}" for s, v in per.items()))
+    miss, close_miss = (g["margin"] - g["spread"]).abs().mean(), (g["margin"] - g["close_spread"]).abs().mean()
+    w, l, pct, sep = ats(g, "spread", "close_spread", "margin", 3)
+    print(f"reported: spread miss {miss:.3f} vs close {close_miss:.3f}; ATS 3+ {w}-{l} ({100 * pct:.1f}% +- {196 * sep:.1f})")
+
+
 def save_predictions(games, is_backtest, version=MODEL_VERSION):
     """One row per game in predictions (shared with the other leagues).  A backtest never overwrites a live row."""
     with connect() as conn:
@@ -487,8 +547,10 @@ if __name__ == "__main__":
         choose_settings()
     elif len(sys.argv) == 2 and sys.argv[1] == "backtest":
         backtest()
+    elif len(sys.argv) == 2 and sys.argv[1] == "s-close-b":
+        s_close_b()
     elif len(sys.argv) >= 3 and sys.argv[1] == "check":
         first, _, last = sys.argv[2].partition("-")
         check(list(range(int(first), int(last or first) + 1)))
     else:
-        sys.exit("usage: python -m cfb.cbb_model check <first>-<last> | choose | backtest")
+        sys.exit("usage: python -m cfb.cbb_model check <first>-<last> | choose | backtest | s-close-b")
