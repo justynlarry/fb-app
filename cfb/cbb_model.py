@@ -15,6 +15,7 @@ are predicted but are noisy blowouts that rarely have a line, and 2020-21 (few o
 but not trained on.
 
     python -m cfb.cbb_model check 2010-2015     walk-forward on the settings seasons, no lines (step 3)
+    python -m cfb.cbb_model choose              settings grid on 2010-2015 (model-tests.md section 15.1)
 
 Settings are PROVISIONAL (cbb_ratings.SETTINGS); step 4 chooses them on early seasons only, registered first.
 """
@@ -162,6 +163,59 @@ def walk_forward(rows, seasons, features=FEATURES):
     return pd.concat(parts)
 
 
+# ------ ------ Settings search (model-tests.md section 15.1) ------ ------
+
+GRID = [
+    {"half_life_days": h, "prior_days": p, "last_weight": w, "alpha": a}
+    for h in (30, 45, 60, 90)
+    for p in (20, 40, 70)
+    for w in (0.25, 0.5, 1.0)
+    for a in (2, 10)
+]
+GRID_EDGES = {"half_life_days": (30, 90), "prior_days": (20, 70), "last_weight": (0.25, 1.0), "alpha": (2, 10)}
+TUNE_SEASONS = range(2010, 2016)        # chosen on these only; 2016-2026 are for judging
+WORKERS = 6                             # settings run side by side (devGray has 8 cores)
+
+_grid_games = None                      # the team-games, loaded once and shared with the worker processes by fork
+
+
+def spread_mae(games):
+    """Average miss of our spread against the actual margin, Division I vs Division I games (no market line)."""
+    g = games[games["both_d1"]]
+    return float(((g["away_points"] - g["home_points"]) - g["spread"]).abs().mean())
+
+
+def grid_point(settings):
+    """Pooled 2010-2015 walk-forward spread miss for one setting."""
+    rows = build_rows(settings, FIRST_SEASON, max(TUNE_SEASONS), games=_grid_games, quiet=True)
+    return settings, spread_mae(walk_forward(rows, TUNE_SEASONS))
+
+
+def choose_settings():
+    """Every GRID setting, walk-forward on 2010-2015; lowest pooled spread miss wins.  Ties at 3 decimals: longer
+    half-life, then larger alpha, then smaller last_weight, then longer prior_days (as registered)."""
+    global _grid_games
+    import multiprocessing
+    _grid_games = load_games(FIRST_SEASON - 1, max(TUNE_SEASONS))
+    results = []
+    with multiprocessing.get_context("fork").Pool(WORKERS) as pool:
+        for n, (settings, mae) in enumerate(pool.imap_unordered(grid_point, GRID), 1):
+            key = (round(mae, 3), -settings["half_life_days"], -settings["alpha"], settings["last_weight"],
+                   -settings["prior_days"])
+            results.append((key, mae, settings))
+            print(f"{n:2d}/{len(GRID)} {settings}: spread miss {mae:.4f}", flush=True)
+    results.sort(key=lambda r: r[0])
+    print("\nbest ten:")
+    for key, mae, settings in results[:10]:
+        print(f"  {mae:.4f} {settings}")
+    print(f"worst: {results[-1][1]:.4f} {results[-1][2]}")
+    best = results[0][2]
+    edges = [k for k, values in GRID_EDGES.items() if best[k] in values]
+    print(f"\nchosen: {best} (spread miss {results[0][1]:.4f})"
+          + (f"; on the grid edge for {', '.join(edges)} (reported, grid not widened)" if edges else ""))
+    return best
+
+
 # ------ ------ Step 3 check: no market lines, settings seasons only ------ ------
 
 def report(games):
@@ -200,8 +254,10 @@ def check(seasons, settings=SETTINGS):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) >= 3 and sys.argv[1] == "check":
+    if len(sys.argv) == 2 and sys.argv[1] == "choose":
+        choose_settings()
+    elif len(sys.argv) >= 3 and sys.argv[1] == "check":
         first, _, last = sys.argv[2].partition("-")
         check(list(range(int(first), int(last or first) + 1)))
     else:
-        sys.exit("usage: python -m cfb.cbb_model check <first>-<last>")
+        sys.exit("usage: python -m cfb.cbb_model check <first>-<last> | choose")
