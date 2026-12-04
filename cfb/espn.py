@@ -58,7 +58,7 @@ CBB_WEEK1_MONDAY = {2027: date(2026, 11, 2)}
 # Recheck each November: conferences change members and names over the summer.
 CBB_CONFERENCES = {
     1: "America East", 2: "ACC", 3: "A-10", 4: "Big East", 5: "Big Sky", 6: "Big South", 7: "Big Ten",
-    8: "Big 12", 9: "Big West", 10: "CAA", 11: "CUSA", 12: "Ivy", 13: "Metro", 14: "MAC", 16: "MEAC",
+    8: "Big 12", 9: "Big West", 10: "CAA", 11: "CUSA", 12: "Ivy", 13: "MAAC", 14: "MAC", 16: "MEAC",
     18: "MVC", 19: "NEC", 20: "OVC", 21: "Pac-12", 22: "Patriot", 23: "SEC", 24: "SoCon", 25: "Southland",
     26: "SWAC", 27: "Sun Belt", 29: "WCC", 30: "UAC", 44: "Mountain West", 45: "Horizon",
     46: "Atlantic Sun", 49: "Summit", 62: "American",
@@ -331,9 +331,10 @@ def sync_schedule(league, games):
             if home["espn_id"] < 0 or away["espn_id"] < 0:
                 continue
 
-            team_ids = {}
+            team_ids, classes = {}, {}
             for side, t in (("home", home), ("away", away)):
                 team_ids[side] = save_team(conn, league, t)
+                classes[side] = team_fields(league, t)[2]     # college basketball: 'd1' that season, else None
 
             # Final scores go in games only once ESPN says the game is over (not postponed);
             # live scores stay in live_scores.
@@ -342,8 +343,8 @@ def sync_schedule(league, games):
                 """
                 INSERT INTO games (league, espn_id, season, week, season_type, start_time,
                                    start_time_tbd, neutral_site, home_id, away_id,
-                                   home_points, away_points, completed)
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                                   home_points, away_points, completed, home_classification, away_classification)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                 ON CONFLICT (league, espn_id) DO UPDATE SET
                     season         = EXCLUDED.season,
                     week           = EXCLUDED.week,
@@ -355,11 +356,14 @@ def sync_schedule(league, games):
                     away_id        = EXCLUDED.away_id,
                     home_points    = EXCLUDED.home_points,
                     away_points    = EXCLUDED.away_points,
-                    completed      = EXCLUDED.completed
+                    completed      = EXCLUDED.completed,
+                    home_classification = EXCLUDED.home_classification,
+                    away_classification = EXCLUDED.away_classification
                 """,
                 (league, g["espn_id"], g["season"], week, g["season_type"], g["start_time"],
                  not g["time_valid"], g["neutral_site"], team_ids["home"], team_ids["away"],
-                 g["home_score"] if done else None, g["away_score"] if done else None, done),
+                 g["home_score"] if done else None, g["away_score"] if done else None, done,
+                 classes["home"], classes["away"]),
             )
 
 

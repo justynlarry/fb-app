@@ -429,7 +429,24 @@ Store times in UTC; display in the user's local time zone (`TZ` in `.env`).
    `cbb_scores.html`, `static/cbb-filter.js` Top 25 / conference, stacks with My teams), NCAAB tab on Scores
    (`league_tabs(cbb=true)`), rows without Ball / Timeouts; home "Live now" shows cbb only for ranked or starred teams;
    `MODEL_VERSIONS.get()` (no cbb model) on game / team pages; header Scores link opens the first league with a live game.
-   Phases 2–4 (history + model, pages, lines: SBRO 2008–22 user's copy, CBBD `/lines`, ESPN log) not started.
+   Conference id 13 = MAAC (ESPN calls it "Metro"; fixed same day). Live games carry `home_/away_classification` 'd1'.
+   **Phase 2 step 1, history (same day, Claude keyed it at the user's request, rule unchanged):** `060_cbb_team_games.sql`
+   (team box per team-game: shooting, rebounds, turnovers, fouls, minutes = 40 + 5 per OT; source sportsdataverse / espn)
+   and `cfb/cbb_history.py load 2008-2026` (sportsdataverse schedule + team box files, 0 CFBD calls; ~13 s/season):
+   **111,175 games, 221,712 box rows** (99%+ of games), regular season incl. conference tournaments + postseason,
+   `games.notes` = ESPN event name, per-game 'd1' classification from that season's conference (lower-division
+   opponents 5–9% of games), new teams added under ESPN location, never renamed (1,371 cbb teams). Skipped: 2 empty boxes.
+   ~0.06% of rows have points ≠ 2·FGM + 3PM + FTM (kept: points match the final). Checks: ~67 poss/40 min (69.5 from
+   2015-16, 30-second shot clock), 101 → 108 pts/100 poss by 2026, OT 5–6%. **2020 has no postseason; 2021 (Nov 25 start,
+   ~4,300 games, few crowds, smaller home edge) = flag it in the backtest like football's 2020.**
+   **Step 2, ratings (same day, Claude keyed it at the user's request):** `cfb/cbb_ratings.py` = nba_ratings' method
+   (ridge off/def per metric before each Eastern game day, recency in days, last season faded) with a sparse design
+   matrix (~360 teams), lower-division sides pooled into one pseudo-team `NON_D1` (-1) per fit, possessions with 0.475·FTA,
+   pace per 40 min, neutral sites home = 0. `SETTINGS` PROVISIONAL (half-life 60 d, prior 40 d, last weight 0.25,
+   alpha 5): chosen in step 4 on early seasons only. `python -m cfb.cbb_ratings check 2010-2015` (~20 s/season): ratings
+   beat season-to-date averages on all 7 metrics, every season; home ortg edge +3.3 to +3.5. **2016+ not looked at.**
+   Next: step 3 points model (`cfb/cbb_model.py`, like nba_model), step 4 registration (needs lines: phase 4),
+   then phases 3 (live pages) and 4 (lines: SBRO 2008–22 user's copy, CBBD `/lines`, ESPN log).
 
 ## Model
 
