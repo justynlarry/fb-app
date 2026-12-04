@@ -2507,3 +2507,13 @@ of ours from 2016 on has been run.**
   ≥ 7 of the 10 judged seasons. Same noise check as §15.2 first (≤ 5% of 200 draws).
 - One run; result recorded pass or fail. A pass → spreads join the 2027-28 live test with totals; a fail → cbb-v1 spreads
   are an accuracy number only.
+
+### 15.6 S-CLOSE-B result (run once 2026-12-04, `python -m cfb.cbb_model s-close-b`, commit bd6e78d, log `research/cbb/s-close-b-2026-12-04.log`): **PASS**
+- 88 games left out by the line-quality rule (of 50,524). Noise check 0.5% of draws.
+- **Slope +0.088 ± 0.020 (n 50,436, 1,427 game days), z +4.29 vs bar 2.244; positive in 9 of 10 seasons** (2016 −0.02;
+  2017-2026 +0.01 to +0.17; 2020 +0.56 → +0.01 with the corrected lines).
+- **Size:** our spread carries a little information the close lacks: about 9% of our disagreement with the close shows
+  up in results. Too small to bet at the close: ATS 3+ 6,943-6,445 (51.9% ± 0.8) vs break-even ~52.4%. Spread miss 9.024
+  vs close 8.744.
+- **Consequence:** spreads join totals in the 2027-28 live test, at a timed earlier line (where the gap to the market is
+  larger), registered before November 2027. No real bets; 2026-27 = paper only.

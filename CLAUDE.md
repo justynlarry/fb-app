@@ -474,7 +474,8 @@ Store times in UTC; display in the user's local time zone (`TZ` in `.env`).
    not widened). Part B (`cbb_model backtest`, saved as `cbb-v1` backtest rows, 64,870 games): **T-CLOSE PASS** (+0.168 ±
    0.022, 10 of 10 seasons, but +0.02 in 2025 and 2026); **S-CLOSE PASS by rule but held**: 268 games on 2020-02-22 / -29
    had flipped SBRO favourites (the file writes those days' spreads with a minus sign; loader fixed, 2019-20 reloaded)
-   plus scattered CBBD errors; needs a registered follow-up on corrected lines. Spread miss 9.02 vs close 8.78; behind
+   plus scattered CBBD errors. **S-CLOSE-B (§15.5-15.6, corrected lines, 88 games out by a 6-pt book-disagreement rule,
+   bar 2.24): PASS +0.088 ± 0.020, 9 of 10**, but ATS 3+ at the close 51.9% (below break-even): small information, not bettable at the close. Spread miss 9.02 vs close 8.78; behind
    the close early (+0.61 first 20 days), level from day 90. No real bets; phase 3 (live pages) = paper only.
 
 ## Model
