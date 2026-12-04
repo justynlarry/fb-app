@@ -18,7 +18,7 @@ but not trained on.
     python -m cfb.cbb_model choose              settings grid on 2010-2015 (model-tests.md section 15.1)
     python -m cfb.cbb_model backtest            Part B, ONCE, after SETTINGS are frozen (section 15.2)
 
-Settings are PROVISIONAL (cbb_ratings.SETTINGS); step 4 chooses them on early seasons only, registered first.
+Settings frozen 2026-12-04 (cbb_ratings.SETTINGS, model-tests.md section 15.3).
 """
 
 import sys

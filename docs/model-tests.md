@@ -2449,3 +2449,15 @@ of ours from 2016 on has been run.**
 - **After:** the replay is saved as `cbb-v1` in `predictions` (`is_backtest = true`). **No real bets whatever the
   result.** Phase 3 (live predictions for 2026-27) is paper only. A pass on S-CLOSE or T-CLOSE → a 2027-28 live test
   registered before November 2027 at a timed line (ESPN line log); failing both = cbb-v1 is an accuracy model only.
+
+### 15.3 Part A result (run 2026-12-04, `python -m cfb.cbb_model choose`, log `research/cbb/grid-2026-12-04.log`)
+- **Chosen: half_life_days 90, prior_days 70, last_weight 0.25, alpha 2**, pooled spread MAE 2010-2015 (D-I vs D-I)
+  **8.5484**. Next: 60 / 70 / 0.25 / 2 at 8.5490, 45 / 70 / 0.25 / 2 at 8.5538 (no tie at 3 decimals).
+- **On the grid edge for all four settings** (longest half-life and prior, smallest last weight and alpha): reported, grid
+  not widened, as registered. The best settings shrink less and remember longer than the grid allowed; a wider search
+  could only be a new, separately registered setting (on 2010-2015) for a later version, never a change to cbb-v1.
+- Surface: 8.548 (best) to 8.886 (30 / 20 / 1.0 / 10). Alpha matters most (every top-ten setting has alpha 2), then
+  prior_days 70. The provisional step 3 settings (60 / 40 / 0.25 / 5) gave 8.652.
+- First attempt the same day was stopped unfinished (no setting completed: 6 processes × 8 BLAS threads); rerun from
+  scratch with one thread per process (commit 34aaf5e). Frozen in `cbb_ratings.SETTINGS`. Part B not yet run.
+

@@ -43,13 +43,13 @@ METRICS = [
     "fg3a_rate",  # share of field-goal attempts from three (style)
 ]
 
-# PROVISIONAL (2026-12-04): a starting point only.  The real settings are chosen in step 4 on early seasons
-# only (registered first, like the NBA's model-tests.md section 13.1) and then frozen.
+# FROZEN 2026-12-04 (model-tests.md section 15.3): chosen from a 72-setting grid on 2010-2015 only, lowest pooled
+# spread miss vs results (8.5484).  On the grid edge for all four settings: reported, grid not widened (as registered).
 SETTINGS = {
-    "half_life_days": 60,   # a game this many days old counts half as much as yesterday's
-    "prior_days": 40,       # last season's games fade from full weight to 0 over this many days of the new season
+    "half_life_days": 90,   # a game this many days old counts half as much as yesterday's
+    "prior_days": 70,       # last season's games fade from full weight to 0 over this many days of the new season
     "last_weight": 0.25,    # weight of last season's games (before the fade) relative to a game played today
-    "alpha": 5.0,           # ridge shrinkage toward the league average
+    "alpha": 2.0,           # ridge shrinkage toward the league average
 }
 
 TEAM_GAMES_SQL = """
