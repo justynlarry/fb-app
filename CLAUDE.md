@@ -445,8 +445,15 @@ Store times in UTC; display in the user's local time zone (`TZ` in `.env`).
    pace per 40 min, neutral sites home = 0. `SETTINGS` PROVISIONAL (half-life 60 d, prior 40 d, last weight 0.25,
    alpha 5): chosen in step 4 on early seasons only. `python -m cfb.cbb_ratings check 2010-2015` (~20 s/season): ratings
    beat season-to-date averages on all 7 metrics, every season; home ortg edge +3.3 to +3.5. **2016+ not looked at.**
-   Next: step 3 points model (`cfb/cbb_model.py`, like nba_model), step 4 registration (needs lines: phase 4),
-   then phases 3 (live pages) and 4 (lines: SBRO 2008–22 user's copy, CBBD `/lines`, ESPN log).
+   **Step 3, points model (same day, Claude keyed it at the user's request):** `cfb/cbb_model.py` (version name
+   `cbb-v1`, nothing saved yet) = nba_model's shape: two rows per game, full matchup ratings + `exp_pace` / `exp_points`
+   + home / b2b / rested (5+ days, `REST_CAP`) for both teams; rows built a whole game day at a time (`day_rows`, shared
+   with live later); LinearRegression trained on earlier seasons, D-I vs D-I with crowds only (NON_D1 games and 2021
+   predicted, not trained on). `python -m cfb.cbb_model check 2010-2015` (~95 s, no lines): spread miss 8.61–8.76 per
+   season (8.652 pooled, n 32,609), raw ratings-only 8.66–8.79; calibration 0.96–1.01; total miss 13.2–13.8 with a
+   season bias of −1.2 to +1.8 (scoring trend); first 3 weeks 9.0–9.7 vs later 8.4–8.6. Provisional settings.
+   Next: step 4 = register the settings grid (2010–15) and the judged run (2016–26) vs closing lines: needs phase 4's
+   lines first (SBRO 2008–22 user's copy into `reference/`, CBBD `/lines` ~2–3 calls/season). Then phase 3 (live pages).
 
 ## Model
 
