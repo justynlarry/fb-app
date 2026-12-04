@@ -19,7 +19,7 @@ sbro:   sportsbookreviewsonline's college basketball archive, one CSV per season
         the team it maps to (learned from the file's unambiguous games; sbro_team_map), so a same-score game elsewhere
         is never taken.  Known
         file flaws handled: a title line above the header (2021-22), date / rotation typos (the pair's other row gives
-        the date), blank V/H markers (2012-13), non-breaking spaces in names (2013-14), impossible totals ('1414').
+        the date), blank V/H markers (2012-13), non-breaking spaces in names (2013-14), impossible totals ('1414'), minus-signed spreads (two days of 2019-20).
 """
 
 import csv
@@ -196,10 +196,13 @@ def sbro_pair_lines(away_text, home_text):
     for value, is_home in ((sbro_value(away_text), False), (sbro_value(home_text), True)):
         if value is None:
             continue
-        if value <= SPREAD_MAX:
+        if abs(value) <= SPREAD_MAX:
             if spread is not None:
                 return None, None               # two spreads: can't tell which is which
-            spread = -value if is_home else value
+            # The favourite's row holds the spread.  Normally a positive number, but on 2020-02-22 and 2020-02-29
+            # the 2019-20 file writes it with a minus sign ('-7.5'): only the size counts (that read flipped 268
+            # games' favourites until 2026-12-04, found by the cbb-v1 backtest, model-tests.md section 15.4).
+            spread = -abs(value) if is_home else abs(value)
         else:
             if total is not None:
                 return None, None

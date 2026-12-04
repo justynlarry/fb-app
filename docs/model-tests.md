@@ -2461,3 +2461,37 @@ of ours from 2016 on has been run.**
 - First attempt the same day was stopped unfinished (no setting completed: 6 processes × 8 BLAS threads); rerun from
   scratch with one thread per process (commit 34aaf5e). Frozen in `cbb_ratings.SETTINGS`. Part B not yet run.
 
+
+### 15.4 Part B result (run once 2026-12-04, `python -m cfb.cbb_model backtest`, commit bef0a08, log `research/cbb/backtest-2026-12-04.log`)
+64,870 games saved as `cbb-v1` backtest predictions (2016-2026). Judged: 50,524 spreads / 50,507 totals with a close
+(D-I vs D-I, 2021 apart). Close books: SBRO 32,261, ESPN Bet 17,668, DraftKings 4,495, TeamRankings 31.
+**Noise check passed** (ours = close + noise, 200 draws): S-CLOSE 2.0%, T-CLOSE 1.5% (≤ 5% required).
+
+| # | Pooled slope (day-clustered SE) | z vs bar t(G−1) 1.962 (G 1,427) | Seasons positive | Result |
+|---|---|---|---|---|
+| S-CLOSE | +0.189 ± 0.066 | +2.88 | 9 of 10 | **PASS (rule), see caveat: not evidence** |
+| T-CLOSE | +0.168 ± 0.022 | +7.72 | 10 of 10 | **PASS** |
+
+- Per season S-CLOSE: 2016 −0.02, 2017 +0.09, 2018 +0.06, 2019 +0.09, **2020 +0.56 ± 0.17**, 2022 +0.17, 2023 +0.08, 2024
+  +0.10, 2025 +0.05, 2026 +0.15. T-CLOSE: 2016 +0.34, 2017 +0.43, 2018 +0.33, 2019 +0.23, 2020 +0.16, 2022 +0.28, 2023
+  +0.19, 2024 +0.08, **2025 +0.02, 2026 +0.02** (fading toward 0 in the last two seasons).
+- **Caveat on S-CLOSE (found after the run, diagnostics on the saved predictions):** the pooled slope was larger than
+  8 of the 10 seasons', pointing at outliers. 136 games differ from the close by 15+ points (mean |result − close| 21.1
+  vs |result − ours| 11.3): wrong-sign closes. (a) **A loader bug:** on 2020-02-22 and 2020-02-29 the SBRO 2019-20 file
+  writes the favourite's spread with a minus sign; `cbb_lines.sbro_pair_lines` flipped those 268 games' favourites.
+  Fixed the same day (size of the number only; no other file has minus-signed spreads) and 2019-20 reloaded: those
+  days now miss 8.1-8.3 like any other. (b) Scattered CBBD errors (e.g. St. Francis (PA) a 21.5-pt favourite at Troy and
+  at Belmont in 2025-26, both CBBD books). Diagnostics already seen (so any follow-up is not blind): S-CLOSE with |ours −
+  close| < 15: +0.088 ± 0.021; < 10: +0.078 ± 0.019; gap clipped at ±8: +0.131 ± 0.040. T-CLOSE is not affected by (a)
+  (a minus-signed number is never read as a total). **The pass stands as recorded, but nothing is concluded from
+  S-CLOSE until a follow-up, registered before it runs, re-tests it on corrected lines.** The rule is not changed.
+- Reported: spread miss behind the close every season, 0.0-0.38 pts (pooled 9.024 vs 8.777); totals 13.367 vs 13.132;
+  calibration 1.009 (0.97-1.04 by season). Gap to the close by days into the season: +0.61 (0-20), +0.28, +0.23, **+0.05
+  (day 90+)**. Records vs the close (our side, includes the bad lines above): ATS 3+ 7,140-6,472 (52.5% ± 0.8), 5+ 53.3%
+  ± 1.4; O/U 3+ 9,930-9,170 (52.0% ± 0.7), 5+ 52.8% ± 1.1. Total bias 2016 +3.29 (shot clock 35 → 30 s in 2015-16).
+- Schedule coefficients (trained through 2025): home +1.01 per side on top of the ratings' edge, own back-to-back
+  −1.32, opponent's +0.35, rested 0.00 / +0.19. 2021 (no crowds, apart): 9.42 vs close 9.04.
+- SBRO open → close toward us on 3+ open gaps: +0.377 pts (untimed open; the fake-number smoke test gave +0.74 from
+  noise alone: decides nothing).
+- **Consequence (as registered):** no real bets; phase 3 = paper only for 2026-27. T-CLOSE passed → a 2027-28 live
+  totals test at a timed line, registered before November 2027. S-CLOSE: held pending the follow-up.
