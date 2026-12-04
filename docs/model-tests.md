@@ -2404,3 +2404,48 @@ window (2020-2026, timed injury reports) is not touched by anything here.
   by only 0.012 points. Availability as measured here explains little of nba-v1's 0.3-0.5 pt gap to the close; with
   timed injury reports (uncertain, earlier) the gain can only be smaller. Large on-off shrinkage (K 8,000 minutes ≈ 3
   seasons of a starter) means most players' costs are small; stars' costs stay meaningful.
+
+## 15. NCAAB: cbb-v1 settings search and backtest (registered 2026-12-04, approved by the user as written before any code was written or run)
+
+cbb-v1 = `cfb/cbb_ratings.py` + `cfb/cbb_model.py` as of commit dbc1abc (team box scores only; points model
+`FEATURES` unchanged: full matchup ratings, exp_pace / exp_points, home 1 / 0 neutral / −1, back-to-back, 5+ days rest).
+Data: `cbb_team_games` (sportsdataverse / ESPN), lines (evaluation only, never model inputs): `sbro` 2008-2022,
+`cbbd-*` 2021-2026.
+**Already seen before this registration:** the step 2 one-step rating checks and the step 3 walk-forward on 2010-2015
+(provisional settings, results only: spread miss 8.65, no lines). The market lines' own accuracy per season (SBRO and
+CBBD vs results; no number of ours) while loading them. **No prediction of ours has been compared with a line, and nothing
+of ours from 2016 on has been run.**
+
+### 15.1 Part A: settings search (2010-2015 only)
+- Grid, 72 settings: `half_life_days` 30 / 45 / 60 / 90 × `prior_days` 20 / 40 / 70 × `last_weight` 0.25 / 0.5 / 1.0 ×
+  `alpha` 2 / 10. Points model unchanged.
+- Each setting: walk-forward rows from 2008, each season 2010-2015 predicted by a model trained on earlier seasons.
+- **Choice: lowest pooled spread MAE vs actual results, 2010-2015, Division I vs Division I games** (no market line used).
+  Ties at 3 decimals → longer half-life, then larger alpha, then smaller last_weight, then longer prior_days. A winner on
+  a grid edge is reported; the grid is not widened. Frozen in `cbb_ratings.SETTINGS`.
+
+### 15.2 Part B: one run on 2016-2026 with the frozen settings
+- **Judged games:** both teams Division I, regular season and postseason, seasons 2016-2020 and 2022-2026 (10 judged
+  seasons; 2021 = few or no crowds, reported apart, as the model already doesn't train on it).
+- **The close, one per game, fixed order:** `sbro` → `cbbd-draftkings` → `cbbd-espn-bet` → `cbbd-teamrankings` (first
+  that has the number; spread and total chosen separately). **Never `cbbd-consensus`** (wrong sign on 1-2% of games).
+  Games without a close are left out (count reported).
+- **Judged (2 tests, one-sided Bonferroni 5% → bar 1.96 SE; SE clustered by game day (US Eastern date), t(G − 1)):**
+
+| # | Measure | Pass |
+|---|---|---|
+| S-CLOSE | slope of (actual margin − close spread) on (our spread − close spread) | ≥ 1.96 SE **and** slope > 0 in ≥ 7 of the 10 judged seasons |
+| T-CLOSE | slope of (actual total − close total) on (our total − close total) | same |
+
+- **Noise check before running (CLAUDE.md lesson from S-MOVE):** both tests are run first on simulated numbers with no
+  information beyond the close (ours = close + independent noise of our miss's size, real results), 200 draws; the
+  rejection rate must be ≤ 5% at the bar, or the design is brought back before Part B runs. No open-line test is judged:
+  a shared, untimed open in x and y passes on noise alone (NBA §13.4).
+- **Reported, not judged:** per season and pooled spread / total MAE (ours vs the close), calibration (slope of the margin
+  on our spread), miss by days into the season (0-20, 21-49, 50-89, 90+), conference play vs non-conference vs
+  postseason / neutral, ATS and O/U records at 3+ / 5+ gaps vs the close (with n and SE), schedule coefficients, 2021
+  apart, SBRO open → close move on our side (labelled: open untimed, noise biases it upward, decides nothing).
+- **Fixed:** no reruns, no other settings, cut-offs, books or season splits; results recorded here pass or fail.
+- **After:** the replay is saved as `cbb-v1` in `predictions` (`is_backtest = true`). **No real bets whatever the
+  result.** Phase 3 (live predictions for 2026-27) is paper only. A pass on S-CLOSE or T-CLOSE → a 2027-28 live test
+  registered before November 2027 at a timed line (ESPN line log); failing both = cbb-v1 is an accuracy model only.
