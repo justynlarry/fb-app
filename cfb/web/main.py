@@ -2189,7 +2189,7 @@ def admin_status():
         "jobs": {j["job"]: j for j in jobs},
         "quota": {q["source"]: q for q in quota},
         "freshness": freshness,
-        "versions": {"College": MODEL_VERSION, "NFL": NFL_MODEL_VERSION},
+        "versions": {"CFB": MODEL_VERSION, "NFL": NFL_MODEL_VERSION},
         "settings": app_settings.get_all(),
         "job_labels": schedule.JOBS,
     }
