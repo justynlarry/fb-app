@@ -477,6 +477,16 @@ Store times in UTC; display in the user's local time zone (`TZ` in `.env`).
    plus scattered CBBD errors. **S-CLOSE-B (§15.5-15.6, corrected lines, 88 games out by a 6-pt book-disagreement rule,
    bar 2.24): PASS +0.088 ± 0.020, 9 of 10**, but ATS 3+ at the close 51.9% (below break-even): small information, not bettable at the close. Spread miss 9.02 vs close 8.78; behind
    the close early (+0.61 first 20 days), level from day 90. No real bets; phase 3 (live pages) = paper only.
+   **Phase 3, live paper (same day, Claude keyed it at the user's request, rule unchanged):** `cfb/cbb_live.py`
+   (`boxscores` = `cbb_history.load_season(current)` from sportsdataverse, refreshed ~04:30 MT; `predict` = next 3 days,
+   points model trained on seasons before the current one, cached per worker process (~5 min on the first run), then
+   `predictions` cbb-v1 is_backtest false + `paper_predictions` per run_date). Job `cbb_daily` 04:50 MT
+   (`worker.cbb_daily_job`). 2026-27 re-synced from ESPN the same day (`sync_days` Nov 1–Dec 11): the games loaded
+   before classification existed had none (now 1,736 of 2,164 D-I vs D-I). Page `/predictions?league=cbb[&day=]`
+   (`cbb_predictions.html`; `NBA_PREDICTIONS_SQL` / `_DAYS_` / `_CURRENT_DAY_SQL` now take `%(league)s`, NBA unchanged),
+   Top 25 / conference / My teams filters, NCAAB tab on all four predictions pages, `check_layout.py` `pred-cbb`. Lean
+   graded at the NBA's rule (ESPN line at 06:00 MT game day, else the first after it): bet time not yet confirmed by
+   the user. No Results tab yet.
 
 ## Model
 

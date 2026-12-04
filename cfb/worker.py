@@ -25,7 +25,7 @@ from cfb.backfill import refresh_recent_qbs
 from cfb.db import connect
 from cfb.drives import load_drives
 from cfb.load import fetch_season_updates, load_season
-from cfb import nba_live, paper
+from cfb import cbb_live, nba_live, paper
 from cfb.model import build_rows, predict_upcoming
 from cfb.odds import save_snapshot
 from cfb.picks import record_picks
@@ -374,6 +374,20 @@ def nba_daily_job():
         run.message = f"{boxes} box scores, {predicted} games predicted"
 
 
+def cbb_daily_job():
+    """cbb-v1, paper only (model-tests.md section 15): this season's box scores from sportsdataverse, then predictions
+    for the next days.  The first run after a worker restart also trains the points model (~5 minutes)."""
+    season = cbb_live.current_season()
+    with job_run("cbb_daily") as run:
+        if not games_near(season, "cbb"):
+            run.message = "skipped: no college basketball games this week or next"
+            return
+        games, boxes, missing = cbb_live.load_boxscores(season)
+        predicted = cbb_live.predict_upcoming(season)
+        run.message = (f"{games} finished games, {boxes} box rows ({missing} games without a box), "
+                       f"{predicted} games predicted")
+
+
 def coordinator_watch_job():
     """Keep coordinators current from Wikipedia: add the season's rows, queue mid-season changes for an admin."""
     season = current_season()
@@ -398,6 +412,7 @@ JOB_FUNCTIONS = {
     "nba_schedule": nba_schedule_job,
     "nba_daily": nba_daily_job,
     "cbb_schedule": cbb_schedule_job,
+    "cbb_daily": cbb_daily_job,
 }
 
 

@@ -1,0 +1,201 @@
+{% extends "base.html" %}
+{% from "_macros.html" import tz_label, team_cell, line_text, lean_badge %}
+{% block title %}NCAAB Predictions{% endblock %}
+{% block body_class %}full{% endblock %}
+
+{#- College basketball tab of the predictions page (main.py nba_predictions_page, league='cbb'): the NBA page's layout
+    with the NCAAB Scores filters (static/cbb-filter.js, static/my-teams.js): ~120 games on a Saturday. -#}
+{%- macro day_href(d) -%}/predictions?league=cbb&day={{ d.isoformat() }}{%- endmacro -%}
+
+{% block content %}
+<div class="page-head page-head-row">
+  <div>
+    <h1>Our NCAAB Lines <span class="week-title">· {{ nav.shown.strftime('%A, %B %-d') }}</span></h1>
+    <p class="muted">Model {{ version }} · paper record only · ± is our typical miss · times in {{ tz_label(request) }}</p>
+  </div>
+  <div class="head-actions">
+    <nav class="league-tabs" aria-label="League">
+      <a href="/predictions">College</a>
+      <a href="/predictions?league=nfl">NFL</a>
+      <a href="/predictions?league=nba">NBA</a>
+      <a href="/predictions?league=cbb" class="active" aria-current="page">NCAAB</a>
+    </nav>
+    {%- if nav.days %}
+    <nav class="week-nav" aria-label="Choose a day">
+      {%- if nav.prev %}<a class="toggle" href="{{ day_href(nav.prev) }}" aria-label="Previous game day">‹</a>
+      {%- else %}<span class="toggle" aria-disabled="true">‹</span>{% endif %}
+      <select id="week-select" aria-label="Game day">
+        {%- if nav.shown not in nav.days %}<option selected>{{ nav.shown.strftime('%a %b %-d') }}</option>{% endif %}
+        {%- for d in nav.days|reverse %}
+        <option value="{{ day_href(d) }}" {{ 'selected' if d == nav.shown }}>{{ d.strftime('%a %b %-d, %Y') }}</option>
+        {%- endfor %}
+      </select>
+      {%- if nav.next %}<a class="toggle" href="{{ day_href(nav.next) }}" aria-label="Next game day">›</a>
+      {%- else %}<span class="toggle" aria-disabled="true">›</span>{% endif %}
+      {%- if not nav.is_today %}<a class="toggle" href="/predictions?league=cbb">Today</a>{% endif %}
+    </nav>
+    {%- endif %}
+  </div>
+</div>
+
+<p class="muted small nfl-note">The college basketball model is on <strong>paper only</strong>. In the 2016–26
+  backtest it missed by about 0.25 points more than the closing line (most of that in the first weeks of a season),
+  yet its disagreements with the close carried a little real information, for totals and for spreads: too small to
+  beat the vig at the close. The record kept here is our lean against ESPN's line at <strong>6 AM Mountain on game
+  day</strong> (or the first line after it: most college lines are posted later), graded at that number. No bets, no
+  tiers; injuries are not in the model.</p>
+
+{%- set favs = request.state.favorites if request.state.favorites is defined else () %}
+{%- set fc = namespace(n=0, ranked=0) %}
+{%- for g in games %}
+  {%- if ('cbb', g.away) in favs or ('cbb', g.home) in favs %}{% set fc.n = fc.n + 1 %}{% endif %}
+  {%- if g.away_rank or g.home_rank %}{% set fc.ranked = fc.ranked + 1 %}{% endif %}
+{%- endfor %}
+{%- if games %}
+<div class="matchup-filter" role="group" aria-label="Show games">
+  <span class="muted small">Show</span>
+  {%- if fc.ranked %}
+  <button type="button" class="toggle" id="top25-filter" aria-pressed="false">Top 25 <span class="count">{{ fc.ranked }}</span></button>
+  {%- endif %}
+  {%- if conferences %}
+  <select id="conf-filter" aria-label="Conference">
+    <option value="">All conferences ({{ games|length }})</option>
+    {%- for c in conferences %}
+    <option value="{{ c }}">{{ c }}</option>
+    {%- endfor %}
+  </select>
+  {%- endif %}
+  {%- if fc.n %}
+  <button type="button" class="toggle fav-filter" id="fav-filter" aria-pressed="false"><span aria-hidden="true">★</span> My teams <span class="count">{{ fc.n }}</span></button>
+  {%- endif %}
+  <span class="muted small" id="cbb-shown" aria-live="polite"></span>
+</div>
+{%- endif %}
+
+<div class="table-wrap sticky-wrap">
+  <table class="scores predictions nba cbb show-market" id="predictions">
+    <thead>
+      <tr>
+        <th>Visitor</th>
+        <th>Home</th>
+        <th>Tip-off</th>
+        <th title="Days since each team's last game: 1 = second night of a back-to-back">Rest</th>
+        <th>Our line</th>
+        <th>Our O/U</th>
+        <th title="ESPN's line (DraftKings): at 6 AM Mountain on game day → the latest before tip-off">Line: 6 AM → now</th>
+        <th>O/U: 6 AM → now</th>
+        <th title="Our side against the 6 AM line, graded at that number once the game is final">Lean</th>
+      </tr>
+    </thead>
+    <tbody>
+      {%- for g in games %}
+      {%- set state = g.state or 'pre' %}
+      {%- set is_final = state == 'post' and g.away_score is not none %}
+      {%- set ln = g.lean %}
+      {%- set away_fav, home_fav = ('cbb', g.away) in favs, ('cbb', g.home) in favs %}
+      <tr class="game {{ 'started' if g.started }}" data-fav="{{ 1 if away_fav or home_fav else 0 }}"
+          data-ranked="{{ 1 if g.away_rank or g.home_rank else 0 }}" data-conf="{{ [g.away_conference or '', g.home_conference or '']|join('|') }}">
+        {#- no "(0-0 conf)" before conference play starts -#}
+        {{ team_cell(g.away, g.away_espn_id, g.away_rank, g.away_record, none if g.away_conf_record == '0-0' else g.away_conf_record, league='cbb', fav=away_fav) }}
+        {{ team_cell(g.home, g.home_espn_id, g.home_rank, g.home_record, none if g.home_conf_record == '0-0' else g.home_conf_record, league='cbb', fav=home_fav) }}
+        <td class="kickoff" data-label="Tip-off">
+          {%- if is_final -%}<span class="final">Final {{ g.away_score }}–{{ g.home_score }}</span>
+          {%- elif state == 'in' -%}<span class="live-dot"></span>Live
+            {%- if g.away_score is not none %} <span class="live-score">{{ g.away_score }}–{{ g.home_score }}</span>{% endif %}
+            {%- if g.status_detail %}<span class="live-clock">{{ g.status_detail }}</span>{% endif -%}
+          {%- elif g.start_time_tbd -%}TBD
+          {%- else -%}{{ g.local_start.strftime('%-I:%M %p') }}{%- endif -%}
+          <div class="row-actions"><a class="adjust-link" href="/game/{{ g.game_id }}">Details</a></div>
+        </td>
+        <td class="rest" data-label="Rest">
+          {%- for r in (g.away_rest, g.home_rest) -%}
+            <div>{% if loop.index == 2 %}<span class="at">@</span> {% endif -%}
+            {%- if r is none %}<span class="muted">–</span>
+            {%- elif r == 1 %}<span class="chip chip-against" title="Played yesterday">B2B</span>
+            {%- else %}{{ r }}{{ '+' if r > 3 }} days{% endif %}</div>
+          {%- endfor -%}
+        </td>
+        <td class="our-line" data-label="Our line">
+          {%- if g.spread is not none -%}
+            <strong>{{ line_text(g.spread, g.home, g.away) }}</strong>
+            {%- if g.spread_miss is not none %} <span class="band" title="Average miss of cbb-v1's backtest predictions at this point in the season">±{{ '%.0f'|format(g.spread_miss|float) }}</span>{% endif -%}
+            {%- if g.paper_spread is not none and (g.paper_spread|float - g.spread|float)|abs >= 0.05 %}
+            <div class="muted small" title="Our number made before the 6 AM bet time (the paper record)">at 6 AM: {{ line_text(g.paper_spread, g.home, g.away) }}</div>
+            {%- endif -%}
+          {%- else -%}<span class="muted">–</span>{%- endif -%}
+        </td>
+        <td class="our-total" data-label="Our O/U">
+          {%- if g.total is not none -%}
+            <strong>{{ '%.1f'|format(g.total|float) }}</strong>
+            {%- if g.total_miss is not none %} <span class="band">±{{ '%.0f'|format(g.total_miss|float) }}</span>{% endif -%}
+          {%- else -%}<span class="muted">–</span>{%- endif -%}
+        </td>
+        <td class="market-line" data-label="Line: 6 AM → now">
+          {%- if g.bet_spread is not none or g.now_spread is not none -%}
+            {{ line_text(g.bet_spread, g.home, g.away) }}
+            {%- if g.now_spread is not none and (g.bet_spread is none or (g.now_spread|float - g.bet_spread|float)|abs >= 0.05) %}
+            {%- set b, n = g.bet_spread|float if g.bet_spread is not none else none, g.now_spread|float %}
+            <span class="muted">→</span> {% if b is not none and b|abs >= 0.05 and n|abs >= 0.05 and (b < 0) == (n < 0) -%}
+              {{ '%.1f'|format(n if n < 0 else -n) }}{# same favourite: just the new number #}
+            {%- else %}{{ line_text(g.now_spread, g.home, g.away) }}{% endif %}{% endif -%}
+            {%- if g.bet_seen_at is not none and g.bet_seen_at > g.bet_time %}<div class="muted small" title="No line was posted by 6 AM; this is the first one after it">posted after 6 AM</div>{% endif -%}
+          {%- else -%}<span class="muted">no line yet</span>{%- endif -%}
+        </td>
+        <td class="market-total" data-label="O/U: 6 AM → now">
+          {%- if g.bet_total is not none or g.now_total is not none -%}
+            {{ '%.1f'|format(g.bet_total|float) if g.bet_total is not none else '–' }}
+            {%- if g.now_total is not none and (g.bet_total is none or (g.now_total|float - g.bet_total|float)|abs >= 0.05) %}
+            <span class="muted">→</span> {{ '%.1f'|format(g.now_total|float) }}{% endif -%}
+          {%- else -%}<span class="muted">–</span>{%- endif -%}
+        </td>
+        <td class="pick" data-label="Lean">
+          {%- if ln and ln.side -%}
+            <strong>{{ g.home if ln.side == 'home' else g.away }}</strong>
+            <span class="muted small">{{ '%.1f'|format(ln.gap) }} off</span>
+            {%- if ln.outcome %} {{ lean_badge(ln.outcome) }}
+            {%- elif not ln.recorded %}<div class="muted small">{{ 'not recorded (no 6 AM number)' if g.past_bet_time else 'records at 6 AM' }}</div>{% endif -%}
+          {%- elif ln -%}<span class="muted">on the line</span>
+          {%- else -%}<span class="muted">–</span>{%- endif -%}
+        </td>
+      </tr>
+      {%- else %}
+      <tr><td colspan="9" class="empty">No college basketball games with our numbers on this day.</td></tr>
+      {%- endfor %}
+    </tbody>
+  </table>
+</div>
+<p class="muted small" id="cbb-none" hidden>No games match these filters.</p>
+
+<details class="legend-fold" id="legend-fold">
+<summary>How to read this page</summary>
+<div class="legend">
+  <p class="muted small">
+    <strong>Our line / O/U</strong>: cbb-v1, made each morning at 4:50 AM Mountain from team ratings (efficiency, pace,
+    shooting, turnovers, rebounding, free throws, weighted toward recent games, with last season fading out over the
+    first 10 weeks), home court and rest. Lower-division opponents are rated as one pooled team. No player
+    information: a star sitting out is not in our number. ± = the average miss of our backtest predictions at this
+    point of the season (largest in November).
+  </p>
+  <p class="muted small">
+    <strong>Line</strong>: ESPN's spread and total, logged each time it changes. "6 AM" is the line at
+    the paper bet time; "now" is the latest before tip-off. <strong>Lean</strong>: the side our number favours against
+    the 6 AM line and how far apart they are, graded <span class="lean-badge win">✓ right side</span> /
+    <span class="lean-badge loss">✗ wrong side</span> at that line. These are a record for testing, not picks to bet.
+  </p>
+</div>
+</details>
+
+<script src="/static/cbb-filter.js?v=2026-12-04a" defer></script>
+<script src="/static/my-teams.js?v=2026-12-02a" defer></script>
+<script>
+  (function () {
+    var s = document.getElementById("week-select");
+    if (s) s.addEventListener("change", function () { if (s.value) window.location.href = s.value; });
+    var d = document.getElementById("legend-fold");
+    if (d) {
+      try { d.open = localStorage.getItem("legendOpen") === "1"; } catch (e) {}
+      d.addEventListener("toggle", function () { try { localStorage.setItem("legendOpen", d.open ? "1" : "0"); } catch (e) {} });
+    }
+  })();
+</script>
+{% endblock %}
