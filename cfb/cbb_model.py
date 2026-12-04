@@ -16,6 +16,7 @@ but not trained on.
 
     python -m cfb.cbb_model check 2010-2015     walk-forward on the settings seasons, no lines (step 3)
     python -m cfb.cbb_model choose              settings grid on 2010-2015 (model-tests.md section 15.1)
+    python -m cfb.cbb_model backtest            Part B, ONCE, after SETTINGS are frozen (section 15.2)
 
 Settings are PROVISIONAL (cbb_ratings.SETTINGS); step 4 chooses them on early seasons only, registered first.
 """
@@ -27,6 +28,7 @@ import pandas as pd
 from sklearn.linear_model import LinearRegression
 
 from cfb.cbb_ratings import METRICS, NON_D1, SETTINGS, load_team_games, season_ratings
+from cfb.db import connect
 
 MODEL_VERSION = "cbb-v1"
 FIRST_SEASON = 2008             # first season of box scores (its first days have no ratings: no 2007 data)
@@ -216,6 +218,226 @@ def choose_settings():
     return best
 
 
+# ------ ------ Part B: one run on 2016-2026 (model-tests.md section 15.2) ------ ------
+
+JUDGED_SEASONS = [2016, 2017, 2018, 2019, 2020, 2022, 2023, 2024, 2025, 2026]     # 2021 (no crowds) reported apart
+BACKTEST_SEASONS = range(2016, 2027)
+CLOSE_ORDER = ["sbro", "cbbd-draftkings", "cbbd-espn-bet", "cbbd-teamrankings"]    # never cbbd-consensus
+BAR_ALPHA = 0.025                       # one-sided 5% split over 2 tests (Bonferroni): bar 1.96 SE (t with G - 1)
+NOISE_DRAWS = 200
+
+
+def closes(game_ids):
+    """The registered close per game (home number): first provider in CLOSE_ORDER with the number, spread and total
+    chosen separately; columns close_spread, close_total, spread_book, total_book.  Evaluation only."""
+    with connect() as conn:
+        found = conn.execute(
+            """
+            SELECT game_id, provider, spread::float8, over_under::float8 FROM lines
+            WHERE game_id = ANY(%s) AND provider = ANY(%s)
+            """, (list(map(int, game_ids)), CLOSE_ORDER)).fetchall()
+    df = pd.DataFrame(found, columns=["game_id", "provider", "spread", "total"])
+    df["rank"] = df["provider"].map({p: i for i, p in enumerate(CLOSE_ORDER)})
+    df = df.sort_values("rank")
+    spread = df.dropna(subset=["spread"]).drop_duplicates("game_id").set_index("game_id")
+    total = df.dropna(subset=["total"]).drop_duplicates("game_id").set_index("game_id")
+    return pd.DataFrame({"close_spread": spread["spread"], "spread_book": spread["provider"],
+                         "close_total": total["total"], "total_book": total["provider"]})
+
+
+def sbro_opens(game_ids):
+    """SBRO's untimed open (reported only; noise in it biases the move toward us)."""
+    with connect() as conn:
+        found = conn.execute(
+            "SELECT game_id, spread_open::float8, over_under_open::float8 FROM lines "
+            "WHERE provider = 'sbro' AND game_id = ANY(%s)", (list(map(int, game_ids)),)).fetchall()
+    return pd.DataFrame(found, columns=["game_id", "open_spread", "open_total"]).set_index("game_id")
+
+
+def cluster_slope(x, y, clusters):
+    """OLS slope of y on x with a cluster-robust (CR1) SE.  Returns (slope, se, number of clusters).  (= nba_model's)"""
+    x, y = np.asarray(x, float), np.asarray(y, float)
+    xc = x - x.mean()
+    b = np.sum(xc * (y - y.mean())) / np.sum(xc ** 2)
+    e = (y - y.mean()) - b * xc
+    scores = pd.Series(xc * e).groupby(np.asarray(clusters)).sum()
+    g, n = len(scores), len(x)
+    var = np.sum(scores ** 2) / np.sum(xc ** 2) ** 2 * g / (g - 1) * (n - 1) / (n - 2)
+    return b, float(np.sqrt(var)), g
+
+
+def judged_test(g, ours, close, actual):
+    """One registered test on judged games g: pooled slope of (actual - close) on (ours - close), day-clustered SE,
+    bar t(G-1), and the per-season signs.  Returns a dict."""
+    from scipy import stats
+    ok = g[close].notna()
+    g = g[ok]
+    x, y = g[ours] - g[close], g[actual] - g[close]
+    b, se, n_days = cluster_slope(x, y, g["day"])
+    bar = float(stats.t.ppf(1 - BAR_ALPHA, n_days - 1))
+    per_season = {}
+    for season, s in g.groupby("season"):
+        per_season[season] = cluster_slope(s[ours] - s[close], s[actual] - s[close], s["day"])[:2]
+    positive = sum(v[0] > 0 for v in per_season.values())
+    passed = b / se >= bar and positive >= 7
+    return {"n": len(g), "slope": b, "se": se, "z": b / se, "bar": bar, "days": n_days,
+            "positive": positive, "seasons": len(per_season), "per_season": per_season, "passed": passed}
+
+
+def judged_games(games):
+    """games (predict_games output, indexed by game id) + closes + margin / points, judged rows only."""
+    g = games[games["both_d1"]].join(closes(games.index), how="left")
+    g["margin"] = g["away_points"] - g["home_points"]          # same sign as the spread
+    g["points"] = g["home_points"] + g["away_points"]
+    return g
+
+
+def noise_check(g, sd_spread, sd_total, draws=NOISE_DRAWS, seed=20261204):
+    """Registered design check: ours = close + independent normal noise (no information), real results and closes;
+    how often would each test pass?  Must be <= 5%."""
+    rng = np.random.default_rng(seed)
+    out = {}
+    for name, close, actual, sd in (("S-CLOSE", "close_spread", "margin", sd_spread),
+                                    ("T-CLOSE", "close_total", "points", sd_total)):
+        sub = g[g[close].notna()].copy()
+        passes = 0
+        for _ in range(draws):
+            sub["fake"] = sub[close] + rng.normal(0, sd, len(sub))
+            passes += judged_test(sub, "fake", close, actual)["passed"]
+        out[name] = passes / draws
+        print(f"noise check {name}: noise sd {sd:.2f}, passed {passes} of {draws} ({100 * passes / draws:.1f}%)",
+              flush=True)
+    return out
+
+
+def ats(g, ours, close, actual, gap):
+    """Record when |ours - close| >= gap, taking our side against the close (pushes left out): (wins, losses, pct, se)."""
+    x = g[ours] - g[close]
+    y = g[actual] - g[close]
+    pick = g[(x.abs() >= gap) & (y != 0) & g[close].notna()]
+    win = int(((pick[ours] - pick[close]) * (pick[actual] - pick[close]) > 0).sum())
+    n = len(pick)
+    pct = win / n if n else float("nan")
+    return win, n - win, pct, (np.sqrt(pct * (1 - pct) / n) if n else float("nan"))
+
+
+def backtest_report(games, model):
+    """Everything section 15.2 lists: judged tests first, then the reported-only items."""
+    g = judged_games(games)
+    print(f"\ngames predicted 2016-2026: {len(games)}; both D-I: {len(g)}; "
+          f"no close spread {int(g['close_spread'].isna().sum())}, no close total {int(g['close_total'].isna().sum())}")
+    print("close books used:", g["spread_book"].value_counts().to_dict(), "| totals:", g["total_book"].value_counts().to_dict())
+    judged = g[g["season"].isin(JUDGED_SEASONS)]
+
+    print("\n=== JUDGED (one-sided, bar t(G-1) at 2.5% each; also > 0 in >= 7 of 10 seasons) ===")
+    for name, ours, close, actual in (("S-CLOSE", "spread", "close_spread", "margin"),
+                                      ("T-CLOSE", "total", "close_total", "points")):
+        r = judged_test(judged, ours, close, actual)
+        print(f"{name}: slope {r['slope']:+.4f} +- {r['se']:.4f} (n {r['n']}, {r['days']} game days), z {r['z']:+.2f} "
+              f"vs bar {r['bar']:.3f}; positive in {r['positive']} of {r['seasons']} seasons -> "
+              f"{'PASS' if r['passed'] else 'FAIL'}")
+        print("    by season: " + ", ".join(f"{s} {b:+.3f}+-{se:.3f}" for s, (b, se) in r["per_season"].items()))
+
+    print("\n=== REPORTED ONLY ===")
+    print("season     n  spread: ours  close | calib |  total: ours  close  bias")
+    for season, s in g.groupby("season"):
+        sp = s[s["close_spread"].notna()]
+        tt = s[s["close_total"].notna()]
+        calib = np.polyfit(s["spread"], s["margin"], 1)[0]
+        flag = "  (no crowds: apart)" if season == 2021 else ""
+        print(f"{season} {len(s):5d}  {(sp['margin'] - sp['spread']).abs().mean():11.2f}"
+              f" {(sp['margin'] - sp['close_spread']).abs().mean():6.2f} | {calib:5.2f} |"
+              f" {(tt['points'] - tt['total']).abs().mean():11.2f} {(tt['points'] - tt['close_total']).abs().mean():6.2f}"
+              f" {(tt['points'] - tt['total']).mean():+5.2f}{flag}")
+    sp = judged[judged["close_spread"].notna()]
+    tt = judged[judged["close_total"].notna()]
+    print(f"judged pooled: spread {(sp['margin'] - sp['spread']).abs().mean():.3f} vs close "
+          f"{(sp['margin'] - sp['close_spread']).abs().mean():.3f}; total {(tt['points'] - tt['total']).abs().mean():.3f}"
+          f" vs close {(tt['points'] - tt['close_total']).abs().mean():.3f}; calibration "
+          f"{np.polyfit(judged['spread'], judged['margin'], 1)[0]:.3f}")
+
+    print("\nspread miss by days into the season (judged): ours / close / gap")
+    bands = pd.cut(sp["days_in"], [-1, 20, 49, 89, 10_000], labels=["0-20", "21-49", "50-89", "90+"])
+    for band, s in sp.groupby(bands, observed=True):
+        ours_m, close_m = (s["margin"] - s["spread"]).abs().mean(), (s["margin"] - s["close_spread"]).abs().mean()
+        print(f"  {band:>6}: n {len(s):6d}  {ours_m:.2f} / {close_m:.2f} / {ours_m - close_m:+.2f}")
+
+    print("\nby game type (judged; 'Jan 1+' = mostly conference play, a date proxy: per-season conferences aren't stored)")
+    month = pd.to_datetime(sp["day"]).dt.month
+    kind = np.where(sp["season_type"] == "postseason", "postseason",
+                    np.where(sp["neutral"], "regular, neutral court",
+                             np.where(month.between(1, 4), "regular, Jan 1+ home/away", "regular, before Jan 1 home/away")))
+    for k, s in sp.groupby(kind):
+        ours_m, close_m = (s["margin"] - s["spread"]).abs().mean(), (s["margin"] - s["close_spread"]).abs().mean()
+        b, se, _ = cluster_slope(s["spread"] - s["close_spread"], s["margin"] - s["close_spread"], s["day"])
+        print(f"  {k:34s} n {len(s):6d}  miss {ours_m:.2f} vs {close_m:.2f}, slope at close {b:+.3f} +- {se:.3f}")
+
+    print("\nrecords against the close (judged, our side; n and SE):")
+    for name, ours, close, actual in (("ATS", "spread", "close_spread", "margin"), ("O/U", "total", "close_total", "points")):
+        for gap in (3, 5):
+            w, l, pct, se = ats(judged, ours, close, actual, gap)
+            print(f"  {name} {gap}+: {w}-{l} ({100 * pct:.1f}% +- {196 * se:.1f})")
+
+    coef = dict(zip(FEATURES, model.coef_))
+    print("\nschedule coefficients (model trained through 2025): " +
+          ", ".join(f"{k} {coef[k]:+.2f}" for k in SCHEDULE_FEATURES) + f", exp_points {coef['exp_points']:+.3f}")
+
+    opens = judged.join(sbro_opens(judged.index), how="inner").dropna(subset=["open_spread", "close_spread"])
+    gap = opens["spread"] - opens["open_spread"]
+    big = opens[gap.abs() >= 3]
+    move = ((big["close_spread"] - big["open_spread"]) * np.sign(big["spread"] - big["open_spread"])).mean()
+    print(f"\nSBRO open -> close move toward us on 3+ gaps at the open: {move:+.3f} pts (n {len(big)}; open untimed, "
+          "noise in it biases this upward: decides nothing)")
+    return g
+
+
+def backtest(save=True):
+    """Part B, run once with the frozen SETTINGS: walk-forward 2016-2026, noise check, judged tests, report, save."""
+    print(f"settings (frozen): {SETTINGS}", flush=True)
+    rows = build_rows(SETTINGS, FIRST_SEASON, max(BACKTEST_SEASONS), quiet=False)
+    games = walk_forward(rows, BACKTEST_SEASONS)
+    g = judged_games(games)
+    judged = g[g["season"].isin(JUDGED_SEASONS)]
+    print("\n=== noise check (registered: each test must pass <= 5% of draws) ===", flush=True)
+    sd_spread = float((judged["margin"] - judged["spread"]).std())
+    sd_total = float((judged["points"] - judged["total"]).std())
+    rates = noise_check(judged, sd_spread, sd_total)
+    if max(rates.values()) > 0.05:
+        print("NOISE CHECK FAILED: the design goes back to the user before any judged result is read.")
+        return games
+    model = train(rows[rows["season"] < max(BACKTEST_SEASONS)])
+    backtest_report(games, model)
+    if save:
+        n = save_predictions(games, is_backtest=True)
+        print(f"\nsaved {n} games as {MODEL_VERSION} backtest predictions")
+    return games
+
+
+def save_predictions(games, is_backtest, version=MODEL_VERSION):
+    """One row per game in predictions (shared with the other leagues).  A backtest never overwrites a live row."""
+    with connect() as conn:
+        for game_id, g in games.iterrows():
+            conn.execute(
+                """
+                INSERT INTO predictions (game_id, model_version, home_points, away_points,
+                                         spread, total, weeks_played, is_backtest)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                ON CONFLICT (game_id, model_version) DO UPDATE SET
+                    home_points  = EXCLUDED.home_points,
+                    away_points  = EXCLUDED.away_points,
+                    spread       = EXCLUDED.spread,
+                    total        = EXCLUDED.total,
+                    weeks_played = EXCLUDED.weeks_played,
+                    is_backtest  = EXCLUDED.is_backtest,
+                    created_at   = now()
+                WHERE predictions.is_backtest OR NOT EXCLUDED.is_backtest
+                """,
+                (int(game_id), version, round(float(g["home_pred"]), 2), round(float(g["away_pred"]), 2),
+                 round(float(g["spread"]), 2), round(float(g["total"]), 2), int(g["days_in"]) // 7, is_backtest),
+            )
+    return len(games)
+
+
 # ------ ------ Step 3 check: no market lines, settings seasons only ------ ------
 
 def report(games):
@@ -256,8 +478,10 @@ def check(seasons, settings=SETTINGS):
 if __name__ == "__main__":
     if len(sys.argv) == 2 and sys.argv[1] == "choose":
         choose_settings()
+    elif len(sys.argv) == 2 and sys.argv[1] == "backtest":
+        backtest()
     elif len(sys.argv) >= 3 and sys.argv[1] == "check":
         first, _, last = sys.argv[2].partition("-")
         check(list(range(int(first), int(last or first) + 1)))
     else:
-        sys.exit("usage: python -m cfb.cbb_model check <first>-<last> | choose")
+        sys.exit("usage: python -m cfb.cbb_model check <first>-<last> | choose | backtest")
