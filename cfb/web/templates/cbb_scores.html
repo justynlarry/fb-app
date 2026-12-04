@@ -46,8 +46,11 @@
   {%- if conferences %}
   <select id="conf-filter" aria-label="Conference">
     <option value="">All conferences ({{ games|length }})</option>
+    {#- Every conference, with its games on this day; one with none is listed greyed out, not left off -#}
     {%- for c in conferences %}
-    <option value="{{ c }}">{{ c }}</option>
+    {%- set n = games|selectattr('away_conference', 'equalto', c)|list|length
+              + games|rejectattr('away_conference', 'equalto', c)|selectattr('home_conference', 'equalto', c)|list|length %}
+    <option value="{{ c }}" {{ 'disabled' if n == 0 }}>{{ c }} {{ '(%d)'|format(n) if n else '· no games' }}</option>
     {%- endfor %}
   </select>
   {%- endif %}
@@ -76,7 +79,7 @@
 </div>
 <p class="muted small" id="cbb-none" hidden>No games match these filters.</p>
 
-<script src="/static/cbb-filter.js?v=2026-12-04a" defer></script>
+<script src="/static/cbb-filter.js?v=2026-12-04b" defer></script>
 <script src="/static/my-teams.js?v=2026-12-02a" defer></script>
 <script>
   // Day picker: go to the chosen day

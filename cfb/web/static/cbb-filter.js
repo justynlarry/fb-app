@@ -56,7 +56,7 @@
     if (top25 && localStorage.getItem(KEY_TOP) === "1") top25.setAttribute("aria-pressed", "true");
     var saved = localStorage.getItem(KEY_CONF);
     // Only if that conference plays today; otherwise show all (the choice stays saved for another day)
-    if (conf && saved && Array.prototype.some.call(conf.options, function (o) { return o.value === saved; })) {
+    if (conf && saved && Array.prototype.some.call(conf.options, function (o) { return o.value === saved && !o.disabled; })) {
       conf.value = saved;
     }
   } catch (e) {}
