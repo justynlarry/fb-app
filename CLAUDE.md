@@ -490,6 +490,11 @@ Store times in UTC; display in the user's local time zone (`TZ` in `.env`).
    `cbb_paper_bet_time`, `cbb_pick_results` = 055 / 057 for cbb-v1, all season types; applied), `/results?league=cbb`
    reuses `nba_results.html` and the NBA Results queries (`basketball_sql()` swaps the view name); NCAAB tab on Results;
    `check_layout.py` `results-cbb`. Postseason weeks not in the week picker yet (March).
+   **§16 registered 2026-12-04 (approved before any lean was graded): rest-of-2026-27 basketball paper test.** nba-v1 and
+   cbb-v1 FROZEN until the judging run (~2027-04-20, one look): every game after the commit, graded at the 6 AM line
+   (`taken = 'first'`). 5 tests at 2.33 SE: C-S6 / C-T6 (NCAAB slopes vs the bet line), C-ATS3 (NCAAB 3+ gaps > 52.4%),
+   N-S6 / N-T6 (NBA). No real bets this season; a pass = eligible for small 2027-28 stakes under a separate plan.
+   **Don't change either model, its settings or the views 055 / 057 / 061 before then.**
 
 ## Model
 

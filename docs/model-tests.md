@@ -2517,3 +2517,52 @@ of ours from 2016 on has been run.**
   vs close 8.744.
 - **Consequence:** spreads join totals in the 2027-28 live test, at a timed earlier line (where the gap to the market is
   larger), registered before November 2027. No real bets; 2026-27 = paper only.
+
+## 16. Basketball paper test, rest of 2026-27 (registered 2026-12-04, approved by the user as written before any lean was graded)
+
+**Why now:** the NBA and NCAAB paper records are clean (0 graded leans when this was written: NBA 4 leans, first tip-off
+2026-12-04 17:00 MT; NCAAB 5, first 2026-12-05 10:00 MT). About 4,000 NCAAB and 900 NBA games remain this season,
+enough to answer the question in April 2027 instead of waiting for 2027-28.
+
+### 16.1 What is tested, frozen
+- **Models:** nba-v1 and cbb-v1 exactly as live now (code as of this section's commit; frozen SETTINGS; no changes,
+  retraining rules or features until the judging run). No overrides apply. Market lines are never inputs.
+- **Our number:** the latest `paper_predictions` row made before the bet time (views 055 / 061).
+- **The line (bet time):** ESPN's line showing at 06:00 MT on game day, else the first line after it and before tip-off
+  (`line_posted_late`), as views `nba_pick_results` / `cbb_pick_results` row `taken = 'first'`; graded with
+  `grade_bet()`, units at ESPN's price (−110 if none).
+- **Games:** tip-off after the commit time of this section through the end of each league's 2026-27 season (NBA regular
+  season; NCAAB through the national final, postseason included), with both a paper number and a bet-time line.
+  NCAAB: both teams Division I. NBA: regular season only (as view 055).
+- **One look:** judged once, after both seasons end (about 2027-04-20). The Results pages keep showing the records along
+  the way (they always do), but nothing is stopped, changed or concluded from them before the judging run.
+
+### 16.2 Judged (5 tests, one plan: one-sided Bonferroni 5% → bar **2.33** SE; SE clustered by game day (US Eastern date), t(G − 1))
+
+| # | League | Measure | Pass |
+|---|---|---|---|
+| C-S6 | NCAAB | slope of (actual margin − bet line) on (our spread − bet line) | ≥ 2.33 SE |
+| C-T6 | NCAAB | slope of (actual total − bet total) on (our total − bet total) | ≥ 2.33 SE |
+| C-ATS3 | NCAAB | spread leans with a 3+ gap at the bet line: win rate vs 52.4% (pushes out), SE = sqrt(p(1−p)/n) with p = 0.524, day-clustered | ≥ 2.33 SE above 52.4% |
+| N-S6 | NBA | as C-S6 | ≥ 2.33 SE |
+| N-T6 | NBA | as C-T6 | ≥ 2.33 SE |
+
+- **Noise check first** (as §15.2): each slope test on simulated numbers (bet line + independent noise of our miss's
+  size, real results, 200 draws) must pass ≤ 5%; C-ATS3 the same with a coin-flip side. A failing design goes back to the
+  user before any judged number is read.
+- **Minimum size:** NCAAB fewer than 1,500 graded spread leans, or NBA fewer than 400 (e.g. the ESPN line log broke), =
+  that league's tests are reported as **inconclusive**, not failed.
+
+### 16.3 Reported only
+Records Early (bet line) and Late (last line before tip-off) by gap (all / 3+ / under 3) and totals, units and ROI;
+share of lines posted after 06:00 and median delay; line move bet → close toward our side (labelled: decides nothing,
+the shared bet line is in both terms); NCAAB by month and Top 25 / not; NBA back-to-back games.
+
+### 16.4 Consequences, fixed now
+- **No real bets this season, whatever happens.**
+- **C-S6 and C-ATS3 both pass** → NCAAB becomes eligible for small real stakes in 2027-28 under a separate betting plan
+  (stake size, books, stop rule) registered before November 2027. Likewise **N-S6** with a 3+-gap record above 52.4%
+  (reported) for the NBA. Totals passes alone → totals-only eligibility, same conditions.
+- **Slope passes but ATS3 does not** → information but no bettable edge at this line: paper again in 2027-28, with any
+  change (earlier bet time, gap rule) registered before the season.
+- **Fails** → that league's model is an accuracy model only; no betting plan.
