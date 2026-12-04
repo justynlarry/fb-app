@@ -416,6 +416,21 @@ Store times in UTC; display in the user's local time zone (`TZ` in `.env`).
    with equal number and price → first book alphabetically (`l.book`; was arbitrary: 117 + 43 book labels changed, no
    number / grade / unit). College Results 8.2 → 0.7 s, NFL 2.8 → 0.23 s.
 
+26. **NCAAB live scores, phase 1 (2026-12-04; Claude keyed the Python/SQL at the user's request, rule unchanged):** fourth
+   league `'cbb'` (men's Division I; `059_cbb_league.sql` widens the league checks). ESPN is the schedule source
+   (`SCHEDULE_FROM_ESPN`, scoreboard `groups=50`, ~120 games on a Saturday, 1.5 MB per poll); `teams.school` = ESPN
+   `location` ("St. John's"; 365 D-I names unique), `conference` from `espn.CBB_CONFERENCES` (ESPN conferenceId → short
+   name, 32 conferences), `classification` 'd1' (lower-division opponents NULL); `espn.save_team` falls back to ESPN's
+   full name if a school name is taken (own savepoint). Weeks Mon–Sun from `espn.CBB_WEEK1_MONDAY[season]` (2027: Nov 2,
+   2026; Sun Nov 1 openers = week 0); season = ending year ("2026–27"); exhibitions not stored, NCAA / NIT = postseason.
+   `espn.sync_days(league, first, last)` loads any day range (2026-11-01 → 12-11 loaded: 2,164 games, 23 s); job
+   `cbb_schedule` 04:20 = next 7 days. No per-game summaries (too many live games). Web: `/scores?league=cbb[&day=]`
+   (`cbb_scores_page`, `CBB_SCORES_SQL`, `CBB_TODAY_SQL` = first game day from 6 h ago, `CBB_DAY_NAV_SQL`,
+   `cbb_scores.html`, `static/cbb-filter.js` Top 25 / conference, stacks with My teams), NCAAB tab on Scores
+   (`league_tabs(cbb=true)`), rows without Ball / Timeouts; home "Live now" shows cbb only for ranked or starred teams;
+   `MODEL_VERSIONS.get()` (no cbb model) on game / team pages; header Scores link opens the first league with a live game.
+   Phases 2–4 (history + model, pages, lines: SBRO 2008–22 user's copy, CBBD `/lines`, ESPN log) not started.
+
 ## Model
 
 - **Goal: our own independent line, not a copy of the market.** Market lines (CFBD `lines`,
@@ -776,6 +791,8 @@ Store times in UTC; display in the user's local time zone (`TZ` in `.env`).
      run it with the new `last_season` (replaces hand-entered 'manual' rows only where source is 'cfbd').
   4. **NBA, each October:** add the new season's opening Monday to `espn.NBA_WEEK1_MONDAY` (else no NBA games are
      stored: `schedule_week` returns None).
+  5. **College basketball, each early November:** add the season's first Monday to `espn.CBB_WEEK1_MONDAY` and recheck
+     `espn.CBB_CONFERENCES` against ESPN's core API (else no cbb games are stored / conferences are wrong).
   3. NFL daily refresh is done (`nfl_daily_update`, 5:30 AM MT). Still to do each August: check the first NFL
      snapshot and nflverse load for the new season.
 

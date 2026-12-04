@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% block title %}NCAAB Scores{% endblock %}
+{% from "_macros.html" import league_tabs, tz_label %}
+
+{#- Men's college basketball Scores (main.py cbb_scores_page): one game day at a time (Mountain date), ~120 games on
+    a Saturday, so Top 25 / conference / My teams filters (static/cbb-filter.js, static/my-teams.js).
+    Only today polls for updates (HTMX, every 30 s); other days show what's stored. -#}
+{%- macro day_href(d) -%}/scores?league=cbb&day={{ d.isoformat() }}{%- endmacro -%}
+
+{% block content %}
+{%- set nav = day_nav %}
+{%- set live = nav.is_today %}
+<div class="page-head page-head-row">
+  <div>
+    <h1>NCAAB Scores{% if nav.day %} <span class="week-title">· {{ nav.day.strftime('%A, %B %-d') }}</span>{% endif %}</h1>
+    <p class="muted">Men's Division I · {% if live %}updates every 30 seconds{% else %}scores as stored{% endif %} · times in {{ tz_label(request) }}</p>
+  </div>
+  <div class="head-actions">
+    {{ league_tabs('/scores', 'cbb', nba=true, cbb=true) }}
+    {%- if nav.day %}
+    <nav class="week-nav" aria-label="Choose a day">
+      {%- if nav.prev %}<a class="toggle" href="{{ day_href(nav.prev) }}" aria-label="Previous game day">‹</a>
+      {%- else %}<span class="toggle" aria-disabled="true">‹</span>{% endif %}
+      <input type="date" id="day-select" class="day-select" aria-label="Day" value="{{ nav.day.isoformat() }}"
+             {%- if nav.first %} min="{{ nav.first.isoformat() }}"{% endif %}{% if nav.last %} max="{{ nav.last.isoformat() }}"{% endif %}>
+      {%- if nav.next %}<a class="toggle" href="{{ day_href(nav.next) }}" aria-label="Next game day">›</a>
+      {%- else %}<span class="toggle" aria-disabled="true">›</span>{% endif %}
+      {%- if not nav.is_today and nav.today %}<a class="toggle" href="/scores?league=cbb">Today</a>{% endif %}
+    </nav>
+    {%- endif %}
+  </div>
+</div>
+
+{%- set favs = request.state.favorites if request.state.favorites is defined else () %}
+{%- set fc = namespace(n=0, ranked=0) %}
+{%- for g in games %}
+  {%- if ('cbb', g.away) in favs or ('cbb', g.home) in favs %}{% set fc.n = fc.n + 1 %}{% endif %}
+  {%- if g.away_rank or g.home_rank %}{% set fc.ranked = fc.ranked + 1 %}{% endif %}
+{%- endfor %}
+{%- if games %}
+<div class="matchup-filter" role="group" aria-label="Show games">
+  <span class="muted small">Show</span>
+  {%- if fc.ranked %}
+  <button type="button" class="toggle" id="top25-filter" aria-pressed="false">Top 25 <span class="count">{{ fc.ranked }}</span></button>
+  {%- endif %}
+  {%- if conferences %}
+  <select id="conf-filter" aria-label="Conference">
+    <option value="">All conferences ({{ games|length }})</option>
+    {%- for c in conferences %}
+    <option value="{{ c }}">{{ c }}</option>
+    {%- endfor %}
+  </select>
+  {%- endif %}
+  {%- if fc.n %}
+  <button type="button" class="toggle fav-filter" id="fav-filter" aria-pressed="false"><span aria-hidden="true">★</span> My teams <span class="count">{{ fc.n }}</span></button>
+  {%- endif %}
+  <span class="muted small" id="cbb-shown" aria-live="polite"></span>
+</div>
+{%- endif %}
+<div class="table-wrap scores-wrap">
+  <table class="scores">
+    <thead>
+      <tr>
+        <th>Visitor</th>
+        <th>Home</th>
+        <th>Tip-off</th>
+        <th class="num">Score</th>
+        <th>Clock</th>
+        <th>Line</th>
+      </tr>
+    </thead>
+    <tbody{% if live %} hx-get="/scores/rows?league=cbb&amp;day={{ nav.day.isoformat() }}" hx-trigger="every 30s" hx-swap="innerHTML"{% endif %}>
+      {% include "_score_rows.html" %}
+    </tbody>
+  </table>
+</div>
+<p class="muted small" id="cbb-none" hidden>No games match these filters.</p>
+
+<script src="/static/cbb-filter.js?v=2026-12-04a" defer></script>
+<script src="/static/my-teams.js?v=2026-12-02a" defer></script>
+<script>
+  // Day picker: go to the chosen day
+  (function () {
+    var box = document.getElementById("day-select");
+    if (box) {
+      box.addEventListener("change", function () {
+        if (box.value) window.location.href = "/scores?league=cbb&day=" + box.value;
+      });
+    }
+  })();
+</script>
+{% endblock %}

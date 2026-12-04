@@ -26,7 +26,7 @@
     <p class="muted">{% if live %}Updates every 30 seconds{% else %}Final scores{% endif %} · times in {{ tz_label(request) }}</p>
   </div>
   <div class="head-actions">
-    {{ league_tabs('/scores', league, nba=true) }}
+    {{ league_tabs('/scores', league, nba=true, cbb=true) }}
     {%- if nav and nav.weeks %}
     <nav class="week-nav" aria-label="Choose a week">
       {%- if nav.prev %}<a class="toggle" href="{{ week_href(nav.prev, league) }}" aria-label="Previous week">‹</a>

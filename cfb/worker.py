@@ -354,6 +354,13 @@ def nba_schedule_job():
         run.message = f"{seen} games in the next 7 days"
 
 
+def cbb_schedule_job():
+    """Load the next 7 days of men's college basketball games from ESPN (the live poll only sees today's)."""
+    with job_run("cbb_schedule") as run:
+        seen = espn.sync_upcoming("cbb")
+        run.message = f"{seen} games in the next 7 days"
+
+
 def nba_daily_job():
     """nba-v1, paper only (model-tests.md 13.6): last night's box scores from ESPN, then predictions for the next
     days.  Runs before the 06:00 MT game-day bet time, so the morning's paper row is the one graded."""
@@ -390,6 +397,7 @@ JOB_FUNCTIONS = {
     "coordinator_watch": coordinator_watch_job,
     "nba_schedule": nba_schedule_job,
     "nba_daily": nba_daily_job,
+    "cbb_schedule": cbb_schedule_job,
 }
 
 

@@ -65,7 +65,7 @@
 {%- set is_nba = league == 'nba' %}
 {%- set s = summary %}
 {#- NBA seasons are named by the year they end: 2027 = 2026-27 -#}
-{%- macro season_text(y) -%}{%- if is_nba and y -%}{{ y - 1 }}–{{ '%02d'|format(y % 100) }}{%- else -%}{{ y }}{%- endif -%}{%- endmacro -%}
+{%- macro season_text(y) -%}{%- if (is_nba or league == 'cbb') and y -%}{{ y - 1 }}–{{ '%02d'|format(y % 100) }}{%- else -%}{{ y }}{%- endif -%}{%- endmacro -%}
 <div class="page-head-row">
   <div class="team-head">
     {%- if team.espn_id %}

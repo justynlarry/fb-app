@@ -823,7 +823,7 @@ a.news-flag:hover { background: var(--caution); color: var(--surface); }
 .week-nav { display: flex; align-items: center; gap: 0.35rem; }
 .week-nav a.toggle { text-decoration: none; }
 .week-nav .toggle[aria-disabled="true"] { opacity: 0.4; cursor: default; }
-.week-nav select {
+.week-nav select, .week-nav .day-select, .matchup-filter select {
   font: inherit;
   font-size: 0.85rem;
   padding: 0.4rem 0.5rem;
@@ -1846,3 +1846,8 @@ details.fold:not([open]) > summary .section-title { margin-bottom: 0.4rem; }
 .who { display: inline-flex; align-items: center; gap: 0.4rem; vertical-align: middle; }
 .who-head { display: flex; align-items: center; gap: 0.65rem; }
 .who-head .avatar { box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.6); }
+
+/* College basketball Scores (cbb_scores.html, cbb-filter.js): rows hidden by the Top 25 / conference filters.
+   The phone card layout sets display on rows, which would override the hidden attribute. */
+.scores tr[hidden] { display: none !important; }
+.matchup-filter select { padding: 0.3rem 0.45rem; }

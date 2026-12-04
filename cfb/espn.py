@@ -12,10 +12,12 @@ from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 import httpx
+import psycopg
 
 from cfb.db import connect
 
-# One ESPN scoreboard per league.  "groups": 80 = all FBS games; the NFL feed needs no filter.
+# One ESPN scoreboard per league.  "groups": 80 = all FBS games, 50 = all Division I basketball games
+# (a Saturday has ~120); the NFL and NBA feeds need no filter.
 SCOREBOARDS = {
     "cfb": ("https://site.api.espn.com/apis/site/v2/sports/football/college-football/scoreboard",
             {"groups": 80, "limit": 300}),
@@ -23,15 +25,17 @@ SCOREBOARDS = {
             {}),
     "nba": ("https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard",
             {}),
+    "cbb": ("https://site.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball/scoreboard",
+            {"groups": 50, "limit": 400}),
 }
-LEAGUES = ("cfb", "nfl", "nba")
+LEAGUES = ("cfb", "nfl", "nba", "cbb")
 
 # The NBA scoreboard leaves out timeouts; ESPN's per-game summary has them, one request per live game.
 # (It has a possession flag too, but ESPN never sets it for the NBA, so NBA games show no ball.)
 SUMMARIES = {
     "nba": "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/summary",
 }
-SCHEDULE_FROM_ESPN = ("nfl", "nba")    # leagues whose teams/games come from ESPN (college uses CFBD)
+SCHEDULE_FROM_ESPN = ("nfl", "nba", "cbb")    # leagues whose teams/games come from ESPN (college football uses CFBD)
 SEASON_TYPES = {1: "preseason", 2: "regular", 3: "postseason"}  # ESPN's season "type" codes
 
 # ESPN numbers NFL playoff weeks 1-5; nflverse (our schedule of record) numbers them 19-22.
@@ -42,6 +46,23 @@ NFL_PLAYOFF_WEEKS = {1: 19, 2: 20, 3: 21, 5: 22}   # wild card, divisional, conf
 # week 1 = the week of opening night.  Add each new season's opening Monday in October.
 MOUNTAIN = ZoneInfo("America/Denver")
 NBA_WEEK1_MONDAY = {2027: date(2026, 10, 19)}     # 2026-27 opened Tue Oct 20
+
+# Men's college basketball: same Monday-to-Sunday weeks, week 1 = the week of the first full day of games.
+# A few openers come the day before (2026-27: 2 games on Sun Nov 1, 182 on Mon Nov 2); they count as week 0,
+# like football's week 0.  Add each new season's Monday in early November.
+CBB_WEEK1_MONDAY = {2027: date(2026, 11, 2)}
+
+# ESPN's Division I basketball conferences: conferenceId -> short name.  From ESPN's core API
+# (seasons/2027/types/2/groups/50/children, 32 conferences), checked 2026-12-04.  A team whose conference
+# is listed here is Division I (teams.classification = 'd1'); opponents from lower divisions aren't.
+# Recheck each November: conferences change members and names over the summer.
+CBB_CONFERENCES = {
+    1: "America East", 2: "ACC", 3: "A-10", 4: "Big East", 5: "Big Sky", 6: "Big South", 7: "Big Ten",
+    8: "Big 12", 9: "Big West", 10: "CAA", 11: "CUSA", 12: "Ivy", 13: "Metro", 14: "MAC", 16: "MEAC",
+    18: "MVC", 19: "NEC", 20: "OVC", 21: "Pac-12", 22: "Patriot", 23: "SEC", 24: "SoCon", 25: "Southland",
+    26: "SWAC", 27: "Sun Belt", 29: "WCC", 30: "UAC", 44: "Mountain West", 45: "Horizon",
+    46: "Atlantic Sun", 49: "Summit", 62: "American",
+}
 
 
 def fetch_scoreboard(league, week=None, season_type=None, day=None):
@@ -150,8 +171,10 @@ def team_info(side):
     return {
         "espn_id": to_int(team.get("id")),
         "name": team.get("displayName"),            # 'Detroit Lions'
+        "location": team.get("location"),           # 'Detroit'; for college teams the school: "St. John's"
         "mascot": team.get("name"),                 # 'Lions'
         "abbreviation": team.get("abbreviation"),   # 'DET'
+        "conference_id": to_int(team.get("conferenceId")),     # college only
     }
 
 
@@ -238,7 +261,56 @@ def schedule_week(league, g):
             return None         # preseason, or a season without an opening Monday yet: not stored
         day = g["start_time"].astimezone(MOUNTAIN).date()
         return (day - monday).days // 7 + 1
+    if league == "cbb":
+        # Conference tournaments are regular season; the NCAA tournament, NIT and the like are postseason (type 3).
+        # Weeks keep counting through March.  Exhibitions (preseason) aren't stored.
+        monday = CBB_WEEK1_MONDAY.get(g["season"])
+        if monday is None or g["season_type"] not in ("regular", "postseason"):
+            return None
+        day = g["start_time"].astimezone(MOUNTAIN).date()
+        return max(0, (day - monday).days // 7 + 1)       # 0 = openers before the first Monday
     return g["week"]
+
+
+def team_fields(league, t):
+    """(school, conference, classification) for the teams table.  NFL / NBA: the full name ('Detroit Lions'),
+    nothing else.  College basketball: the school as ESPN calls it ("St. John's", unique among Division I),
+    its conference's short name, and 'd1' when the conference is a Division I one."""
+    if league != "cbb":
+        return t["name"], None, None
+    conference = CBB_CONFERENCES.get(t["conference_id"])
+    return t["location"] or t["name"], conference, ("d1" if conference else None)
+
+
+TEAM_SQL = """
+INSERT INTO teams (league, espn_id, school, mascot, abbreviation, conference, classification)
+VALUES (%s, %s, %s, %s, %s, %s, %s)
+ON CONFLICT (league, espn_id) DO UPDATE SET
+    school         = EXCLUDED.school,
+    mascot         = EXCLUDED.mascot,
+    abbreviation   = EXCLUDED.abbreviation,
+    conference     = COALESCE(EXCLUDED.conference, teams.conference),
+    classification = COALESCE(EXCLUDED.classification, teams.classification)
+RETURNING id
+"""
+
+
+def save_team(conn, league, t):
+    """Add or update one team from ESPN and return our id.  COALESCE: the NFL / NBA send no conference, and
+    must not wipe one stored by another loader.  Two lower-division schools ESPN names alike (two "Concordia"s)
+    would break the one-name-per-league rule; the second one then gets ESPN's full name ("Concordia Golden Bears").
+    Each try runs in its own savepoint, so a clash never undoes the rest of the day's games."""
+    school, conference, classification = team_fields(league, t)
+    names = [school] if school == t["name"] else [school, t["name"]]
+    for name in names:
+        try:
+            with conn.transaction():
+                return conn.execute(
+                    TEAM_SQL, (league, t["espn_id"], name, t["mascot"], t["abbreviation"], conference, classification),
+                ).fetchone()[0]
+        except psycopg.errors.UniqueViolation:
+            print(f"ESPN: {league} team name {name!r} is taken (ESPN id {t['espn_id']})")
+    raise ValueError(f"no free name for {league} team {t['espn_id']}")
 
 
 def sync_schedule(league, games):
@@ -249,6 +321,8 @@ def sync_schedule(league, games):
             week = schedule_week(league, g)
             needed = (g["espn_id"], g["start_time"], g["season"], week, g["season_type"],
                       home["espn_id"], home["name"], away["espn_id"], away["name"])
+            if league == "cbb" and week is None:
+                continue        # exhibitions, or a season without its first Monday yet: quietly not stored
             if None in needed:
                 print(f"ESPN: {league} game {g['espn_id']} is missing schedule fields, skipping")
                 continue
@@ -259,19 +333,7 @@ def sync_schedule(league, games):
 
             team_ids = {}
             for side, t in (("home", home), ("away", away)):
-                row = conn.execute(
-                    """
-                    INSERT INTO teams (league, espn_id, school, mascot, abbreviation)
-                    VALUES (%s, %s, %s, %s, %s)
-                    ON CONFLICT (league, espn_id) DO UPDATE SET
-                        school       = EXCLUDED.school,
-                        mascot       = EXCLUDED.mascot,
-                        abbreviation = EXCLUDED.abbreviation
-                    RETURNING id
-                    """,
-                    (league, t["espn_id"], t["name"], t["mascot"], t["abbreviation"]),
-                ).fetchone()
-                team_ids[side] = row[0]
+                team_ids[side] = save_team(conn, league, t)
 
             # Final scores go in games only once ESPN says the game is over (not postponed);
             # live scores stay in live_scores.
@@ -414,17 +476,27 @@ def nba_player_rows(data):
 
 def sync_upcoming(league, days=7):
     """Add the next `days` days of games to the schedule, one ESPN request per day, with their records and
-    ESPN's line (live_scores, espn_lines).  The NBA scoreboard shows only today's games, so without this the
-    Scores page couldn't list the week ahead, and lines posted days early would be missed.
+    ESPN's line (live_scores, espn_lines).  The NBA and college basketball scoreboards show only today's games,
+    so without this the Scores page couldn't list the days ahead, and lines posted days early would be missed.
     Returns how many games ESPN listed."""
     today = datetime.now(MOUNTAIN).date()
+    return sync_days(league, today + timedelta(days=1), today + timedelta(days=days))
+
+
+def sync_days(league, first, last):
+    """Load every day from `first` to `last` (dates, both included) from ESPN's scoreboard: schedule, scores,
+    records and lines, one request per day.  Also the way to fill in past days, e.g. a season's start:
+    python -c 'from datetime import date; from cfb import espn; espn.sync_days("cbb", date(2026, 11, 1), date(2026, 12, 3))'
+    Returns how many games ESPN listed."""
     seen = 0
-    for ahead in range(1, days + 1):
-        games = parse_scoreboard(fetch_scoreboard(league, day=today + timedelta(days=ahead)))
+    day = first
+    while day <= last:
+        games = parse_scoreboard(fetch_scoreboard(league, day=day))
         sync_schedule(league, games)
         save_live_scores(league, games)
         save_espn_lines(league, games)
         seen += len(games)
+        day += timedelta(days=1)
     return seen
 
 

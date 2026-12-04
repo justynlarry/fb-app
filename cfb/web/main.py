@@ -2,7 +2,7 @@
 import hmac
 import ipaddress
 import os
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 from typing import Literal
@@ -429,6 +429,11 @@ JOIN teams a ON a.id = g.away_id
 JOIN teams h ON h.id = g.home_id
 WHERE l.state = 'in'
   AND l.updated_at > now() - interval '15 minutes'
+  -- College basketball has 60+ games live on a Saturday: only ranked teams and the viewer's starred ones
+  AND (g.league <> 'cbb'
+       OR l.away_rank IS NOT NULL OR l.home_rank IS NOT NULL
+       OR EXISTS (SELECT 1 FROM favorite_teams f
+                  WHERE f.user_id = %(user_id)s AND f.team_id IN (g.home_id, g.away_id)))
 ORDER BY g.league, g.start_time, a.school
 """
 
@@ -578,6 +583,58 @@ WHERE league = %(league)s
   AND start_time > now() - CASE WHEN league = 'cfb' THEN interval '24 hours' ELSE interval '12 hours' END
 ORDER BY start_time
 LIMIT 1
+"""
+
+# Men's college basketball (2026-12-04): Scores is one game day at a time (Mountain date), not a week (~700 games).
+# Same columns as SCORES_SQL, plus each team's conference (Top 25 / conference filters on the page).
+CBB_SCORES_SQL = """
+SELECT g.id AS game_id,
+    a.school AS away,
+    h.school AS home,
+    g.start_time,
+    g.start_time_tbd,
+    g.neutral_site,
+    COALESCE(l.state, CASE WHEN g.completed THEN 'post' END) AS state,
+    l.status_detail,
+    COALESCE(l.away_score, g.away_points) AS away_score,
+    COALESCE(l.home_score, g.home_points) AS home_score,
+    l.possession_team_id = g.away_id AS away_has_ball,
+    l.possession_team_id = g.home_id AS home_has_ball,
+    l.away_timeouts,
+    l.home_timeouts,
+    l.down_distance,
+    a.espn_id AS away_espn_id,
+    h.espn_id AS home_espn_id,
+    a.conference AS away_conference,
+    h.conference AS home_conference,
+    l.odds_details,
+    l.over_under,
+    l.away_rank, l.home_rank,
+    l.away_record, l.home_record,
+    l.away_conf_record, l.home_conf_record
+FROM games g
+JOIN teams h ON h.id = g.home_id
+JOIN teams a ON a.id = g.away_id
+LEFT JOIN live_scores l ON l.game_id = g.id
+WHERE g.league = 'cbb'
+  AND (g.start_time AT TIME ZONE 'America/Denver')::date = %(day)s
+ORDER BY g.start_time, a.school
+"""
+
+# The day picker: "today" = the first game day from 6 hours ago on (so late West Coast games stay on screen
+# until 6 AM, then the page moves on); off-season, the last day with games.  Then the game days either side of
+# the one shown, and the first / last game day for the date box.
+CBB_TODAY_SQL = """
+WITH d AS (SELECT DISTINCT (start_time AT TIME ZONE 'America/Denver')::date AS day FROM games WHERE league = 'cbb')
+SELECT COALESCE((SELECT min(day) FROM d WHERE day >= ((now() AT TIME ZONE 'America/Denver') - interval '6 hours')::date),
+                (SELECT max(day) FROM d)) AS today
+"""
+CBB_DAY_NAV_SQL = """
+WITH d AS (SELECT DISTINCT (start_time AT TIME ZONE 'America/Denver')::date AS day FROM games WHERE league = 'cbb')
+SELECT (SELECT max(day) FROM d WHERE day < %(day)s) AS prev,
+       (SELECT min(day) FROM d WHERE day > %(day)s) AS next,
+       (SELECT min(day) FROM d) AS first,
+       (SELECT max(day) FROM d) AS last
 """
 
 # Our predictions for one week's games, with the typical miss for that point in
@@ -2355,7 +2412,8 @@ def nba_backtest_summary(group, include_no_crowd):
 
 
 LEAGUES = ("cfb", "nfl")
-SCORE_LEAGUES = ("cfb", "nfl", "nba")      # the NBA has live scores only so far (no predictions or picks)
+SCORE_LEAGUES = ("cfb", "nfl", "nba", "cbb")   # NBA: also paper predictions; college basketball ('cbb'): live scores only
+MODEL_VERSIONS = {"cfb": MODEL_VERSION, "nfl": NFL_MODEL_VERSION, "nba": NBA_MODEL_VERSION}   # no cbb model yet
 
 
 def pick_league(league):
@@ -2364,7 +2422,7 @@ def pick_league(league):
 
 
 def pick_score_league(league):
-    """The scores page's league: like pick_league, but the NBA is allowed too."""
+    """The scores page's league: like pick_league, but the NBA and college basketball are allowed too."""
     return league if league in SCORE_LEAGUES else "cfb"
 
 
@@ -2628,9 +2686,12 @@ def clean_email(value):
 
 @app.get("/scores")
 def scores_page(request: Request, league: str = "cfb", season: int | None = None,
-                week: int | None = None, season_type: str = "regular"):
-    """The scores page for one league (?league=cfb, nfl or nba), this week or a chosen one (&season=2026&week=11)."""
+                week: int | None = None, season_type: str = "regular", day: date | None = None):
+    """The scores page for one league (?league=cfb, nfl or nba), this week or a chosen one (&season=2026&week=11).
+    College basketball (?league=cbb[&day=2026-12-05]) goes by day instead."""
     league = pick_score_league(league)
+    if league == "cbb":
+        return cbb_scores_page(request, day)
     if season is None or week is None or season_type not in ("regular", "postseason"):
         season, week, season_type = None, None, "regular"      # anything incomplete: this week
     games = score_games(league, season, week, season_type, viewer_tz(request))
@@ -2647,13 +2708,53 @@ def scores_page(request: Request, league: str = "cfb", season: int | None = None
 
 
 @app.get("/scores/rows")
-def scores_rows(request: Request, league: str = "cfb"):
+def scores_rows(request: Request, league: str = "cfb", day: date | None = None):
     """Just the table rows; HTMX swaps these in every 30 seconds."""
     league = pick_score_league(league)
-    games = score_games(league, tz=viewer_tz(request))
+    if league == "cbb":
+        games = cbb_score_games(day or cbb_today(), viewer_tz(request))
+    else:
+        games = score_games(league, tz=viewer_tz(request))
     add_my_bets(games, request.state.user["id"])
     return templates.TemplateResponse(
         request, "_score_rows.html", {"games": games, "league": league}
+    )
+
+
+def cbb_today():
+    """The college basketball game day the Scores page opens on (CBB_TODAY_SQL), or None before any games."""
+    with connect() as conn:
+        return conn.execute(CBB_TODAY_SQL).fetchone()[0]
+
+
+def cbb_score_games(day, tz):
+    """One day of college basketball games (CBB_SCORES_SQL) with local tip-off times."""
+    if day is None:
+        return []
+    with connect() as conn:
+        conn.row_factory = dict_row
+        games = conn.execute(CBB_SCORES_SQL, {"day": day}).fetchall()
+    for g in games:
+        g["local_start"] = g["start_time"].astimezone(tz)
+    return games
+
+
+def cbb_scores_page(request, day):
+    """College basketball Scores: one game day (Mountain date), today unless &day= asks for another.
+    Only today polls for updates.  The conference list for the filter = the conferences playing that day."""
+    today = cbb_today()
+    day = day or today
+    games = cbb_score_games(day, viewer_tz(request))
+    add_my_bets(games, request.state.user["id"])
+    nav = {"day": day, "today": today, "is_today": day == today, "prev": None, "next": None, "first": None, "last": None}
+    if day is not None:
+        with connect() as conn:
+            conn.row_factory = dict_row
+            nav.update(conn.execute(CBB_DAY_NAV_SQL, {"day": day}).fetchone())
+    conferences = sorted({c for g in games for c in (g["away_conference"], g["home_conference"]) if c})
+    return templates.TemplateResponse(
+        request, "cbb_scores.html",
+        {"games": games, "league": "cbb", "active": "scores", "day_nav": nav, "conferences": conferences},
     )
 
 
@@ -3028,7 +3129,7 @@ def game_page(request: Request, game_id: int):
         game = conn.execute(GAME_SQL, {"game_id": game_id}).fetchone()
         if game is None:
             raise HTTPException(status_code=404, detail="No such game")
-        version = {"cfb": MODEL_VERSION, "nfl": NFL_MODEL_VERSION, "nba": NBA_MODEL_VERSION}[game["league"]]
+        version = MODEL_VERSIONS.get(game["league"])       # None for college basketball: no model, no picks
         params = {"game_id": game_id, "version": version}
         history = conn.execute(GAME_LINE_HISTORY_SQL, params).fetchall()
         ours_sql = GAME_NBA_OURS_SQL if game["league"] == "nba" else GAME_PICKS_SQL
@@ -3050,7 +3151,7 @@ def game_page(request: Request, game_id: int):
 def team_page(request: Request, name: str, league: str = "cfb", season: int | None = None):
     """One team's games for a season: final score, market line (open -> close), our line, and how each did."""
     league = league if league in SCORE_LEAGUES else "cfb"       # pick_league() knows only cfb / nfl
-    version = {"cfb": MODEL_VERSION, "nfl": NFL_MODEL_VERSION, "nba": NBA_MODEL_VERSION}[league]
+    version = MODEL_VERSIONS.get(league)
     with connect() as conn:
         conn.row_factory = dict_row
         team = conn.execute(
