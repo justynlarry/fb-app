@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "_macros.html" import team_href, team_num, clock_text, yard_text, tz_label %}
-{% block title %}{{ team.school }}{% endblock %}
+{% block title %}{{ team.school }}{% if league in ('cfb', 'cbb') %} · {{ 'NCAAB' if league == 'cbb' else 'CFB' }}{% endif %}{% endblock %}
 {% block body_class %}wide{% endblock %}
 
 {#- W / L / P (or T) as a small badge; nothing when the game isn't graded -#}
@@ -74,14 +74,29 @@
          onerror="this.style.visibility='hidden'">
     {%- endif %}
     <div>
-      <h1>{{ team.school }}{% if season %} <span class="week-title">· {{ season_text(season) }}</span>{% endif %}</h1>
-      <p class="muted small">{{ 'NFL' if is_nfl else ('NBA' if is_nba else (team.conference or team.classification or 'College')) }}
+      {#- College football and basketball share names and logos: a sport chip and wording tell them apart -#}
+      {%- set sport = {'cfb': 'Football', 'cbb': 'Basketball'}.get(league) %}
+      <h1>{{ team.school }}{% if sport %} <span class="sport-chip sport-{{ league }}">{{ sport }}</span>{% endif %}{% if season %} <span class="week-title">· {{ season_text(season) }}</span>{% endif %}</h1>
+      <p class="muted small">{{ 'NFL' if is_nfl else ('NBA' if is_nba else (("Men's college basketball" if league == 'cbb' else 'College football') ~ (' · ' ~ team.conference if team.conference else ''))) }}
         · times in {{ tz_label(request) }} · our numbers are the raw model (overrides not applied)</p>
     </div>
   </div>
   {%- set favs = request.state.favorites if request.state.favorites is defined else () %}
   {%- set is_fav = (league, team.school) in favs %}
   <div class="head-actions">
+    {#- College football <-> basketball for the same school (team_page's `sibling` = the other league's school name,
+        matched by ESPN id; None = that school has no team in the other league). -#}
+    {%- if sibling is defined and sibling and league in ('cfb', 'cbb') %}
+    <nav class="league-tabs" aria-label="Sport">
+      {%- for key, label in [('cfb', 'CFB'), ('cbb', 'NCAAB')] %}
+      {%- if key == league %}
+      <a href="{{ team_href(team.school, key) }}" class="active" aria-current="page">{{ label }}</a>
+      {%- else %}
+      <a href="{{ team_href(sibling, key) }}">{{ label }}</a>
+      {%- endif %}
+      {%- endfor %}
+    </nav>
+    {%- endif %}
     {#- static/my-teams.js unhides it and saves the change (POST /api/favorites/{id}). #}
     <button type="button" class="toggle fav-toggle" id="fav-toggle" data-team="{{ team.id }}"
             aria-pressed="{{ 'true' if is_fav else 'false' }}" hidden>

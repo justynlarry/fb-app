@@ -1078,6 +1078,15 @@ WHERE league = %(league)s
 ORDER BY season DESC
 """
 
+
+# The same school in the other college league (football <-> basketball): ESPN uses one id per school in every sport
+SIBLING_TEAM_SQL = """
+SELECT school
+FROM teams
+WHERE league = %(league)s AND espn_id = %(espn_id)s
+"""
+
+
 # How each NFL tier did in the NFL backtest (2021-25), graded at the CLOSING line: there are no NFL
 # opening lines yet, so this is the only grade we have. Same play_gap / total_gap settings as the college page.
 NFL_PICK_RATES_SQL = """
@@ -2029,8 +2038,10 @@ TEAM_SEARCH_SQL = """
 SELECT league, school
 FROM teams
 WHERE school ILIKE %(pattern)s
-  AND (league IN ('nfl', 'nba') OR classification = 'fbs')
-ORDER BY school ILIKE %(prefix)s DESC, league, school
+  AND (league IN ('nfl', 'nba')
+       OR (league = 'cfb' AND classification = 'fbs')
+       OR (league = 'cbb' AND classification = 'd1'))
+ORDER BY school ILIKE %(prefix)s DESC, school, league
 LIMIT 10
 """
 
@@ -3178,6 +3189,14 @@ def team_page(request: Request, name: str, league: str = "cfb", season: int | No
         ).fetchone()
         if team is None:
             raise HTTPException(status_code=404, detail="No such team")
+        sibling = None
+        other_league = {"cfb": "cbb", "cbb": "cfb"}.get(league)
+        if other_league and team["espn_id"] is not None:
+            row = conn.execute(
+                SIBLING_TEAM_SQL, {"league": other_league, "espn_id": team["espn_id"]}
+            ).fetchone()
+            if row:
+                sibling = row["school"]
         seasons = [r["season"] for r in conn.execute(
             TEAM_SEASONS_SQL, {"league": league, "team_id": team["id"]}).fetchall()]
         if season not in seasons:
@@ -3193,7 +3212,8 @@ def team_page(request: Request, name: str, league: str = "cfb", season: int | No
         request,
         "team.html",
         {"team": team, "league": league, "season": season, "seasons": seasons, "games": games,
-         "summary": team_summary(games), "charts": team_charts(games), "version": version, "active": "predictions"},
+         "summary": team_summary(games), "charts": team_charts(games), "version": version, "sibling": sibling,
+         "active": "predictions"},
     )
 
 

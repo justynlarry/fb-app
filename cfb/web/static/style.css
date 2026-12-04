@@ -1140,6 +1140,11 @@ a.team-link:hover, a.team-link:focus-visible { text-decoration: underline; }
 .team-head h1 { margin: 0; }
 .team-head p { margin: 0.15rem 0 0; }
 .team-head-logo { width: 48px; height: 48px; }
+/* Sport chip on college team pages (football and basketball share school names and logos) */
+.sport-chip { display: inline-block; vertical-align: middle; margin-left: 0.4rem; padding: 0.15rem 0.55rem; border-radius: 999px;
+  font-family: system-ui, sans-serif; font-size: 0.8rem; font-weight: 600; letter-spacing: 0.02em; color: #fff; }
+.sport-chip.sport-cfb { background: #1d6b3a; }
+.sport-chip.sport-cbb { background: #b4531a; }
 .team-note { margin: 0.5rem 0 1rem; }
 .history td { white-space: normal; vertical-align: top; }
 .history td.h-date { white-space: nowrap; }
