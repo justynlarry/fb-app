@@ -14,7 +14,7 @@ SIZES = {"phone": (390, 844), "tablet": (820, 1180), "desktop": (1440, 900)}
 ONLY = sys.argv[3:] or list(SIZES)
 PAGES = {
     "home": "/", "scores": "/scores", "scores-nfl": "/scores?league=nfl", "scores-nba": "/scores?league=nba", "scores-cbb": "/scores?league=cbb&day=2026-12-05",
-    "pred": "/predictions", "pred-nfl": "/predictions?league=nfl", "pred-nba": "/predictions?league=nba", "pred-cbb": "/predictions?league=cbb&day=2026-12-05", "results-nba": "/results?league=nba", "backtest-nba": "/backtest?league=nba", "team-nba": "/team?league=nba&name=Denver%20Nuggets&season=2026", "bowls": "/bowls",
+    "pred": "/predictions", "pred-nfl": "/predictions?league=nfl", "pred-nba": "/predictions?league=nba", "pred-cbb": "/predictions?league=cbb&day=2026-12-05", "results-nba": "/results?league=nba", "results-cbb": "/results?league=cbb", "backtest-nba": "/backtest?league=nba", "team-nba": "/team?league=nba&name=Denver%20Nuggets&season=2026", "bowls": "/bowls",
     "results": "/results", "results-nfl": "/results?league=nfl", "bets": "/bets", "backtest": "/backtest",
     "overrides": "/overrides", "overrides-nfl": "/overrides?league=nfl",
     "team": "/team?league=cfb&name=Alabama", "game": f"/game/{GAME_ID}", "game-nba": "/game/493983",

@@ -3234,8 +3234,8 @@ def results_page(request: Request, league: str = "cfb", season: int | None = Non
                  week: int | None = None, season_type: str = "regular"):
     """Our picks, saved before kickoff and graded at the best price we could get (?league=nfl for the NFL).
     ?season=2026&week=13 shows one week; without them, every week."""
-    if league == "nba":
-        return nba_results_page(request, season, week)
+    if league in ("nba", "cbb"):
+        return nba_results_page(request, season, week, league)
     league = pick_league(league)
     version = NFL_MODEL_VERSION if league == "nfl" else MODEL_VERSION
     if season_type not in ("regular", "postseason"):
@@ -3317,27 +3317,34 @@ def results_page(request: Request, league: str = "cfb", season: int | None = Non
     )
 
 
-def nba_results_page(request, season, week):
+def basketball_sql(sql, league):
+    """The NBA Results queries read view nba_pick_results; college basketball's twin is cbb_pick_results (061)."""
+    return sql if league == "nba" else sql.replace("nba_pick_results", "cbb_pick_results")
+
+
+def nba_results_page(request, season, week, league="nba"):
     """NBA tab of the Results page: nba-v1's paper leans graded at the 6 AM line ('first') and at the close ('last').
-    ?season=2027&week=7 shows one week; without them, every week."""
+    ?season=2027&week=7 shows one week; without them, every week.  league='cbb': the same for cbb-v1 (college
+    basketball weeks are Monday-Sunday too; postseason games sit in their own weeks, not in the picker yet)."""
+    version = CBB_MODEL_VERSION if league == "cbb" else NBA_MODEL_VERSION
     with connect() as conn:
         conn.row_factory = dict_row
-        weeks = conn.execute(NBA_RESULTS_WEEKS_SQL).fetchall()
+        weeks = conn.execute(basketball_sql(NBA_RESULTS_WEEKS_SQL, league)).fetchall()
         chosen = None
         game_ids = None             # None = every week
         if season is not None and week is not None:
             chosen = (season, week, "regular")
-            week_params = {"league": "nba", "season": season, "week": week, "season_type": "regular"}
+            week_params = {"league": league, "season": season, "week": week, "season_type": "regular"}
             game_ids = [r["id"] for r in conn.execute(WEEK_GAME_IDS_SQL, week_params).fetchall()]
-        summary = conn.execute(NBA_RESULTS_SUMMARY_SQL, {"game_ids": game_ids}).fetchall()
-        recent = conn.execute(NBA_RECENT_PICKS_SQL, {"game_ids": game_ids}).fetchall()
+        summary = conn.execute(basketball_sql(NBA_RESULTS_SUMMARY_SQL, league), {"game_ids": game_ids}).fetchall()
+        recent = conn.execute(basketball_sql(NBA_RECENT_PICKS_SQL, league), {"game_ids": game_ids}).fetchall()
     for r in recent:
         r["local_start"] = r["start_time"].astimezone(viewer_tz(request))
     return templates.TemplateResponse(
         request,
         "nba_results.html",
         {"summary": summary, "recent": recent, "weeks": weeks, "chosen": chosen,
-         "version": NBA_MODEL_VERSION, "active": "results", "league": "nba"},
+         "version": version, "active": "results", "league": league},
     )
 
 

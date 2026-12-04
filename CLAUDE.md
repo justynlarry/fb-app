@@ -485,8 +485,11 @@ Store times in UTC; display in the user's local time zone (`TZ` in `.env`).
    before classification existed had none (now 1,736 of 2,164 D-I vs D-I). Page `/predictions?league=cbb[&day=]`
    (`cbb_predictions.html`; `NBA_PREDICTIONS_SQL` / `_DAYS_` / `_CURRENT_DAY_SQL` now take `%(league)s`, NBA unchanged),
    Top 25 / conference / My teams filters, NCAAB tab on all four predictions pages, `check_layout.py` `pred-cbb`. Lean
-   graded at the NBA's rule (ESPN line at 06:00 MT game day, else the first after it): bet time not yet confirmed by
-   the user. No Results tab yet.
+   graded at the NBA's rule (ESPN line at 06:00 MT game day, else the first after it): **kept by the user 2026-12-04,
+   watch how often the line is posted late**. **Results tab (same day):** `061_cbb_paper_results.sql` (views
+   `cbb_paper_bet_time`, `cbb_pick_results` = 055 / 057 for cbb-v1, all season types; applied), `/results?league=cbb`
+   reuses `nba_results.html` and the NBA Results queries (`basketball_sql()` swaps the view name); NCAAB tab on Results;
+   `check_layout.py` `results-cbb`. Postseason weeks not in the week picker yet (March).
 
 ## Model
 

@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "_macros.html" import team_cell, line_text, price_text, league_tabs %}
-{% block title %}NBA Results{% endblock %}
+{% block title %}{{ 'NCAAB' if league == 'cbb' else 'NBA' }} Results{% endblock %}
 {% block body_class %}wide{% endblock %}
 
 {#- Same pieces as results.html (football), kept here so the two pages can change apart -#}
@@ -29,23 +29,24 @@
   {%- endif -%}
 {%- endmacro -%}
 
-{#- NBA seasons are named by the year they end (2027 = 2026-27) -#}
+{#- Basketball seasons are named by the year they end (2027 = 2026-27).  Shared by the NBA and NCAAB tabs. -#}
 {%- macro season_label(s) -%}{{ s - 1 }}–{{ '%02d'|format(s % 100) }}{%- endmacro -%}
 {%- macro week_label(key) -%}Week {{ key[1] }}, {{ season_label(key[0]) }}{%- endmacro -%}
-{%- macro results_href(key=none) -%}/results?league=nba{% if key %}&season={{ key[0] }}&week={{ key[1] }}{% endif %}{%- endmacro -%}
+{%- macro results_href(key=none) -%}/results?league={{ league }}{% if key %}&season={{ key[0] }}&week={{ key[1] }}{% endif %}{%- endmacro -%}
 
 {% block content %}
+{%- set LNAME = 'NCAAB' if league == 'cbb' else 'NBA' %}
 {%- set by = {} %}
 {%- for r in summary %}{% set _ = by.update({(r.taken, r.tier): r}) %}{% endfor %}
 {%- set rows = [('all', 'All spread leans'), ('gap3', 'Gap 3+'), ('under3', 'Gap under 3'), ('total', 'Totals (O/U leans)')] %}
 
 <div class="page-head page-head-row">
   <div>
-    <h1>NBA Our Results{% if chosen %} <span class="week-title">· {{ week_label(chosen) }}</span>{% endif %}</h1>
-    <p class="muted">Model {{ version }} · paper leans, not bets · graded at ESPN's (DraftKings) line and price</p>
+    <h1>{{ LNAME }} Our Results{% if chosen %} <span class="week-title">· {{ week_label(chosen) }}</span>{% endif %}</h1>
+    <p class="muted">Model {{ version }} · paper leans, not bets · graded at ESPN's line and price</p>
   </div>
   <div class="head-actions">
-    {{ league_tabs('/results', league, nba=true) }}
+    {{ league_tabs('/results', league, nba=true, cbb=true) }}
     {%- if weeks %}
     <nav class="week-nav" aria-label="Choose a week">
       <select id="results-week" aria-label="Show results for">
@@ -60,11 +61,13 @@
   </div>
 </div>
 
-<p class="muted small nfl-note">The NBA model is on <strong>paper only</strong>: no tiers and no bets. Every game gets a
+<p class="muted small nfl-note">The {{ 'college basketball' if league == 'cbb' else 'NBA' }} model is on <strong>paper only</strong>: no tiers and no bets. Every game gets a
   lean, the side our number favours against the line. <strong>Early</strong> grades it at the line showing at 6 AM
   Mountain on game day (the record that counts); <strong>Late</strong> grades the same number at the last line before
   tip-off. The 3-point split is for display, not a pick rule. Break-even at −110 is 52.4%.
-  Leans start Dec 4, 2026 (the first 6 AM-recorded numbers).</p>
+  {%- if league == 'cbb' %} Most college lines are posted after 6 AM: then the first line after it is used.
+  Leans start Dec 5, 2026 (the first 6 AM-recorded numbers).
+  {%- else %} Leans start Dec 4, 2026 (the first 6 AM-recorded numbers).{% endif %}</p>
 {%- if chosen %}
 <p class="muted small past-note">Showing {{ week_label(chosen) }} only. <a href="{{ results_href() }}">All weeks</a></p>
 {%- endif %}
