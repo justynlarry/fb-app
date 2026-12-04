@@ -188,7 +188,14 @@ def spread_mae(games):
 
 
 def grid_point(settings):
-    """Pooled 2010-2015 walk-forward spread miss for one setting."""
+    """Pooled 2010-2015 walk-forward spread miss for one setting.  One maths thread per process: 6 processes each
+    starting 8 BLAS threads ran the machine at load 46 and no setting finished in 20 minutes (2026-12-04)."""
+    from threadpoolctl import threadpool_limits
+    with threadpool_limits(1):
+        return _grid_point(settings)
+
+
+def _grid_point(settings):
     rows = build_rows(settings, FIRST_SEASON, max(TUNE_SEASONS), games=_grid_games, quiet=True)
     return settings, spread_mae(walk_forward(rows, TUNE_SEASONS))
 
