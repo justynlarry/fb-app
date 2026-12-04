@@ -468,8 +468,14 @@ Store times in UTC; display in the user's local time zone (`TZ` in `.env`).
    date + score alone matched wrong games). **62,202 games** (3,391–5,585 / season, 99%+ of pairs); totals missing for
    25–29% of 2013 / 2015 games (file NL). Close: result − line within ±0.5, spread MAE 8.2–9.1 (open 0.05–0.14 worse),
    total 13.0–13.7; vs CBBD TeamRankings 0.28–0.32 apart. File flaws handled: title line (2021-22), date typos, blank V/H,
-   nbsp, total '1414'. Next: step 4 = register the settings grid (2010–15) and the judged run (2016–26) vs the SBRO /
-   CBBD close. Then phase 3 (live pages).
+   nbsp, total '1414'. **Step 4 (registered model-tests §15, run 2026-12-04):** settings frozen
+   from a 72-setting grid on 2010-15 (`cbb_model choose`, 6 processes with **one BLAS thread each**: 6 × 8 threads stalled
+   the machine): half-life 90 d, prior 70 d, last weight 0.25, alpha 2 (spread miss 8.548; **grid edge on all four**,
+   not widened). Part B (`cbb_model backtest`, saved as `cbb-v1` backtest rows, 64,870 games): **T-CLOSE PASS** (+0.168 ±
+   0.022, 10 of 10 seasons, but +0.02 in 2025 and 2026); **S-CLOSE PASS by rule but held**: 268 games on 2020-02-22 / -29
+   had flipped SBRO favourites (the file writes those days' spreads with a minus sign; loader fixed, 2019-20 reloaded)
+   plus scattered CBBD errors; needs a registered follow-up on corrected lines. Spread miss 9.02 vs close 8.78; behind
+   the close early (+0.61 first 20 days), level from day 90. No real bets; phase 3 (live pages) = paper only.
 
 ## Model
 
