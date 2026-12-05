@@ -729,11 +729,18 @@ about 15–27%.
 - **Reported:** v6's gap (does v6 lean against the top-10 team?) and ATS of fading the top-10 team at the bettable open.
   About 10 games a season; nothing is decided by it.
 
-### X-PBP and neutral pace (written 2026-12-05; draft until the user approves the text; not in any count)
+### X-PBP and neutral pace (written and approved by the user 2026-12-05; not in any count)
 Full text in `docs/plan-2027.md` §10. **X-PBP** (§10.1): a play-level luck measure (fumbles, interceptable passes,
 PPA on non-turnover plays) reported beside Test L's X in 2027, never selecting a bet. **Neutral pace** (§10.2): Stage A
 accuracy test of `v6-pace` (seconds per play in one-score games) on the 2018–25 walk-forward after the Dec 7 queue;
 a pass earns only a reported-only 2027 paper model. Neither takes a college-family slot (bar stays 2.54).
+
+### v6-all, v6-ridge and H-STACK (drafted and approved by the user 2026-12-05; not in any count)
+Full text in `docs/plan-2027.md` §11. `v6-all` = v6 + every group that showed a real accuracy gain (coach career,
+T4 batch, SP+ prior, special teams from `plays`, Round 4 drive metrics, schedule spots, neutral pace if its Stage A
+passes), Ridge with α chosen walk-forward; `v6-ridge` = v6's columns under the same fit; `H-STACK` = equal-weight mean of
+v6, v6-ht2b, v6-ht4, v6-all. Reported only in 2027 on an accuracy and an independence scorecard; no backtest look at
+results or lines (hindsight-picked list; T4's no-variants rule).
 
 ### Reversal check, both leagues, reported only (registered 2026-11-27; not judged, not in any count)
 - **Why:** Moskowitz (2021) finds about half of an average NFL open → close move is reversed by the result (coefficient
