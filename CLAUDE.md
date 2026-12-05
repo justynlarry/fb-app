@@ -534,6 +534,9 @@ Store times in UTC; display in the user's local time zone (`TZ` in `.env`).
    Result cell (`TEAM_QBS_SQL`, `add_team_qbs`, Claude keyed it at the user's request, rule unchanged): most passes,
    others with 5+, "not <usual QB>" badge when someone other than the season's most frequent leader led. No QB line
    where the file names no passer: ~40 FBS games a season 2016–20, 56–65 in 2021–22 (e.g. all 2021 bowls / CFP), 0–6 since.
+   **Model / challenger uses: `docs/plan-2027.md` §10** (written 2026-12-05, draft until approved; no slot, bar stays 2.54):
+   X-PBP (play-level luck beside Test L's X, reported only, needs 063 `is_fumble` / `is_breakup` + reload), neutral-pace
+   Stage A (`v6-pace`, totals accuracy rule, after the Dec 7 queue), and notes (defensive points look, QB data off CFBD).
 
 ## Model
 
