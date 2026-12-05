@@ -15,7 +15,7 @@
   <link rel="icon" type="image/webp" href="/static/img/lokis-toboggan-icon.webp?v=2026-11-30a">
   <link rel="apple-touch-icon" href="/static/img/apple-touch-icon.png?v=2026-12-02a">
   <link rel="preload" href="/static/fonts/barlow-condensed-700.woff2?v=2026-12-02a" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/static/style.css?v=2026-12-05-qb">
+  <link rel="stylesheet" href="/static/style.css?v=2026-12-05-models">
   <script src="/static/htmx.min.js" defer></script>
   <script src="/static/site.js?v=2026-12-02b" defer></script>
   <script src="/static/team-search.js?v=2026-12-04a" defer></script>
@@ -58,6 +58,7 @@
       <a href="/results" class="{{ 'active' if active == 'results' }}">Results</a>
       <a href="/bets" class="{{ 'active' if active == 'bets' }}">My bets</a>
       <a href="/backtest" class="{{ 'active' if active == 'backtest' }}">Backtest</a>
+      <a href="/models" class="{{ 'active' if active == 'models' }}">Models</a>
       {%- if user.is_admin %}
       {%- set nav_todo = request.state.admin_todo if request.state.admin_todo is defined else none %}
       <a href="/admin" class="{{ 'active' if active == 'admin' }}">Admin

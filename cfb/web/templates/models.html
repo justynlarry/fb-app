@@ -1,0 +1,185 @@
+{% extends "base.html" %}
+{% block title %}Models{% endblock %}
+{% from "_macros.html" import league_tabs %}
+
+{#- Plain-words summary of every model and challenger (2026-12-05). Text only: no records or results here, so the
+    page never becomes a daily look at the challengers (their tests are pre-registered; see docs/plan-2027.md and
+    docs/model-tests.md). `running` = the versions the code produces for this league today (main.py models_page);
+    any of them missing from the lists below is shown at the bottom, so the page can't silently fall behind.
+
+    status: live | judged | reported | reference | planned | parked -#}
+{% block content %}
+{%- set STATUS = {
+  'live': ('Live', 'The line on Our Lines; picks come from it.'),
+  'judged': ('Paper · judged', 'Saved every morning, never bet. Judged once by a rule written in advance.'),
+  'reported': ('Paper · reported', 'Saved every morning, never bet. Shown for comparison; can\'t be adopted on its own.'),
+  'reference': ('Reference', 'Kept to compare against.'),
+  'planned': ('Planned', 'Written down, not running yet.'),
+  'parked': ('Parked', 'Built or partly built, then set aside.'),
+} %}
+
+{%- set MODELS = {
+  'cfb': {
+    'intro': 'Every college model starts from the same idea: rate each team\'s offense and defense from how well it plays snap by snap, adjust for who it played, then predict how many points each team scores. Line = home − away, total = home + away. Betting lines are never an input; they are only used to judge the models.',
+    'models': [
+      {'name': 'v5', 'status': 'live', 'title': 'The current model',
+       'what': [
+         'Ratings: for each team, offense and defense numbers for pass and rush efficiency (EPA per play), success rate, explosiveness, pace (plays) and points, with garbage time left out.',
+         'Each rating is adjusted for the opponent and home field by a ridge regression, which also pulls teams toward average when there are few games.',
+         'Recent games count more (a game 4 weeks old counts half). Last season\'s games count a little early on and fade out by week 6.',
+         'Points model: a regression turns the ratings into each team\'s expected points, adding home field, talent, returning production, a new head coach (faded over the first 16 weeks) and a mid-season coach firing.',
+       ],
+       'when': 'Live since 2026-11-12.'},
+      {'name': 'v6', 'status': 'judged', 'title': 'The 2027 model in waiting',
+       'what': [
+         'v5 plus two additions that passed backtests on accuracy:',
+         'Full matchup: each team\'s own defense against the opponent\'s offense, not only its offense against their defense.',
+         'New coordinators: a new offensive or defensive coordinator this season (from Wikipedia), faded like a new head coach.',
+         'Coach career is added too if holdout 5A confirms it (run on or after Dec 7).',
+       ],
+       'when': 'Frozen before 2027 week 0 after a no-harm check in August; becomes the live line for 2027.'},
+      {'name': 'v6-ht4', 'status': 'judged', 'title': 'v6 + extra team stats',
+       'what': ['v6 plus 8 more advanced team stats from CFBD (offensive line yards, stuff rate, short-yardage success, second-level and open-field yards, success on standard and passing downs), rated the same way as the others.'],
+       'when': 'Judged on 2027–29 pooled: does it leave less for the closing line to correct?'},
+      {'name': 'v6-ht2b', 'status': 'judged', 'title': 'v6 with "moving" ratings',
+       'what': [
+         'Same columns as v6, but the ratings come from a state-space (Kalman) filter: each team\'s strength drifts week to week and each game nudges it.',
+         'The most accurate model in backtests, but it agreed with the market more and picked worse, so it is tracked rather than used.',
+       ],
+       'when': 'Judged after 2027 on accuracy plus two no-harm checks. H-AVG, the plain average of v6 and v6-ht2b, is judged the same way.'},
+      {'name': 'v6-pts', 'status': 'judged', 'title': 'The floor',
+       'what': ['v6 with only the points ratings, no per-play efficiency stats. If v6 can\'t beat this, the per-play stats aren\'t earning their place.'],
+       'when': 'Judged after 2027.'},
+      {'name': 'v6-noT1', 'status': 'reported', 'title': 'v6 without full matchup',
+       'what': ['v5 plus new coordinators only. Shows how much the full-matchup rows add live.'],
+       'when': 'Reported after 2027.'},
+      {'name': 'v6-ridge', 'status': 'reported', 'title': 'v6 fitted with ridge',
+       'what': ['v6\'s own columns, but the points model is a ridge regression (shrinks every weight a little; the amount is chosen on the season before). The fair comparison for v6-all.'],
+       'when': 'Reported after 2027.'},
+      {'name': 'v6-all', 'status': 'reported', 'title': 'Everything together',
+       'what': [
+         'v6 plus every small idea that helped accuracy on its own: coach career record, a faded preseason SP+ prior, special-teams EPA, drive stats (points per scoring chance, field position), schedule spots (bye, short week, travel).',
+         'Fitted with ridge so the many weak columns can\'t overfit. Runs at 08:30, after last night\'s play-by-play is loaded.',
+       ],
+       'when': 'Reported after 2027: does stacking small gains add up?'},
+      {'name': 'b1-total', 'status': 'judged', 'title': 'Market-shaped totals benchmark',
+       'what': [
+         'Not a football model: a ridge regression learned from earlier seasons\' closing totals only (no scores), so it predicts what the market would usually post.',
+         'Used to check whether our total disagreements carry information beyond "what the market normally does". Never feeds our own lines.',
+       ],
+       'when': 'Judged on 2027–29 pooled.'},
+      {'name': 'v6-pace', 'status': 'planned', 'title': 'v6 + neutral pace',
+       'what': ['v6 plus each team\'s pace in close-game situations (seconds per play on drives with the score within 8), from drive data. Aimed at totals.'],
+       'when': 'Stage A backtest after the Dec 7 queue; built but switched off until then.'},
+      {'name': 'H-STACK', 'status': 'planned', 'title': 'Average of four',
+       'what': ['The plain average of v6, v6-ht2b, v6-ht4 and v6-all. A formula on saved numbers, not a separate model.'],
+       'when': 'Reported after 2027.'},
+    ],
+  },
+  'nfl': {
+    'intro': 'Same shape as college: opponent-adjusted offense and defense ratings from EPA per play (nflverse play-by-play), then a regression predicts each team\'s points. The NFL has one extra piece college lacks: the starting quarterback.',
+    'models': [
+      {'name': 'nfl-v3', 'status': 'live', 'title': 'The current model',
+       'what': [
+         'Ratings: pass and rush EPA, success, explosiveness, pace and points for offense and defense, adjusted for opponent and home field. A game 6 weeks old counts half; last season counts half at the start and fades over 12 weeks.',
+         'Full matchup: both teams\' offense against the other\'s defense.',
+         'Starting QB: how much better or worse this week\'s starter is than the team\'s recent quarterbacks, from his EPA per dropback (about 26 points per 1.0 EPA per dropback).',
+       ],
+       'when': 'Live since 2026-11-16 (accuracy and calibration, not a proven betting edge).'},
+      {'name': 'nfl-v3-wk', 'status': 'judged', 'title': 'Ratings that matter more as the season goes',
+       'what': ['nfl-v3 plus columns that let each rating\'s weight change with weeks played: nfl-v3 is too confident with 0–2 weeks of data and too timid late in the season.'],
+       'when': 'Judged after 2028 on calibration by week.'},
+      {'name': 'nfl-v2', 'status': 'reported', 'title': 'nfl-v3 without full matchup',
+       'what': ['The previous live model: offense ratings against the opponent\'s defense, plus the QB adjustment.'],
+       'when': 'Reported.'},
+      {'name': 'nfl-v3-auto-override', 'status': 'reported', 'title': 'nfl-v3 + automatic QB-out override',
+       'what': ['When the model\'s starter is listed Out or Doubtful, apply the suggested backup-QB override automatically.'],
+       'when': 'Shadow: reported; can only nominate itself for a later judged test.'},
+      {'name': 'nfl-v3-auto-avail', 'status': 'reported', 'title': 'nfl-v3 + other missing starters',
+       'what': ['Also subtracts the estimated cost of non-QB starters listed out (or likely out), by position.'],
+       'when': 'Shadow: reported.'},
+      {'name': 'nfl-v3-blend', 'status': 'reported', 'title': 'nfl-v3 mixed with the Monday line',
+       'what': ['A weighted mix of nfl-v3 and the Monday opening line, with the weight learned from earlier seasons. Tests whether the market\'s opener adds anything. Never used for our own line.'],
+       'when': 'Shadow: reported.'},
+      {'name': 'B1 (NFL totals)', 'status': 'judged', 'title': 'Market-shaped totals benchmark',
+       'what': ['Like college b1-total: predicts the usual closing total from earlier closes. Used in the N-TOT-B1 test of whether nfl-v3\'s total gap predicts the Monday-to-close move.'],
+       'when': 'Judged after 2027 (computed in the report, not saved daily).'},
+    ],
+  },
+  'nba': {
+    'intro': 'Basketball is rated per possession: offense and defense ratings before each game day, recency measured in days, then a regression predicts each team\'s points. Paper only this season.',
+    'models': [
+      {'name': 'nba-v1', 'status': 'judged', 'title': 'Team ratings model',
+       'what': [
+         'Ratings: points per 100 possessions, pace, effective FG%, turnover rate, offensive rebound rate, free-throw rate and 3-point attempt rate, for offense and defense, adjusted for opponent and home court. A game 45 days old counts half.',
+         'Points model: expected possessions × efficiency, plus home court, back-to-backs and 3+ days of rest for both teams.',
+         'Predicted every morning against ESPN\'s line at 6 AM Mountain.',
+       ],
+       'when': 'Frozen until the one judging run around 2027-04-20 (§16). A pass makes it eligible for small 2027–28 stakes.'},
+      {'name': 'nba-v2', 'status': 'parked', 'title': 'Player availability',
+       'what': ['Adjust for players who sit, from each player\'s on/off value. Even with hindsight it barely helped, so it is parked.'],
+       'when': 'Parked 2026-12-03.'},
+    ],
+  },
+  'cbb': {
+    'intro': 'Men\'s Division I. The same method as the NBA model, adapted to ~360 teams: lower-division opponents are pooled into one "non-D-I" team, and neutral sites get no home court.',
+    'models': [
+      {'name': 'cbb-v1', 'status': 'judged', 'title': 'Team ratings model',
+       'what': [
+         'Ratings per possession (efficiency, pace, shooting, turnovers, rebounding, free throws, 3-point rate), adjusted for opponent and home court. A game 90 days old counts half.',
+         'Points model: expected pace × efficiency, plus home court, back-to-backs and rest.',
+         'Predicted every morning against ESPN\'s line at 6 AM Mountain.',
+       ],
+       'when': 'Frozen until the one judging run around 2027-04-20 (§16).'},
+    ],
+  },
+} %}
+
+{%- set info = MODELS[league] %}
+{%- set described = info.models|map(attribute='name')|list %}
+{%- set undescribed = running|reject('in', described)|list %}
+
+<div class="page-head page-head-row">
+  <div>
+    <h1>Models</h1>
+    <p class="muted">What each model and challenger does, in plain words. Records live on Results and Backtest.</p>
+  </div>
+  {{ league_tabs('/models', league, nba=true, cbb=true) }}
+</div>
+
+<p class="models-intro">{{ info.intro }}</p>
+
+<div class="models-grid">
+  {%- for m in info.models %}
+  {%- set st = STATUS[m.status] %}
+  <article class="card model-card model-{{ m.status }}">
+    <header>
+      <h2><code>{{ m.name }}</code> <span class="model-title">{{ m.title }}</span></h2>
+      <span class="model-status" title="{{ st[1] }}">{{ st[0] }}</span>
+    </header>
+    <ul>
+      {%- for line in m.what %}<li>{{ line }}</li>{% endfor %}
+    </ul>
+    <p class="model-when muted">{{ m.when }}</p>
+  </article>
+  {%- endfor %}
+</div>
+
+{%- if undescribed %}
+<div class="note model-missing">
+  Running but not described here yet: {% for v in undescribed %}<code>{{ v }}</code>{{ ', ' if not loop.last }}{% endfor %}.
+</div>
+{%- endif %}
+
+<details class="fold models-legend">
+  <summary>What the labels mean</summary>
+  <dl>
+    {%- for key, st in STATUS.items() %}
+    <dt><span class="model-status model-{{ key }}">{{ st[0] }}</span></dt><dd>{{ st[1] }}</dd>
+    {%- endfor %}
+  </dl>
+  <p class="muted">"Judged" items each have one rule, written before any result, and are checked once (the rules are
+    in docs/model-tests.md and docs/plan-2027.md). Paper models are never shown with their running records, so
+    nobody is tempted to pick a winner early.</p>
+</details>
+{% endblock %}

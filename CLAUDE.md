@@ -569,6 +569,13 @@ Store times in UTC; display in the user's local time zone (`TZ` in `.env`).
    - **X-PBP breach:** a code check printed its 2026 measures (recorded in plan-2027 §10.1). Never print X-PBP or §11.4
      measures on 2016–26 real data.
 
+30. **Models page (2026-12-05; Claude keyed all of it, Python included, at the user's request, rule unchanged):** `/models
+   [?league=]` (`models.html`, `models_page`, "Models" nav link after Backtest): one plain-words card per model and
+   challenger in all four leagues (status Live / Paper · judged / Paper · reported / Reference / Planned / Parked). The text
+   is the `MODELS` dict in the template. **Text only, no records** (no daily look at pre-registered challengers). `running`
+   (from `paper.all_versions()` + `LATE_VERSIONS`, `paper.versions_for("nfl")`, the basketball versions) puts a "Running but
+   not described" note on the page for any version without a card: **update the card when a model is added, frozen or dropped.**
+
 ## Model
 
 - **Goal: our own independent line, not a copy of the market.** Market lines (CFBD `lines`,

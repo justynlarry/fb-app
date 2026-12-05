@@ -1861,3 +1861,28 @@ details.fold:not([open]) > summary .section-title { margin-bottom: 0.4rem; }
    The phone card layout sets display on rows, which would override the hidden attribute. */
 .scores tr[hidden] { display: none !important; }
 .matchup-filter select { padding: 0.3rem 0.45rem; }
+
+/* Models page (models.html): one card per model, status chip top right. */
+.models-intro { max-width: 62rem; margin: 0 0 1rem; }
+.models-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr)); gap: 0.9rem; margin-bottom: 1.25rem; }
+.model-card { border-left: 4px solid var(--border); }
+.model-card header { display: flex; justify-content: space-between; align-items: flex-start; gap: 0.6rem; }
+.model-card h2 { font-size: 1.02rem; margin: 0.1rem 0 0.4rem; line-height: 1.3; }
+.model-card h2 code { font-size: 0.95rem; }
+.model-title { display: block; font-weight: 500; color: var(--muted); font-size: 0.88rem; }
+.model-card ul { margin: 0.2rem 0 0.5rem; padding-left: 1.1rem; font-size: 0.9rem; }
+.model-card li { margin-bottom: 0.3rem; }
+.model-when { font-size: 0.82rem; margin: 0; }
+.model-status { flex: none; font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em;
+  padding: 0.15rem 0.45rem; border-radius: 999px; background: var(--neutral-bg); color: var(--muted); white-space: nowrap; }
+.model-live { border-left-color: var(--good); }
+.model-live .model-status, .model-status.model-live { background: var(--toward-bg); color: var(--toward); }
+.model-judged { border-left-color: #b7791f; }
+.model-judged .model-status, .model-status.model-judged { background: rgba(183, 121, 31, 0.15); color: #8a5a12; }
+.model-parked, .model-planned { opacity: 0.85; }
+.model-missing { margin-bottom: 1rem; }
+.models-legend dl { display: grid; grid-template-columns: max-content 1fr; gap: 0.35rem 0.8rem; align-items: center; margin: 0.6rem 0; }
+.models-legend dd { margin: 0; font-size: 0.9rem; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .model-judged .model-status,
+  :root:not([data-theme="light"]) .model-status.model-judged { color: #f0b860; } }
+:root[data-theme="dark"] .model-judged .model-status, :root[data-theme="dark"] .model-status.model-judged { color: #f0b860; }

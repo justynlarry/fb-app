@@ -3019,6 +3019,22 @@ def nba_lean(g):
     return lean
 
 
+@app.get("/models")
+def models_page(request: Request, league: str = "cfb"):
+    """Plain-words summary of every model and challenger per league (the text lives in models.html). Text only, no
+    records. `running` = the versions the code produces today, so the page can flag one it doesn't describe yet."""
+    league = pick_score_league(league)
+    running = {
+        "cfb": paper.all_versions() + paper.LATE_VERSIONS,
+        "nfl": paper.versions_for("nfl"),
+        "nba": [NBA_MODEL_VERSION],
+        "cbb": [CBB_MODEL_VERSION],
+    }
+    return templates.TemplateResponse(
+        request, "models.html", {"active": "models", "league": league, "running": running[league]}
+    )
+
+
 @app.get("/bowls")
 def bowls_page(request: Request, season: int | None = None):
     """CFP bracket and bowl games with our lines and picks (college). ?season=2027 for another season."""
