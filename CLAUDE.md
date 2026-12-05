@@ -558,11 +558,14 @@ Store times in UTC; display in the user's local time zone (`TZ` in `.env`).
      plays; ~10 min) with its own `paper_check_late`; `python -m cfb.paper 2026 --late`. Admin lists `plays` and both.
    - **`report_2027.py`:** `luck_pbp` (X-PBP, §10.1; `luck_x(..., strict=True)`; Test L's X identical) and
      `section11` (§11.4 scorecards, season-week bootstrap; checked on synthetic data only).
-   - **Build check (2026, judges nothing):** α = 1000 for both Ridge versions (top of the grid); 2026 line SD v6 16.56,
+   - **Build check (2026, judges nothing):** α = 1000 for both Ridge versions (top of the old grid; still 1000 with the grid extended to 100,000, so interior); 2026 line SD v6 16.56,
      v6-ridge 16.29, v6-all 16.54; correlation with v6 0.998 / 0.989; mean |diff| 0.80 / 1.93; no missing values;
      coach career 0 in 2017–18 (v5 residuals start 2018).
-   - **Neutral-pace coverage is low before 2024** (467–711 team-games a season vs ~1,500 since): the file's clock often
-     doesn't move between plays (2018: 62% zero gaps vs 38% in 2025). Matters for Stage A (§10.2).
+   - **The play-by-play clock often doesn't move between plays before 2024** (2018: 62% zero gaps vs 38% in 2025), so a
+     play-level pace covered only 467–711 team-games a season in 2016–23: replaced by the drive version (below).
+   - **Amendments (user, same day, before any result):** X-PBP uses 4 stats (stat 5 dropped: breakups 5–6% of passes
+     2016–19, 0.4–0.75% 2020–24, 2.6% 2025, 9.6% 2026); `neutral_pace` from drives (`drive_times`, 4+ neutral drives and
+     20+ plays; coverage 65–69% every season); `RIDGE_ALPHAS` up to 100,000.
    - **X-PBP breach:** a code check printed its 2026 measures (recorded in plan-2027 §10.1). Never print X-PBP or §11.4
      measures on 2016–26 real data.
 

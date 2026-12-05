@@ -734,6 +734,9 @@ Full text in `docs/plan-2027.md` §10. **X-PBP** (§10.1): a play-level luck mea
 PPA on non-turnover plays) reported beside Test L's X in 2027, never selecting a bet. **Neutral pace** (§10.2): Stage A
 accuracy test of `v6-pace` (seconds per play in one-score games) on the 2018–25 walk-forward after the Dec 7 queue;
 a pass earns only a reported-only 2027 paper model. Neither takes a college-family slot (bar stays 2.54).
+**Amendments 2026-12-05 (user, before any result):** X-PBP drops stat 5 (breakups coded differently each season);
+neutral pace measured from drives (`drive_times`), not the play clock; v6-all / v6-ridge α grid extended to 100,000.
+Texts and reasons in plan-2027 §10.1, §10.2, §11.2.
 **Breach recorded 2026-12-05:** a code check printed X-PBP's six measures on 2026 games (numbers and the breakup data
 gap of 2020–24 are in plan-2027 §10.1). The rule is unchanged; 2027 is untouched.
 

@@ -782,18 +782,18 @@ def leans(season, version):
 
 
 # ----------------------------------------------------------- X-PBP: play-level luck beside Test L (plan-2027 10.1)
-XPBP_STATS = ["success", "ppa_clean", "plays", "fumble_rate", "int_rate"]
+# Amended 2026-12-05 (plan-2027 10.1): "interceptable passes" dropped (breakups coded differently each season), so
+# interceptions count wholly as luck, like fumble recoveries.
+XPBP_STATS = ["success", "ppa_clean", "plays", "fumble_rate"]
 
 # Per team-game, non-garbage scrimmage plays (pass, rush, or a fumble play: ~2,600 fumbles sit on rows flagged as
-# neither, e.g. aborted snaps).  Interceptable passes = interceptions + passes broken up.
+# neither, e.g. aborted snaps).
 XPBP_SQL = """
 SELECT p.game_id, p.offense_id AS team_id,
        avg(p.success::int)::float8 AS success,
        (avg(p.ppa) FILTER (WHERE NOT p.is_turnover))::float8 AS ppa_clean,
        count(*)::float8 AS plays,
-       avg(p.is_fumble::int)::float8 AS fumble_rate,
-       (count(*) FILTER (WHERE starts_with(p.play_type, 'Interception') OR p.is_breakup))::float8
-           / nullif(count(*) FILTER (WHERE p.is_pass), 0) AS int_rate
+       avg(p.is_fumble::int)::float8 AS fumble_rate
 FROM plays p
 JOIN games g ON g.id = p.game_id
 WHERE g.league = 'cfb'

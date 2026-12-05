@@ -65,7 +65,7 @@ VERSION_FEATURES = {
 
 # plan-2027 11.2: these versions fit Ridge on standardized columns, alpha chosen on the season before the predicted one
 RIDGE_VERSIONS = {"v6-all", "v6-ridge"}
-RIDGE_ALPHAS = [0.1, 1, 10, 100, 1000]
+RIDGE_ALPHAS = [0.1, 1, 10, 100, 1000, 10000, 100000]     # 10,000 / 100,000 added 2026-12-05 (amendment, 11.2)
 LAST_ALPHA = {}             # {version: alpha chosen in the latest train()}, for the build check and logs
 
 # Which teams start this season with a new coordinator (coordinators.is_new; NULL = no previous season = not new)

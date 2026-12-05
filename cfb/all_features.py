@@ -67,27 +67,25 @@ WHERE g.league = 'cfb'
 GROUP BY p.game_id, t.team_id
 """
 
-# Seconds per play in one-score games (plan-2027 10.2): the previous scrimmage play by the same offense in the same
-# game, quarter and drive; 1-60 seconds; not the last 2:00 of Q2 / Q4; 10+ timed plays or missing
+# Seconds per play in one-score games (plan-2027 10.2, amended 2026-12-05: from drives, because the play-by-play clock
+# often doesn't move between plays before 2024).  Neutral drives: start within 8 points, not garbage time, regulation,
+# not starting inside the last 2:00 of Q2 / Q4, not ending at the end of a half or the game, in time_ok games (view
+# drive_times' chosen clock).  neutral_pace = drive seconds / plays over those drives; 4+ drives and 20+ plays or missing.
 PACE_SQL = """
-WITH s AS (
-    SELECT p.game_id, p.offense_id, p.period, p.clock_s, p.offense_score, p.defense_score,
-           lag(p.clock_s) OVER (PARTITION BY p.game_id, p.offense_id, p.period, p.drive_source_id
-                                ORDER BY p.play_number) AS prev_clock
-    FROM plays p
-    JOIN games g ON g.id = p.game_id
-    WHERE g.league = 'cfb'
-      AND (p.is_pass OR p.is_rush)
-      AND p.period BETWEEN 1 AND 4
-)
-SELECT game_id, offense_id AS team_id, avg(prev_clock - clock_s)::float8 AS neutral_pace
-FROM s
-WHERE offense_score IS NOT NULL AND defense_score IS NOT NULL
-  AND abs(offense_score - defense_score) <= 8
-  AND NOT (period IN (2, 4) AND clock_s <= 120)
-  AND prev_clock - clock_s BETWEEN 1 AND 60
-GROUP BY game_id, offense_id
-HAVING count(*) >= 10
+SELECT t.game_id, t.offense_id AS team_id, (sum(t.drive_s)::float8 / sum(t.plays)) AS neutral_pace
+FROM drive_times t
+JOIN drives d ON d.id = t.id
+JOIN games g ON g.id = t.game_id
+WHERE g.league = 'cfb'
+  AND t.time_ok
+  AND NOT t.is_garbage
+  AND t.start_period BETWEEN 1 AND 4
+  AND abs(t.start_offense_score - t.start_defense_score) <= 8
+  AND NOT (t.start_period IN (2, 4) AND d.start_clock_s <= 120)
+  AND t.plays >= 1 AND t.drive_s > 0
+  AND t.result NOT IN ('END OF HALF', 'END OF GAME', 'END OF 4TH QUARTER')
+GROUP BY t.game_id, t.offense_id
+HAVING count(*) >= 4 AND sum(t.plays) >= 20
 """
 
 # Round 4's drive metrics, garbage time out, regulation drives.  Opportunity = a drive that ends at or inside the
