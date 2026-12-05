@@ -14,6 +14,8 @@ None of these decides anything during the season. Each is reported once after th
   dk_lookahead    Test F: our line against DraftKings' first-seen line when that line was posted before bet time
                   (a lookahead line), graded at DraftKings' number and price on 3+ gaps
   nfl_tot_b1      NFL N-TOT-B1 (judged, plan-2027 8.3): Monday -> last median total move on nfl-v3's raw gap, B1 in
+  xpbp            X-PBP (plan-2027 10.1): play-level luck beside Test L's X; line move / result slopes, thirds, coverage
+  section11       plan-2027 11.4: v6-all, v6-ridge, H-STACK (and H-AVG) vs v6: accuracy, independence, information
 Conference tier (Holdout T) is added only if Holdout T is "supported" on December 7.
 """
 
@@ -26,6 +28,7 @@ from psycopg.rows import dict_row
 from scipy.stats import norm
 from sklearn.linear_model import LinearRegression
 
+from cfb.all_features import GARBAGE_SQL
 from cfb.db import connect
 from cfb.model import MODEL_VERSION
 
@@ -399,24 +402,34 @@ FROM games WHERE league = 'cfb' AND season BETWEEN %(first)s AND %(season)s
 """
 
 
-def luck_x(season):
-    """{game_id: X} for every game of the season with both teams' previous-game luck (Test L's input)."""
+def luck_x(season, S=None, stats=LUCK_STATS, strict=False):
+    """{game_id: X} for every game of the season with both teams' previous-game luck (Test L's input).
+    S / stats: the per-team-game frame and its columns (default: Test L's, from team_game_stats).  strict=True
+    (X-PBP): a previous game without the stats gives no X (Test L's default instead looks back to the last game
+    that has them, as it always has)."""
     G = query(LUCK_GAMES_SQL, {"first": 2016, "season": season})
-    S = query("SELECT game_id, team_id, " + ", ".join(LUCK_STATS) + " FROM team_game_stats")
+    if S is None:
+        S = query("SELECT game_id, team_id, " + ", ".join(stats) + " FROM team_game_stats")
     done = G[G["completed"] & G["home_points"].notna()].copy()
     done["margin"] = done["home_points"] - done["away_points"]
     h = S.add_prefix("h_").rename(columns={"h_game_id": "game_id", "h_team_id": "home_id"})
     a = S.add_prefix("a_").rename(columns={"a_game_id": "game_id", "a_team_id": "away_id"})
-    GS = done.merge(h, on=["game_id", "home_id"]).merge(a, on=["game_id", "away_id"])
-    D = ["d_" + m for m in LUCK_STATS]
-    for m in LUCK_STATS:
+    how = "left" if strict else "inner"
+    GS = done.merge(h, on=["game_id", "home_id"], how=how).merge(a, on=["game_id", "away_id"], how=how)
+    D = ["d_" + m for m in stats]
+    for m in stats:
         GS["d_" + m] = GS["h_" + m].astype(float) - GS["a_" + m].astype(float)
-    GS = GS.dropna(subset=D)
+    if not strict:
+        GS = GS.dropna(subset=D)
+    has_stats = GS[D].notna().all(axis=1)
     fbs2 = (GS["hc"] == "fbs") & (GS["ac"] == "fbs")
-    train = GS[fbs2 & (GS["season"] < season)]
+    train = GS[has_stats & fbs2 & (GS["season"] < season)]
     fit = LinearRegression().fit(train[D], train["margin"])         # deserved margin, from seasons before this one
     cur = GS[GS["season"] == season].copy()
-    cur["home_luck"] = cur["margin"] - fit.predict(cur[D])
+    cur["home_luck"] = np.nan
+    rated = has_stats.loc[cur.index]
+    if rated.any():
+        cur.loc[rated, "home_luck"] = cur.loc[rated, "margin"] - fit.predict(cur.loc[rated, D])
     tl = pd.concat([
         pd.DataFrame({"team_id": cur["home_id"], "opp_cls": cur["ac"], "t": cur["start_time"], "luck": cur["home_luck"]}),
         pd.DataFrame({"team_id": cur["away_id"], "opp_cls": cur["hc"], "t": cur["start_time"], "luck": -cur["home_luck"]}),
@@ -768,6 +781,209 @@ def leans(season, version):
     return out
 
 
+# ----------------------------------------------------------- X-PBP: play-level luck beside Test L (plan-2027 10.1)
+XPBP_STATS = ["success", "ppa_clean", "plays", "fumble_rate", "int_rate"]
+
+# Per team-game, non-garbage scrimmage plays (pass, rush, or a fumble play: ~2,600 fumbles sit on rows flagged as
+# neither, e.g. aborted snaps).  Interceptable passes = interceptions + passes broken up.
+XPBP_SQL = """
+SELECT p.game_id, p.offense_id AS team_id,
+       avg(p.success::int)::float8 AS success,
+       (avg(p.ppa) FILTER (WHERE NOT p.is_turnover))::float8 AS ppa_clean,
+       count(*)::float8 AS plays,
+       avg(p.is_fumble::int)::float8 AS fumble_rate,
+       (count(*) FILTER (WHERE starts_with(p.play_type, 'Interception') OR p.is_breakup))::float8
+           / nullif(count(*) FILTER (WHERE p.is_pass), 0) AS int_rate
+FROM plays p
+JOIN games g ON g.id = p.game_id
+WHERE g.league = 'cfb'
+  AND (p.is_pass OR p.is_rush OR starts_with(p.play_type, 'Fumble'))
+  AND NOT """ + GARBAGE_SQL + """
+GROUP BY p.game_id, p.offense_id
+"""
+
+MARGINS_SQL = """
+SELECT id AS game_id, (home_points - away_points)::float AS margin
+FROM games WHERE league = 'cfb' AND season = %(season)s AND home_points IS NOT NULL
+"""
+
+
+def ols_se(X, y, seed=2027, n_boot=2000):
+    """OLS coefficients (intercept dropped) of y on the columns of X, with game-bootstrap SEs."""
+    X, y = np.asarray(X, float), np.asarray(y, float)
+    A = np.column_stack([np.ones(len(X)), X])
+    coef = lambda i: np.linalg.lstsq(A[i], y[i], rcond=None)[0][1:]
+    rng = np.random.default_rng(seed)
+    boots = np.array([coef(rng.integers(0, len(y), len(y))) for _ in range(n_boot)])
+    return coef(np.arange(len(y))), boots.std(axis=0)
+
+
+def luck_pbp(p, season):
+    """plan-2027 10.1's six measures, at the champion's bet time, beside Test L's X."""
+    x = luck_x(season)
+    xp = luck_x(season, query(XPBP_SQL), XPBP_STATS, strict=True)
+    margins = query(MARGINS_SQL, {"season": season})
+    d = p.assign(X=p["game_id"].map(x), XP=p["game_id"].map(xp)).dropna(subset=["bet_median", "last_median"])
+    with_x = d.dropna(subset=["X"])
+    out = {"6. coverage: games with X-PBP / games with X": f"{int(d['XP'].notna().sum())} / {len(with_x)}"}
+    d = d.dropna(subset=["XP"])
+    if len(d) < 10:
+        return out
+    move = (d["bet_median"] - d["last_median"]).values         # home margin terms, as Test L
+    b, se = slope_se(d["XP"].values, move)
+    out["1. slope of line move on X-PBP (expected sign: negative)"] = f"{b:+.4f} ± {se:.4f}"
+    both = d.dropna(subset=["X"])
+    if len(both) >= 10:
+        c, cse = ols_se(both[["X", "XP"]].values, (both["bet_median"] - both["last_median"]).values)
+        out["2. line move on X and X-PBP together"] = {"X": f"{c[0]:+.4f} ± {cse[0]:.4f}", "X-PBP": f"{c[1]:+.4f} ± {cse[1]:.4f}",
+                                                         "games": len(both)}
+        out["3. correlation of X and X-PBP"] = round(float(np.corrcoef(both["X"], both["XP"])[0, 1]), 3)
+    if len(d) >= 30:
+        t = d.assign(third=pd.qcut(d["XP"], 3, labels=["low X-PBP (away luckier)", "middle", "high X-PBP (home luckier)"]),
+                     move=move)
+        out["4. thirds"] = {str(k): {"n": len(g), "mean X-PBP": round(float(g["XP"].mean()), 1),
+                                     "mean line move (home margin)": round(float(g["move"].mean()), 2)}
+                            for k, g in t.groupby("third", observed=True)}
+    r = d.merge(margins, on="game_id")
+    if len(r) >= 10:
+        b, se = slope_se(r["XP"].values, (r["margin"] + r["bet_median"]).values)     # home margin - market home margin
+        out["5. slope of result (home margin - bet-time median) on X-PBP"] = f"{b:+.4f} ± {se:.4f}"
+    return out
+
+
+# ----------------------------------------------- plan-2027 11.4: v6-all, v6-ridge, H-STACK (and H-AVG) against v6
+STACK_VERSIONS = ["v6", "v6-ht2b", "v6-ht4", "v6-all"]          # H-STACK = their equal-weight mean (11.3)
+AVG_VERSIONS = ["v6", "v6-ht2b"]                                # H-AVG, as registered
+SECTION11_PAPER = STACK_VERSIONS + ["v6-ridge"]
+WEEK_BANDS = [(0, 4, "weeks 0-4"), (5, 9, "weeks 5-9"), (10, 99, "weeks 10+")]
+
+# Each version's latest paper row at or before the champion's bet-time pick (8.1), with the game's result
+PAPER_AT_BET_TIME_SQL = """
+SELECT f.game_id, v.version, pp.spread::float, pp.total::float, pp.weeks_played,
+       (g.away_points - g.home_points)::float AS result, (g.away_points + g.home_points)::float AS actual_total
+FROM pick_results f
+JOIN games g ON g.id = f.game_id
+CROSS JOIN unnest(%(versions)s::text[]) AS v(version)
+JOIN LATERAL (SELECT pp.spread, pp.total, pp.weeks_played FROM paper_predictions pp
+              WHERE pp.game_id = f.game_id AND pp.model_version = v.version AND pp.created_at <= f.recorded_at
+              ORDER BY pp.created_at DESC LIMIT 1) pp ON true
+WHERE f.taken = 'first' AND f.model_version = %(version)s AND g.season = %(season)s AND g.league = 'cfb'
+"""
+
+
+def section11_frame(p, season, version):
+    """One row per bet-time game: each model's spread / total (columns '<model> spread' / '<model> total', H-STACK and
+    H-AVG only where all their members have a row), the bet-time and last medians, result, week, tier."""
+    pp = query(PAPER_AT_BET_TIME_SQL, {"season": season, "version": version, "versions": SECTION11_PAPER})
+    if pp.empty:
+        return pd.DataFrame()
+    wide = pp.pivot_table(index="game_id", columns="version", values=["spread", "total"])
+    d = pd.DataFrame(index=wide.index)
+    for kind in ("spread", "total"):
+        for v in SECTION11_PAPER:
+            d[f"{v} {kind}"] = wide[kind][v] if v in wide[kind] else np.nan
+        d[f"H-STACK {kind}"] = d[[f"{v} {kind}" for v in STACK_VERSIONS]].mean(axis=1, skipna=False)
+        d[f"H-AVG {kind}"] = d[[f"{v} {kind}" for v in AVG_VERSIONS]].mean(axis=1, skipna=False)
+    facts = pp.drop_duplicates("game_id").set_index("game_id")[["result", "actual_total"]]
+    weeks = pp[pp["version"] == "v6"].set_index("game_id")["weeks_played"]
+    d = d.join(facts).assign(weeks_played=weeks)
+    cols = ["game_id", "week", "tier", "bet_median", "last_median", "bet_tmedian", "last_tmedian"]
+    return p[cols].merge(d.reset_index(), on="game_id")
+
+
+def slope(x, y):
+    x = x - x.mean()
+    return float((x * (y - y.mean())).sum() / (x * x).sum())
+
+
+def week_boot_se(d, stat, seed=2027, n_boot=2000):
+    """Season-week (cluster) bootstrap SE of stat(frame); d is one season, so the clusters are its weeks."""
+    groups = [g.index.values for _, g in d.groupby("week")]
+    rng = np.random.default_rng(seed)
+    vals = [stat(d.loc[np.concatenate([groups[i] for i in rng.integers(0, len(groups), len(groups))])])
+            for _ in range(n_boot)]
+    return float(np.std(vals))
+
+
+def paired(d, stat, m):
+    """stat(frame, model) for model m minus v6, and its season-week bootstrap SE: 'diff ± se'."""
+    diff = lambda f: stat(f, m) - stat(f, "v6")
+    return f"{diff(d):+.3f} ± {week_boot_se(d, diff):.3f}"
+
+
+def side_bets(d, m, lines_by_game, kind, min_gap=3.0, rows=None):
+    """Record of model m's side vs the bet-time median (gap >= min_gap; min_gap 0 = any lean), graded at the best
+    bettable number and price at bet time."""
+    col, bet = (f"{m} spread", "bet_median") if kind == "spread" else (f"{m} total", "bet_tmedian")
+    rows = d if rows is None else rows
+    outcomes, units = [], []
+    for _, r in rows.dropna(subset=[col, bet]).iterrows():
+        gap = r[col] - r[bet]
+        if gap == 0 or abs(gap) < min_gap or r["game_id"] not in lines_by_game:
+            continue
+        if kind == "spread":
+            side = "home" if gap < 0 else "away"        # home-side spreads: ours lower = home better than the market
+        else:
+            side = "over" if gap > 0 else "under"
+        bb = best_bet(lines_by_game[r["game_id"]], side)
+        if bb is None or pd.isna(r["result"]):
+            continue
+        o, u = grade(side, bb[0], bb[1], r["result"], r["actual_total"])
+        outcomes.append(o)
+        units.append(u)
+    return record(outcomes, units)
+
+
+def section11(p, season, version=MODEL_VERSION):
+    """plan-2027 11.4's three scorecards for v6-all, v6-ridge, H-STACK and H-AVG, each paired with v6 on the games
+    where both have a row at bet time.  Reported only; nothing here is judged or selects a bet."""
+    d = section11_frame(p, season, version)
+    if d.empty:
+        return {"games": 0}
+    lines = bet_time_lines(season, "cfb", version)
+    lines_by_game = {g: x for g, x in lines.groupby("game_id")} if len(lines) else {}
+    mae = lambda kind, actual: (lambda f, m: float((f[f"{m} {kind}"] - f[actual]).abs().mean()))
+    calib = lambda f, m: slope(f[f"{m} spread"], f["result"])
+    move_slope = lambda f, m: slope(f[f"{m} spread"] - f["bet_median"], f["last_median"] - f["bet_median"])
+    result_slope = lambda f, m: slope(f[f"{m} spread"] - f["bet_median"], f["result"] - f["bet_median"])
+    out = {}
+    for m in ("v6-all", "v6-ridge", "H-STACK", "H-AVG"):
+        g = d.dropna(subset=[f"{m} spread", "v6 spread", f"{m} total", "v6 total", "result"]).reset_index(drop=True)
+        if len(g) < 30:
+            out[m] = {"games": len(g)}
+            continue
+        mv = g.dropna(subset=["last_median"]).reset_index(drop=True)
+        acc = {"games": len(g),
+               "spread MAE (model, v6)": [round(mae("spread", "result")(g, m), 3), round(mae("spread", "result")(g, "v6"), 3)],
+               "Δ spread MAE": paired(g, mae("spread", "result"), m),
+               "Δ total MAE": paired(g, mae("total", "actual_total"), m),
+               "calibration slope (model, v6)": [round(calib(g, m), 3), round(calib(g, "v6"), 3)],
+               "Δ calibration slope": paired(g, calib, m)}
+        for lo, hi, label in WEEK_BANDS:
+            b = g[g["weeks_played"].between(lo, hi)].reset_index(drop=True)
+            acc[f"Δ spread MAE, {label}"] = paired(b, mae("spread", "result"), m) if len(b) >= 30 else f"n = {len(b)}"
+        gaps = lambda f, mm, kind, bet: (f[f"{mm} {kind}"] - f[bet])
+        ind = {"Δ line-move slope (bet-time median -> last median)": paired(mv, move_slope, m) if len(mv) >= 30 else None,
+               "Δ result slope at the bet-time median": paired(g, result_slope, m),
+               "3+ spread gaps (model, v6)": [int((gaps(g, m, "spread", "bet_median").abs() >= 3).sum()),
+                                              int((gaps(g, "v6", "spread", "bet_median").abs() >= 3).sum())],
+               "3+ total gaps (model, v6)": [int((gaps(g, m, "total", "bet_tmedian").abs() >= 3).sum()),
+                                             int((gaps(g, "v6", "total", "bet_tmedian").abs() >= 3).sum())],
+               "correlation of spread gaps with v6's": round(float(np.corrcoef(gaps(g, m, "spread", "bet_median"),
+                                                                               gaps(g, "v6", "spread", "bet_median"))[0, 1]), 3),
+               "correlation of total gaps with v6's": round(float(np.corrcoef(gaps(g, m, "total", "bet_tmedian").fillna(0),
+                                                                              gaps(g, "v6", "total", "bet_tmedian").fillna(0))[0, 1]), 3)}
+        passes = g[g["tier"] == "pass"]
+        info = {"ATS 3+ at the bettable number (model, v6)": [side_bets(g, m, lines_by_game, "spread"),
+                                                              side_bets(g, "v6", lines_by_game, "spread")],
+                "O/U 3+ at the bettable number (model, v6)": [side_bets(g, m, lines_by_game, "total"),
+                                                              side_bets(g, "v6", lines_by_game, "total")],
+                "leans in the champion's Pass games (model, v6)": [side_bets(g, m, lines_by_game, "spread", 0, passes),
+                                                                   side_bets(g, "v6", lines_by_game, "spread", 0, passes)]}
+        out[m] = {"accuracy": acc, "independence / edge": ind, "information only": info}
+    return out
+
+
 def report(season, version=MODEL_VERSION):
     p = bet_time_picks(season, version)
     if p.empty:
@@ -782,7 +998,9 @@ def report(season, version=MODEL_VERSION):
             "reversal_nfl": reversal(season, "nfl", "nfl-v3"),
             "censoring": censoring(season, version),
             "g5ats": g5ats(season, version),
-            "leans": leans(season, version)}
+            "leans": leans(season, version),
+            "xpbp": luck_pbp(p, season),
+            "section11": section11(p, season, version)}
 
 
 if __name__ == "__main__":

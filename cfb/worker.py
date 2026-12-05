@@ -421,6 +421,24 @@ def plays_job():
         run.message = f"{saved} plays in {games} games"
 
 
+def paper_models_late_job():
+    """v6-all (paper.LATE_VERSIONS, plan-2027 11.2) after the 08:00 plays job, then its own check
+    (jobs 'paper_models_late', 'paper_check_late').  Never a pick; skipped off-season like the plays job."""
+    season = current_season()
+    with job_run("paper_models_late") as run:
+        if not games_near(season):
+            run.message = "skipped: no games this week or next"
+            return
+        saved, errors = paper.run_late(season)
+        run.message = ", ".join(f"{v} {n}" for v, n in saved.items())
+        for e in errors:
+            run.fail(e)
+    try:
+        paper.check(season, "late")
+    except Exception as err:
+        print(f"late paper check FAILED: {err!r}")
+
+
 def coordinator_watch_job():
     """Keep coordinators current from Wikipedia: add the season's rows, queue mid-season changes for an admin."""
     season = current_season()
@@ -448,6 +466,7 @@ JOB_FUNCTIONS = {
     "cbb_daily": cbb_daily_job,
     "season_schedule": season_schedule_job,
     "plays": plays_job,
+    "paper_models_late": paper_models_late_job,
 }
 
 

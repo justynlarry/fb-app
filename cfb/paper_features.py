@@ -92,8 +92,9 @@ def weeks_played(regular, season, before):
     return int((weeks.groupby("week")["start_time"].max() < before).sum())
 
 
-def t4_ratings(tg, regular, season, before):
-    """{stat: ratings} using only team-games before 'before', weighted exactly like ratings.ratings_as_of."""
+def stat_ratings(tg, regular, season, before, stats):
+    """{stat: ratings} using only team-games before 'before', weighted exactly like ratings.ratings_as_of.
+    A team-game missing a stat is left out of that stat's fit only."""
     wp = weeks_played(regular, season, before)
     current = tg[(tg["season"] == season) & (tg["start_time"] < before)].copy()
     week = current["week"].where(current["season_type"] == "regular", wp)
@@ -107,17 +108,24 @@ def t4_ratings(tg, regular, season, before):
             parts.append(last)
     history = pd.concat(parts, ignore_index=True)
     out = {}
-    for stat in T4_STATS:
+    for stat in stats:
         h = history.dropna(subset=[stat]).copy()
         h[stat] = h[stat].astype(float)
         out[stat], _ = R.fit_ratings(h, stat)
     return out
 
 
-def add_t4_columns(rows):
-    """rows (from model.build_rows) plus the 16 T4 columns, each week rated from games before its first kickoff."""
+def t4_ratings(tg, regular, season, before):
+    """The 8 T4 stats' ratings (stat_ratings with T4_STATS)."""
+    return stat_ratings(tg, regular, season, before, list(T4_STATS))
+
+
+def rated_columns(rows, tg, stats, matchup=False):
+    """rows (from model.build_rows) plus off_<stat> / oppdef_<stat> for every stat, each week rated from team-games
+    before its first kickoff (tg: one row per team-game with the stats, as t4_team_games).  matchup=True also adds
+    def_<stat> (own defense) / oppoff_<stat> (opponent's offense), like model.add_match_columns.  A team with no
+    rating gets the league mean of the column."""
     from cfb.model import load_season_games
-    tg = t4_team_games()
     with connect() as conn:
         regular = pd.read_sql("SELECT season, week, start_time FROM games WHERE league = 'cfb' AND season_type = 'regular'", conn)
     games = pd.concat([load_season_games(s) for s in sorted(rows["season"].unique())])
@@ -126,13 +134,21 @@ def add_t4_columns(rows):
         sub = rows[rows["game_id"].isin(week_games["game_id"])][["game_id", "team_id", "opponent_id"]].copy()
         if sub.empty:
             continue
-        ratings = t4_ratings(tg, regular, season, week_games["start_time"].min())
-        for stat in T4_STATS:
+        ratings = stat_ratings(tg, regular, season, week_games["start_time"].min(), stats)
+        for stat in stats:
             r = ratings[stat]
             sub["off_" + stat] = sub["team_id"].map(r["off"]).fillna(r["off"].mean())
             sub["oppdef_" + stat] = sub["opponent_id"].map(r["def"]).fillna(r["def"].mean())
+            if matchup:
+                sub["def_" + stat] = sub["team_id"].map(r["def"]).fillna(r["def"].mean())
+                sub["oppoff_" + stat] = sub["opponent_id"].map(r["off"]).fillna(r["off"].mean())
         keyed.append(sub)
     return rows.merge(pd.concat(keyed), on=["game_id", "team_id", "opponent_id"], how="left")
+
+
+def add_t4_columns(rows, tg=None):
+    """rows (from model.build_rows) plus the 16 T4 columns, each week rated from games before its first kickoff."""
+    return rated_columns(rows, t4_team_games() if tg is None else tg, list(T4_STATS))
 
 
 # -------------------------------------------------------------------------------------------------------- T2(b)

@@ -5,6 +5,7 @@ H-AVG, H-TOT-B1), graded at bet time from the morning row in force then.
     docker compose exec worker python -m cfb.paper 2026          # predict now (replaces today's rows)
     docker compose exec worker python -m cfb.paper 2026 --check  # only the health check
     docker compose exec worker python -m cfb.paper 2026 --nfl    # NFL (also with --check)
+    docker compose exec worker python -m cfb.paper 2026 --late   # v6-all (LATE_VERSIONS; also with --check)
 
 The worker runs it inside the college daily update (job 'paper_models'), sharing that morning's walk-forward rows,
 then checks that every version wrote its rows (job 'paper_check'; a failed check shows on /admin and in /metrics).
@@ -15,6 +16,7 @@ import sys
 
 import pandas as pd
 
+from cfb import all_features
 from cfb import benchmark
 from cfb import model
 from cfb import nfl_model
@@ -29,11 +31,15 @@ TZ = os.environ.get("TZ", "America/Denver")
 # the champion's raw line and isn't repeated from this list, so at the 2027 freeze MODEL_VERSION becomes "v6" and "v5"
 # keeps running on paper with no change here.
 # v6-ht4 and v6-ht2b need their own rows (ROW_BUILDERS); the others use the morning's rows as they are.
-POINTS_VERSIONS = ["v6", "v6-ht4", "v6-ht2b", "v6-noT1", "v6-pts", "v5"]
+POINTS_VERSIONS = ["v6", "v6-ht4", "v6-ht2b", "v6-noT1", "v6-pts", "v5", "v6-ridge"]
 ROW_BUILDERS = {
     "v6-ht4": paper_features.add_t4_columns,
     "v6-ht2b": paper_features.state_space_rows,
+    "v6-all": all_features.add_all_columns,
 }
+# Run later in the morning (job 'paper_models_late', after the 08:00 plays job): they read last night's play-by-play
+# (plan-2027 11.2).  Checked by their own 'paper_check_late', so the 05:00 check doesn't expect them.
+LATE_VERSIONS = ["v6-all"]
 
 
 def points_versions():
@@ -44,8 +50,15 @@ def points_versions():
 
 
 def all_versions():
-    """Every college paper version that should write rows each morning."""
+    """Every college paper version that should write rows by the 05:00 check (LATE_VERSIONS have their own)."""
     return points_versions() + [benchmark.VERSION]
+
+
+def run_late(season):
+    """The LATE_VERSIONS (rows rebuilt, a few minutes).  Returns ({version: games saved}, [errors])."""
+    saved, errors, _ = run_points(season, LATE_VERSIONS)
+    print(f"late paper models: {saved}" + (f", errors: {errors}" if errors else ""))
+    return saved, errors
 
 
 # NFL (plan-2027 section 8.3; tiers in model-tests.md section 12): the champion's raw line (nfl-v3, the baseline),
@@ -61,6 +74,9 @@ def nfl_versions():
 
 
 def versions_for(league):
+    """league 'cfb', 'nfl', or 'late' (the college LATE_VERSIONS, checked after their own run)."""
+    if league == "late":
+        return LATE_VERSIONS
     return nfl_versions() + NFL_SHADOWS if league == "nfl" else all_versions()
 
 
@@ -88,19 +104,27 @@ def save(games, version):
     return len(games)
 
 
-def run(season, rows=None):
-    """Predict every paper version for the season's upcoming games.  Each version runs on its own, so one failure
-    doesn't stop the others.  Returns ({version: games saved}, [errors])."""
+def run_points(season, versions, rows=None):
+    """Predict these points versions for the season's upcoming games, each on its own (one failure doesn't stop the
+    others).  Returns ({version: games saved}, [errors], rows)."""
     saved, errors = {}, []
-    for version in points_versions():
+    for version in versions:
         try:
             if rows is None:
                 rows = model.build_rows(season)
             build = ROW_BUILDERS.get(version)
             version_rows = build(rows) if build else rows
             saved[version] = save(model.upcoming_predictions(version_rows, season, version), version)
+            if version in model.RIDGE_VERSIONS:
+                print(f"{version}: alpha {model.LAST_ALPHA.get(version)}")
         except Exception as err:
             errors.append(f"{version}: {err!r}")
+    return saved, errors, rows
+
+
+def run(season, rows=None):
+    """Predict every 05:00 paper version for the season's upcoming games.  Returns ({version: games saved}, [errors])."""
+    saved, errors, rows = run_points(season, points_versions(), rows)
     try:
         saved[benchmark.VERSION] = save(benchmark.upcoming_predictions(season), benchmark.VERSION)
     except Exception as err:
@@ -166,8 +190,9 @@ ORDER BY v.version
 def health(season, league="cfb"):
     """[{version, rows_today, newest_age_seconds, live_upcoming, ok}] for every paper version of the league."""
     live = nfl_model.MODEL_VERSION if league == "nfl" else model.MODEL_VERSION
+    games_league = "cfb" if league == "late" else league
     with connect() as conn:
-        rows = conn.execute(HEALTH_SQL, {"season": season, "league": league, "live": live, "tz": TZ,
+        rows = conn.execute(HEALTH_SQL, {"season": season, "league": games_league, "live": live, "tz": TZ,
                                          "versions": versions_for(league)}).fetchall()
         upcoming = [r[0] for r in conn.execute(
             "SELECT id FROM games WHERE league = %s AND season = %s AND start_time > now()", (league, season)
@@ -186,8 +211,9 @@ def health(season, league="cfb"):
 
 
 def check(season, league="cfb"):
-    """The daily health check, recorded in job_runs as 'paper_check' ('paper_check_nfl'), not OK if any version is short."""
-    with job_run("paper_check_nfl" if league == "nfl" else "paper_check") as run:
+    """The daily health check, recorded in job_runs as 'paper_check' ('paper_check_nfl', 'paper_check_late'), not OK if
+    any version is short."""
+    with job_run({"nfl": "paper_check_nfl", "late": "paper_check_late"}.get(league, "paper_check")) as run:
         result = health(season, league)
         short = [f"{h['version']} {h['rows_today']}/{h['live_upcoming']}" for h in result if not h["ok"]]
         if short:
@@ -246,10 +272,12 @@ def metrics_text(season, in_season):
 
 if __name__ == "__main__":
     season = int(sys.argv[1])
-    league = "nfl" if "--nfl" in sys.argv else "cfb"
+    league = "nfl" if "--nfl" in sys.argv else "late" if "--late" in sys.argv else "cfb"
+    runners = {"nfl": ("paper_models_nfl", run_nfl), "late": ("paper_models_late", run_late), "cfb": ("paper_models", run)}
     if "--check" not in sys.argv:
-        with job_run("paper_models_nfl" if league == "nfl" else "paper_models") as job:
-            saved, errors = run_nfl(season) if league == "nfl" else run(season)
+        job_name, runner = runners[league]
+        with job_run(job_name) as job:
+            saved, errors = runner(season)
             job.message = ", ".join(f"{v} {n}" for v, n in saved.items())
             for e in errors:
                 job.fail(e)

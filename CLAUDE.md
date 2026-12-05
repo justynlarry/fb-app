@@ -542,6 +542,30 @@ Store times in UTC; display in the user's local time zone (`TZ` in `.env`).
    v6-ht4 / v6-all); reported only in 2027 (accuracy vs independence scorecards), no backtest look; 1 CFBD call (2026
    final SP+, January).
 
+29. **plan-2027 §10–11 built (2026-12-05; Claude keyed all of it, Python/SQL included, at the user's request, rule
+   unchanged):**
+   - **063** (`plays.is_fumble`, `is_breakup`; applied, 2016–26 reloaded). The file names breakups on only 279–511
+     plays a season in 2020–24 (3,100–3,500 before, 9,898 in 2026).
+   - **`cfb/all_features.py`:** v6-all's groups (coach career from stored v5 residuals, K 100, 2020 out; SP+ prior from
+     cached `/ratings/sp`; `st_epa` from `plays`; Round 4 drive metrics from `drives`; schedule spots) and `neutral_pace`
+     (`add_pace_columns`, `PACE_IN_V6_ALL = False` until Stage A). `python -m cfb.all_features 2026` = the §11.2 build check.
+   - **`paper_features.rated_columns` / `stat_ratings`:** the T4 rating loop generalized. v6-ht4 is unchanged (6 upcoming
+     games vs this morning's rows, max diff 0.005).
+   - **`model.py`:** `v6-all`, `v6-ridge`, `v6-pace` in `VERSION_FEATURES`; `RIDGE_VERSIONS` fit Ridge on standardized
+     columns with α from `RIDGE_ALPHAS` chosen on season S − 1 (`choose_alpha`, ties → larger). `train(rows, version,
+     season)`: Ridge versions need the predicted season.
+   - **`paper.py`:** `v6-ridge` runs at 05:00; `LATE_VERSIONS = ["v6-all"]` in job `paper_models_late` (08:30, after
+     plays; ~10 min) with its own `paper_check_late`; `python -m cfb.paper 2026 --late`. Admin lists `plays` and both.
+   - **`report_2027.py`:** `luck_pbp` (X-PBP, §10.1; `luck_x(..., strict=True)`; Test L's X identical) and
+     `section11` (§11.4 scorecards, season-week bootstrap; checked on synthetic data only).
+   - **Build check (2026, judges nothing):** α = 1000 for both Ridge versions (top of the grid); 2026 line SD v6 16.56,
+     v6-ridge 16.29, v6-all 16.54; correlation with v6 0.998 / 0.989; mean |diff| 0.80 / 1.93; no missing values;
+     coach career 0 in 2017–18 (v5 residuals start 2018).
+   - **Neutral-pace coverage is low before 2024** (467–711 team-games a season vs ~1,500 since): the file's clock often
+     doesn't move between plays (2018: 62% zero gaps vs 38% in 2025). Matters for Stage A (§10.2).
+   - **X-PBP breach:** a code check printed its 2026 measures (recorded in plan-2027 §10.1). Never print X-PBP or §11.4
+     measures on 2016–26 real data.
+
 ## Model
 
 - **Goal: our own independent line, not a copy of the market.** Market lines (CFBD `lines`,

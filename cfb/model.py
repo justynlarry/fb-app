@@ -7,8 +7,11 @@ how ratings translate into points. Spread and total come from the two prediction
 
 import pandas as pd
 from psycopg.rows import dict_row
-from sklearn.linear_model import LinearRegression
+from sklearn.linear_model import LinearRegression, Ridge
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
 
+from cfb.all_features import ALL_FEATURES, PACE_FEATURES
 from cfb.db import connect
 from cfb.paper_features import T4_FEATURES
 from cfb.priors import season_priors
@@ -53,7 +56,17 @@ VERSION_FEATURES = {
     "v6-noT1": FEATURES + COORDINATOR_FEATURES,                                    # T1's live contribution (reported)
     "v6-pts": NON_RATING_FEATURES + ["off_points", "oppdef_points", "def_points", "oppoff_points"]
               + COORDINATOR_FEATURES,                                              # the floor: points ratings only (judged)
+    # plan-2027 section 11 (reported only): everything together, and v6's own columns with the same Ridge fit
+    "v6-all": FEATURES + MATCH_FEATURES + COORDINATOR_FEATURES + ALL_FEATURES,
+    "v6-ridge": FEATURES + MATCH_FEATURES + COORDINATOR_FEATURES,
+    # plan-2027 10.2: Stage A after the Dec 7 queue; a 2027 paper model only if it passes (not in paper.py until then)
+    "v6-pace": FEATURES + MATCH_FEATURES + COORDINATOR_FEATURES + PACE_FEATURES,
 }
+
+# plan-2027 11.2: these versions fit Ridge on standardized columns, alpha chosen on the season before the predicted one
+RIDGE_VERSIONS = {"v6-all", "v6-ridge"}
+RIDGE_ALPHAS = [0.1, 1, 10, 100, 1000]
+LAST_ALPHA = {}             # {version: alpha chosen in the latest train()}, for the build check and logs
 
 # Which teams start this season with a new coordinator (coordinators.is_new; NULL = no previous season = not new)
 NEW_COORDINATORS_SQL = """
@@ -195,11 +208,36 @@ def season_rows(season):
     return add_coordinator_inputs(df, season)
 
 
-def train(rows, version=MODEL_VERSION):
-    """Fit the points model on rows whose result is known, with this version's columns."""
+def points_fit(alpha=None):
+    """LinearRegression (alpha None), else Ridge on columns standardized with the training rows' mean and SD."""
+    return LinearRegression() if alpha is None else make_pipeline(StandardScaler(), Ridge(alpha=alpha))
+
+
+def choose_alpha(known, features, season):
+    """plan-2027 11.2: fit on seasons < season - 1, keep the alpha with the lowest points MAE on season - 1
+    (ties -> the larger alpha)."""
+    fit_rows = known[known["season"] < season - 1]
+    tune_rows = known[known["season"] == season - 1]
+    best, best_mae = None, None
+    for alpha in RIDGE_ALPHAS:          # ascending, so '<=' keeps the larger alpha on a tie
+        m = points_fit(alpha).fit(fit_rows[features].astype(float), fit_rows["points"].astype(float))
+        mae = (m.predict(tune_rows[features].astype(float)) - tune_rows["points"].astype(float)).abs().mean()
+        if best_mae is None or mae <= best_mae:
+            best, best_mae = alpha, mae
+    return best
+
+
+def train(rows, version=MODEL_VERSION, season=None):
+    """Fit the points model on rows whose result is known, with this version's columns.
+    season = the season being predicted; needed by RIDGE_VERSIONS to choose alpha (on season - 1)."""
     features = VERSION_FEATURES[version]
     known = rows.dropna(subset=["points"])
-    model = LinearRegression()
+    alpha = None
+    if version in RIDGE_VERSIONS:
+        if season is None:
+            raise ValueError(f"{version} needs the predicted season to choose alpha")
+        alpha = LAST_ALPHA[version] = choose_alpha(known, features, season)
+    model = points_fit(alpha)
     model.fit(known[features].astype(float), known["points"].astype(float))
     return model
 
@@ -269,7 +307,7 @@ def backtest(first_season=2018, last_season=2025, version=MODEL_VERSION):
         ignore_index=True,
     )
     for season in range(first_season, last_season + 1):
-        model = train(all_rows[all_rows["season"] < season], version)
+        model = train(all_rows[all_rows["season"] < season], version, season)
         saved = save_predictions(model, all_rows[all_rows["season"] == season], is_backtest=True, version=version)
         print(f"  {season}: {saved} games predicted")
 
@@ -298,7 +336,7 @@ def build_rows(season, first_training_season=2017):
 def upcoming_predictions(rows, season, version):
     """Train this version on every finished game and predict the season's games that haven't kicked off
     (one row per game, as pair_predictions)."""
-    model = train(rows, version)            # train() skips games without a final score
+    model = train(rows, version, season)    # train() skips games without a final score
     upcoming = rows[rows["game_id"].isin(upcoming_game_ids(season))]
     return pair_predictions(model, upcoming, version)
 
@@ -312,7 +350,7 @@ def predict_upcoming(season, first_training_season=2017, version=MODEL_VERSION, 
     """
     if rows is None:
         rows = build_rows(season, first_training_season)
-    model = train(rows, version)            # train() skips games without a final score
+    model = train(rows, version, season)    # train() skips games without a final score
     upcoming = rows[rows["game_id"].isin(upcoming_game_ids(season))]
     saved = save_predictions(model, upcoming, is_backtest=False, version=version)
     print(f"{saved} upcoming games predicted ({version})")

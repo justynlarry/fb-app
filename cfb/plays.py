@@ -26,6 +26,7 @@ COLUMNS = [
     "pass", "rush", "sack", "turnover", "scoring", "penalty_flag", "success", "EPA", "ppa",
     "completion_player", "incompletion_player", "interception_thrown_player", "sack_taken_player",
     "rush_player", "reception_player", "target_player", "play_text",
+    "fumble_vec", "pass_breakup_player",        # 063 (2026-12-05, plan-2027 10.1 X-PBP)
 ]
 
 
@@ -52,7 +53,7 @@ def first_name(*names):
 
 
 def play_row(row, game):
-    """One row of the file -> the values for one plays row, in the INSERT's column order.
+    """One row of the file -> the values for one plays row, in the INSERT's column order (30 values).
     game = (our game id, home_id, away_id)."""
     game_id, home_id, away_id = game
     if row["pos_team"] == row["home"]:
@@ -91,6 +92,8 @@ def play_row(row, game):
         row["rush_player"],
         first_name(row["reception_player"], row["target_player"]),
         row["play_text"],
+        row["fumble_vec"] == 1,
+        row["pass_breakup_player"] is not None,
     )
 
 
@@ -108,11 +111,13 @@ INSERT INTO plays (game_id, source_id, play_number, drive_source_id, period, clo
                    offense_id, defense_id, offense_score, defense_score,
                    down, distance, yards_to_goal, play_type, yards_gained,
                    is_pass, is_rush, is_sack, is_turnover, is_scoring, is_penalty,
-                   success, epa, ppa, passer, rusher, receiver, play_text)
+                   success, epa, ppa, passer, rusher, receiver, play_text,
+                   is_fumble, is_breakup)
 VALUES (%s, %s, %s, %s, %s, %s, %s,
         %s, %s, %s, %s, %s, %s, %s,
         %s, %s, %s, %s, %s, %s, %s,
-        %s, %s, %s, %s, %s, %s, %s)
+        %s, %s, %s, %s, %s, %s, %s,
+        %s, %s)
 """
 
 
