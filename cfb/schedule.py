@@ -34,6 +34,7 @@ JOBS = {
     "cbb_schedule": "College basketball schedule: the next 7 days from ESPN",
     "cbb_daily": "College basketball update: box scores, cbb-v1 predictions (paper)",
     "season_schedule": "NBA + college basketball: the rest of the season's schedule from ESPN",
+    "plays": "College football play-by-play from sportsdataverse (display only)",
 }
 OPTIONAL_JOBS = {"daily_retry", "nfl_retry", "alert_digest"}   # may have no times; every other job needs at least one
 
@@ -52,6 +53,7 @@ DEFAULT_JOB_SCHEDULE = {
     "cbb_schedule": [{"days": "daily", "time": "04:20"}],
     "cbb_daily": [{"days": "daily", "time": "04:50"}],          # sportsdataverse refreshes ~04:30 MT; after cbb_schedule
     "season_schedule": [{"days": "mon", "time": "03:45"}],      # ~2-3 min; before the daily basketball jobs
+    "plays": [{"days": "daily", "time": "08:00"}],              # sportsdataverse refreshes ~07:00 MT
 }
 DEFAULT_ODDS_SCHEDULE = {
     "odds_snapshot": [

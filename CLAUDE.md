@@ -517,6 +517,24 @@ Store times in UTC; display in the user's local time zone (`TZ` in `.env`).
      through Apr 11, NCAAB through Mar 7 (tournaments appear once ESPN names the teams).
    - **Psycopg reads every `%` in an SQL string as a placeholder, comments included:** write "percent" or `%%`.
 
+28. **College play-by-play (2026-12-05; user typed 062, `cfb/plays.py`, the worker job and schedule lines; Claude fixed
+   them when checking):** table `plays` (062, one row per play, key `(game_id, play_number)` = the file's
+   `game_row_number`) from sportsdataverse release `cfbfastR_cfb_pbp` (free, 0 CFBD calls; file updated ~07:00 MT).
+   `python -m cfb.plays 2016-2026`; job `plays` daily 08:00 (current season, skipped off-season); each game's plays
+   replaced in one transaction. All college games in `games` incl. FCS vs FCS (user's choice); 2016–26 loaded: 9,481 of
+   9,531 FBS games (2016 and 2020 miss 16 / 20), 585 MB. Per team-game vs `team_game_stats`: CFBD `ppa` r 0.90–0.94,
+   success r 0.95–0.97 (we keep garbage time: ~6 more plays). **File traps:** `id_play` is a double (18-digit ids lose
+   digits: `source_id` reference only), exact repeated rows (dropped), negative scores (stored NULL),
+   `passer_player_name` empty (passer from completion / incompletion / interception_thrown / sack_taken player; 4–13%
+   of passes unnamed, worst 2021–22). Not stored: `wp_before` / `spread` (market-based). `epa` = sportsdataverse's
+   model (r 0.82 with CFBD's): never mix with CFBD metrics. Display / research only, never a model input; not used in
+   the Dec 7 tests. First use: NDSU's defense by half (NIU 2nd half 93% pass success; SJSU backup QB 11% 2nd half).
+   **Pages (same day):** game page "By half" panel (`GAME_HALVES_SQL`, user typed; Claude fixed `game_page` and keyed the
+   panel): each offense per half / OT, pass + rush plays, CFBD `ppa`, success, passers. College team page QB line in the
+   Result cell (`TEAM_QBS_SQL`, `add_team_qbs`, Claude keyed it at the user's request, rule unchanged): most passes,
+   others with 5+, "not <usual QB>" badge when someone other than the season's most frequent leader led. No QB line
+   where the file names no passer: ~40 FBS games a season 2016–20, 56–65 in 2021–22 (e.g. all 2021 bowls / CFP), 0–6 since.
+
 ## Model
 
 - **Goal: our own independent line, not a copy of the market.** Market lines (CFBD `lines`,

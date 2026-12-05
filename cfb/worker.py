@@ -25,7 +25,7 @@ from cfb.backfill import refresh_recent_qbs
 from cfb.db import connect
 from cfb.drives import load_drives
 from cfb.load import fetch_season_updates, load_season
-from cfb import cbb_live, nba_live, paper
+from cfb import cbb_live, nba_live, paper, plays
 from cfb.model import build_rows, predict_upcoming
 from cfb.odds import save_snapshot
 from cfb.picks import record_picks
@@ -408,6 +408,19 @@ def cbb_daily_job():
                        f"{predicted} games predicted")
 
 
+def plays_job():
+    """This season's college football play-by-play from sportsdataverse (free, 0 CFBD calls; job 'plays'),
+    for the game and team pages.  Display only, never a model input.  sportsdataverse refreshes the
+    file around 07:00 MT."""
+    season = current_season()
+    with job_run("plays") as run:
+        if not games_near(season):
+            run.message = "skipped: no games this week or next"
+            return
+        games, saved = plays.load_season(season)
+        run.message = f"{saved} plays in {games} games"
+
+
 def coordinator_watch_job():
     """Keep coordinators current from Wikipedia: add the season's rows, queue mid-season changes for an admin."""
     season = current_season()
@@ -434,6 +447,7 @@ JOB_FUNCTIONS = {
     "cbb_schedule": cbb_schedule_job,
     "cbb_daily": cbb_daily_job,
     "season_schedule": season_schedule_job,
+    "plays": plays_job,
 }
 
 

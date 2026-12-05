@@ -328,7 +328,11 @@ tbody tr:last-child td { border-bottom: none; }
     text-align: right; font-size: 1.15em;
   }
   .scores:not(.predictions) td.score .sep { display: none; }
-  .scores:not(.predictions) td.score > span { align-self: center; }
+  /* The game-page link (2026-12-02) wraps the scores; display: contents lets each score
+     still sit in its own grid row beside its team */
+  .scores:not(.predictions) td.score > a.game-link { display: contents; }
+  .scores:not(.predictions) td.score > span,
+  .scores:not(.predictions) td.score > a.game-link > span { align-self: center; }
   .scores:not(.predictions) td.kickoff, .scores:not(.predictions) td.clock { grid-column: 1; grid-row: 3; font-size: 0.85rem; }
   .scores:not(.predictions) td.line, .scores:not(.predictions) td.timeouts { grid-column: 2; grid-row: 3; text-align: right; font-size: 0.85rem; }
   .scores:not(.predictions) td.line > div { display: inline; }
@@ -1151,6 +1155,7 @@ a.team-link:hover, a.team-link:focus-visible { text-decoration: underline; }
 .history td.h-line, .history td.h-ours, .history td.h-miss, .history td.h-total { font-variant-numeric: tabular-nums; }
 .history .outcome { margin-left: 0.1rem; }
 .history td.h-result, .history .h-score { white-space: nowrap; }   /* "W 38–41" stays on one line */
+.history td.h-result .h-qb { white-space: normal; min-width: 8rem; max-width: 13rem; margin-top: 0.15rem; }   /* QB line (college): may wrap */
 .history td.h-final-total { font-variant-numeric: tabular-nums; }
 .history td.h-final-total .small { display: block; }
 @media (max-width: 760px) { .history td.h-picks { grid-column: 1 / -1; } }   /* 9 cells: picks takes the last row */

@@ -1,4 +1,5 @@
 """Web UI. Pages only read from Postgres; the worker does all the fetching."""
+from collections import Counter
 import hmac
 import ipaddress
 import os
@@ -303,6 +304,49 @@ JOIN teams a ON a.id = g.away_id
 LEFT JOIN live_scores l ON l.game_id = g.id
 LEFT JOIN venues v ON v.id = g.venue_id
 WHERE g.id = %(game_id)s
+"""
+
+
+# College football only: each team's offense by half (1, 2, 3 = overtime) from play-by-play (table plays).
+# Pass and rush plays only.  ppa = CFBD's value per play (the one that matches our box scores), not the
+# file's own EPA.  passers = each passer and his number of passes that half, most first.
+GAME_HALVES_SQL = """
+WITH p AS (
+    SELECT offense_id,
+           CASE WHEN period <= 2 THEN 1
+                WHEN period <= 4 THEN 2
+                ELSE 3 END AS half,
+           is_pass, is_rush, success, ppa, passer
+    FROM plays
+    WHERE game_id = %(game_id)s
+      AND (is_pass OR is_rush)
+),
+passers AS (
+    SELECT offense_id, half,
+           string_agg(passer || ' ' || n, ', ' ORDER BY n DESC) AS passers
+    FROM (SELECT offense_id, half, passer, count(*) AS n
+          FROM p
+          WHERE is_pass AND passer IS NOT NULL
+          GROUP BY offense_id, half, passer) AS x
+    GROUP BY offense_id, half
+)
+SELECT p.half, t.school AS team, p.offense_id = g.home_id AS is_home,
+       count(*) AS plays,
+       avg(p.ppa) AS ppa,
+       avg(p.success::int)::float8 AS success,
+       count(*) FILTER (WHERE p.is_pass) AS passes,
+       avg(p.ppa) FILTER (WHERE p.is_pass) AS pass_ppa,
+       avg(p.success::int) FILTER (WHERE p.is_pass)::float8 AS pass_success,
+       count(*) FILTER (WHERE p.is_rush) AS rushes,
+       avg(p.ppa) FILTER (WHERE p.is_rush) AS rush_ppa,
+       avg(p.success::int) FILTER (WHERE p.is_rush)::float8 AS rush_success,
+       max(s.passers) AS passers
+FROM p
+JOIN games g ON g.id = %(game_id)s
+JOIN teams t ON t.id = p.offense_id
+LEFT JOIN passers s ON s.offense_id = p.offense_id AND s.half = p.half
+GROUP BY p.half, t.school, g.home_id, p.offense_id
+ORDER BY p.half, is_home
 """
 
 
@@ -1090,6 +1134,19 @@ FROM games
 WHERE league = %(league)s
   AND %(team_id)s IN (home_id, away_id)
 ORDER BY season DESC
+"""
+
+# College football team page (2026-12-05): who threw the passes in each game, from play-by-play (table plays).
+# One row per game and passer, most passes first.  Sacks count as passes (the player who was sacked).
+TEAM_QBS_SQL = """
+SELECT game_id, passer, count(*) AS passes
+FROM plays
+WHERE offense_id = %(team_id)s
+  AND game_id = ANY(%(game_ids)s)
+  AND is_pass
+  AND passer IS NOT NULL
+GROUP BY game_id, passer
+ORDER BY game_id, passes DESC
 """
 
 
@@ -3142,6 +3199,23 @@ def team_charts(games):
     }
 
 
+def add_team_qbs(games, qb_rows):
+    """College team page: each game's main passer (most passes) and anyone else with 5+ passes, from TEAM_QBS_SQL.
+    The season's usual QB = the passer who led the most games (ties: the earliest); games led by anyone else get
+    qb_change.  Returns the usual QB's name (None without play-by-play)."""
+    by_game = {}
+    for r in qb_rows:
+        by_game.setdefault(r["game_id"], []).append(r)
+    leaders = [by_game[g["game_id"]][0]["passer"] for g in games if g["game_id"] in by_game]
+    usual = Counter(leaders).most_common(1)[0][0] if leaders else None
+    for g in games:
+        qbs = by_game.get(g["game_id"], [])
+        g["qb"] = qbs[0]["passer"] if qbs else None
+        g["qb_others"] = [q["passer"] for q in qbs[1:] if q["passes"] >= 5]
+        g["qb_change"] = g["qb"] is not None and g["qb"] != usual
+    return usual
+
+
 def team_summary(games):
     """Season totals for the team page: record, cover record vs the market, our side's record, average misses."""
     def count(key, value):
@@ -3182,12 +3256,16 @@ def game_page(request: Request, game_id: int):
         espn_lines = []
         if basketball:                       # no Odds API snapshots for basketball: ESPN's logged line instead
             espn_lines = conn.execute(GAME_ESPN_LINES_SQL, params).fetchall()
+        halves = []
+        if game["league"] == "cfb":          # play-by-play is college football only
+            halves = conn.execute(GAME_HALVES_SQL, params).fetchall()
     game["local_start"] = game["start_time"].astimezone(viewer_tz(request))
     add_my_bets([game], request.state.user["id"])
     return templates.TemplateResponse(
         request, "game.html",
         {"active": "", "game": game, "league": game["league"],
-         "history": history, "ours": ours, "books": books, "espn_lines": espn_lines, "version": version},
+         "history": history, "ours": ours, "books": books, "espn_lines": espn_lines, "halves": halves,
+         "version": version},
     )
 
 
@@ -3217,18 +3295,24 @@ def team_page(request: Request, name: str, league: str = "cfb", season: int | No
         if season not in seasons:
             season = seasons[0] if seasons else None
         games = []
+        qb_rows = []
         if season is not None:
             games = conn.execute(
                 TEAM_GAMES_SQL,
                 {"league": league, "season": season, "team_id": team["id"], "version": version},
             ).fetchall()
+            if league == "cfb" and games:            # play-by-play is college football only
+                qb_rows = conn.execute(
+                    TEAM_QBS_SQL, {"team_id": team["id"], "game_ids": [g["game_id"] for g in games]}
+                ).fetchall()
     games = [add_team_side(g, viewer_tz(request)) for g in games]
+    usual_qb = add_team_qbs(games, qb_rows) if league == "cfb" else None
     return templates.TemplateResponse(
         request,
         "team.html",
         {"team": team, "league": league, "season": season, "seasons": seasons, "games": games,
          "summary": team_summary(games), "charts": team_charts(games), "version": version, "sibling": sibling,
-         "active": "predictions"},
+         "usual_qb": usual_qb, "active": "predictions"},
     )
 
 

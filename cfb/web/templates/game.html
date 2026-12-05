@@ -82,6 +82,38 @@
   </p>
 </section>
 
+{#- ---------- College football: each offense by half, from play-by-play (halves = GAME_HALVES_SQL, 2026-12-05) ---------- #}
+{%- set halves = halves if halves is defined else [] %}
+{%- macro ppa_text(v) %}{{ '%+.2f'|format(v|round(2) + 0) if v is not none else '–' }}{% endmacro %}
+{%- macro pct_text(v) %}{{ '%.0f'|format(v * 100) ~ '%' if v is not none else '–' }}{% endmacro %}
+{%- if halves %}
+<h2 class="section-title">By half <span class="muted small">each offense, pass and rush plays</span></h2>
+<div class="table-wrap">
+  <table class="stats game-halves cardify">
+    <thead>
+      <tr><th>Half · offense</th><th class="num">Plays</th><th class="num">PPA / play</th><th class="num">Success</th>
+          <th class="num">Passing</th><th class="num">Rushing</th><th>Passers</th></tr>
+    </thead>
+    <tbody>
+      {%- for h in halves %}
+      <tr>
+        <td class="label">{{ {1: '1st half', 2: '2nd half', 3: 'Overtime'}[h.half] }} · {{ team_name(h.team, lg) }}</td>
+        <td class="num" data-label="Plays">{{ h.plays }}</td>
+        <td class="num" data-label="PPA / play">{{ ppa_text(h.ppa) }}</td>
+        <td class="num" data-label="Success">{{ pct_text(h.success) }}</td>
+        <td class="num" data-label="Passing" title="passes · success · PPA per pass">{{ h.passes }} · {{ pct_text(h.pass_success) }} · {{ ppa_text(h.pass_ppa) }}</td>
+        <td class="num" data-label="Rushing" title="rushes · success · PPA per rush">{{ h.rushes }} · {{ pct_text(h.rush_success) }} · {{ ppa_text(h.rush_ppa) }}</td>
+        <td class="full" data-label="Passers">{{ h.passers or '–' }}</td>
+      </tr>
+      {%- endfor %}
+    </tbody>
+  </table>
+</div>
+<p class="muted small">From play-by-play (sportsdataverse). PPA = CFBD's expected points added per play; success = CFBD's
+  rule (half the distance on 1st down, 70 percent on 2nd, all of it on 3rd and 4th). Passing / rushing = plays · success ·
+  PPA. Sacks count as passes. Garbage time is included, so these differ slightly from box-score efficiency.</p>
+{%- endif %}
+
 {#- ---------- Basketball: ESPN's line (espn_lines, one book), each change as we first saw it ---------- #}
 {%- if espn_lines %}
 {%- set now_line = espn_lines[-1] %}

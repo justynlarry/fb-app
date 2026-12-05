@@ -244,6 +244,12 @@
             <span class="live-dot"></span>Live {% if g.us is not none %}<strong class="h-score">{{ g.us }}–{{ g.them }}</strong>{% endif %}
             {%- if g.status_detail %}<span class="live-clock">{{ g.status_detail }}</span>{% endif -%}
           {%- else -%}<span class="muted">not played</span>{%- endif -%}
+          {%- if g.qb is defined and g.qb %}
+          <div class="muted small h-qb">QB {{ g.qb }}
+            {%- if g.qb_others %} <span title="Also threw 5+ passes">+ {{ g.qb_others|join(', ') }}</span>{% endif %}
+            {%- if g.qb_change %} <span class="adj-badge" title="{{ usual_qb }} led {{ team.school }}'s passing in the most games this season">not {{ usual_qb }}</span>{% endif -%}
+          </div>
+          {%- endif %}
         </td>
         <td class="h-line" data-label="Line: open → close">
           {%- if g.team_market is not none -%}
