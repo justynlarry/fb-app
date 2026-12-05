@@ -487,6 +487,30 @@ def sync_upcoming(league, days=7):
     return sync_days(league, today + timedelta(days=1), today + timedelta(days=days))
 
 
+# Basketball regular seasons and the NCAA tournament are over by this day of the season's ending year
+SEASON_LAST_DAY = (4, 15)
+SEASON_STARTS = {"nba": NBA_WEEK1_MONDAY, "cbb": CBB_WEEK1_MONDAY}
+
+
+def sync_season_ahead(league, after_days=7):
+    """The rest of a basketball season's schedule, past the `after_days` that sync_upcoming covers each day: one ESPN
+    request per day from then to SEASON_LAST_DAY (2026-12-04: team pages listed only the next week's games).  Run
+    weekly, it also catches games ESPN adds or moves.  Postseason matchups (conference tournaments, the NCAA
+    tournament, NBA playoffs) appear only once ESPN names the teams; placeholders are skipped as usual.
+    Returns how many games ESPN listed, 0 outside the season, or None when the season's week-1 Monday isn't set
+    (NBA_WEEK1_MONDAY / CBB_WEEK1_MONDAY, the yearly rollover)."""
+    today = datetime.now(MOUNTAIN).date()
+    season = today.year + 1 if today.month >= 8 else today.year       # seasons are named by their ending year
+    week1 = SEASON_STARTS[league].get(season)
+    if week1 is None:
+        return None
+    first = max(today + timedelta(days=after_days + 1), week1 - timedelta(days=14))
+    last = date(season, *SEASON_LAST_DAY)
+    if first > last:
+        return 0
+    return sync_days(league, first, last)
+
+
 def sync_days(league, first, last):
     """Load every day from `first` to `last` (dates, both included) from ESPN's scoreboard: schedule, scores,
     records and lines, one request per day.  Also the way to fill in past days, e.g. a season's start:

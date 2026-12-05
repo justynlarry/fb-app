@@ -32,9 +32,7 @@
   </div>
   <div class="head-actions">
     <a class="toggle" href="/scores{{ '?league=' ~ lg if lg != 'cfb' }}">Scores</a>
-    {%- if lg not in ('nba', 'cbb') %}{# NBA predictions have their own page; no college basketball model yet #}
-    <a class="toggle" href="/predictions{{ '?league=nfl' if lg == 'nfl' }}">Predictions</a>
-    {%- endif %}
+    <a class="toggle" href="/predictions{{ '?league=' ~ lg if lg != 'cfb' }}{{ '&day=' ~ g.start_time.astimezone(g.local_start.tzinfo).strftime('%Y-%m-%d') if lg in ('nba', 'cbb') }}">Predictions</a>
   </div>
 </div>
 
@@ -84,7 +82,7 @@
   </p>
 </section>
 
-{#- ---------- NBA: ESPN's line (espn_lines, one book), each change as we first saw it ---------- #}
+{#- ---------- Basketball: ESPN's line (espn_lines, one book), each change as we first saw it ---------- #}
 {%- if espn_lines %}
 {%- set now_line = espn_lines[-1] %}
 {%- set H = team_name(g.home, lg) %}{% set A = team_name(g.away, lg) %}
@@ -155,7 +153,7 @@
   </div>
   <div class="card">
     <div class="card-label">{{ 'Pick' if last.tier in ('play', 'caution') else 'Lean' }}
-      {%- if last.is_backtest is defined and last.is_backtest %} vs the close{% elif not final and state == 'pre' %} now{% else %}, last before {{ 'tip-off' if lg == 'nba' else 'kickoff' }}{% endif %}</div>
+      {%- if last.is_backtest is defined and last.is_backtest %} vs the close{% elif not final and state == 'pre' %} now{% else %}, last before {{ 'tip-off' if lg in ('nba', 'cbb') else 'kickoff' }}{% endif %}</div>
     <div class="card-value">
       {%- if last.side and last.bet_spread is not none -%}
       {{ team_name(g[last.side], lg) }} {{ side_number(last.bet_spread, last.side == 'home') }}
@@ -163,7 +161,7 @@
     </div>
     <div class="card-sub">
       {%- if last.is_backtest is defined and last.is_backtest %}<span class="tier tier-pass" title="A walk-forward replay, not a prediction made at the time">Backtest</span>
-      {%- elif lg == 'nba' %}<span class="tier tier-pass" title="NBA leans are a paper record, not bets">Paper</span>
+      {%- elif lg in ('nba', 'cbb') %}<span class="tier tier-pass" title="Basketball leans are a paper record, not bets">Paper</span>
       {%- else %}<span class="tier tier-{{ last.tier }}">{{ (last.tier or 'pass')|capitalize }}</span>{% endif %}
       {%- if last.bet_book %} · {{ book_name(last.bet_book) }} {{ price_text(last.bet_price) }}{% endif %}
     </div>
@@ -177,11 +175,11 @@
 <p class="muted small">
   {%- if last.is_backtest is defined and last.is_backtest -%}
   Backtest replay ({{ version }}): walk-forward, made only from games before this one, but not a prediction we made at
-  the time; against the closing line (Kaggle).
-  {%- elif lg == 'nba' -%}
+  the time; against the closing line ({{ 'SBRO to 2021–22, then CollegeBasketballData' if lg == 'cbb' else 'Kaggle' }}).
+  {%- elif lg in ('nba', 'cbb') -%}
   As of {{ last.recorded_at.astimezone(g.local_start.tzinfo).strftime('%a %b %-d, %-I:%M %p') }} ({{ version }}'s morning run),
   against ESPN's ({{ last.bet_book }}) line at that time. The paper record grades the number made before 6 AM Mountain on
-  game day at the 6 AM line (<a href="/results?league=nba">Results</a>).
+  game day at the 6 AM line (<a href="/results?league={{ lg }}">Results</a>).
   {%- else -%}
   As of {{ last.recorded_at.astimezone(g.local_start.tzinfo).strftime('%a %b %-d, %-I:%M %p') }} ({{ last.books }} books).
   {%- endif %} Lines are {{ team_name(g.home, lg) }}'s: negative = {{ team_name(g.home, lg) }} favoured.</p>

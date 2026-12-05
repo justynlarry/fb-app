@@ -361,6 +361,26 @@ def cbb_schedule_job():
         run.message = f"{seen} games in the next 7 days"
 
 
+def season_schedule_job():
+    """Weekly: the rest of the NBA and college basketball seasons from ESPN (espn.sync_season_ahead), so team pages
+    list every scheduled game, not just the next 7 days.  Each league in its own try; any failure fails the run."""
+    with job_run("season_schedule") as run:
+        parts, failed = [], []
+        for league in ("nba", "cbb"):
+            try:
+                seen = espn.sync_season_ahead(league)
+            except Exception as err:            # one league's failure shouldn't stop the other
+                failed.append(f"{league}: {err!r}")
+                continue
+            if seen is None:
+                parts.append(f"{league}: no week-1 Monday set for this season (espn.py)")
+            else:
+                parts.append(f"{league} {seen} games")
+        run.message = "; ".join(parts + failed)
+        if failed:
+            raise RuntimeError(run.message)
+
+
 def nba_daily_job():
     """nba-v1, paper only (model-tests.md 13.6): last night's box scores from ESPN, then predictions for the next
     days.  Runs before the 06:00 MT game-day bet time, so the morning's paper row is the one graded."""
@@ -413,6 +433,7 @@ JOB_FUNCTIONS = {
     "nba_daily": nba_daily_job,
     "cbb_schedule": cbb_schedule_job,
     "cbb_daily": cbb_daily_job,
+    "season_schedule": season_schedule_job,
 }
 
 

@@ -192,6 +192,8 @@
   {%- if is_nba and season == 2020 %} The 2020 bubble games (from July 30) had no crowds: the model gives them no home court.{% endif %}
   {%- if is_nba and season == 2021 %} 2020–21 was played mostly without crowds: predicted, but not used to train the model.{% endif %}
   {%- if is_nba %} Regular-season games only (no play-in or playoffs); our backtest lines start in 2015–16.{% endif %}
+  {%- if league == 'cbb' and season == 2021 %} 2020–21 was played mostly without crowds: predicted, but not used to train the model.{% endif %}
+  {%- if league == 'cbb' %} Our backtest lines start in 2015–16; games against lower-division teams are predicted but rated as one pooled opponent.{% endif %}
   {%- if league == 'cfb' %} Only games involving an FBS team are stored.{% endif %}
   {%- if s.drive_games and s.timed_games < s.drive_games %} Possession times leave out {{ s.drive_games - s.timed_games }} game{{ 's' if s.drive_games - s.timed_games != 1 }} whose drive times don't add up to a full game.{% endif %}
 </p>
@@ -329,6 +331,8 @@
   {% if is_nfl %}The NFL open is the books' median from Monday 6 AM of game week (Nov 17, 2026 on); earlier closes are nflverse's line.
   {% elif is_nba %}NBA closing lines: the Kaggle closing-line set through 2025–26, then ESPN's (DraftKings) last line before
   tip-off. The open is DraftKings' opener as ESPN shows it (Nov 2025 on). Paper only: no NBA picks are bet.
+  {% elif league == 'cbb' %}NCAAB closing lines: SBRO through 2021–22, then CollegeBasketballData's DraftKings, ESPN Bet or
+  TeamRankings line, then (2026–27) ESPN's last line before tip-off, whose opener is the open. Paper only: no NCAAB picks are bet.
   {% else %}The open is Bovada's opener (2019 on); the close is the average of the stored books, or our odds feed's median from Nov 2026.{% endif %}
   {% if s.drive_games %}"Drives" = {{ team.school }}'s time of possession, three-and-outs (punt after 3 or fewer plays), giveaways
   (with the points the other team scored on the play or its next drive) and takeaways, from {{ 'nflverse' if is_nfl else "CFBD's" }} drive data; shown

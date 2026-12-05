@@ -358,6 +358,7 @@ ORDER BY recorded_at
 # them. One row per nba-v1 paper run (paper_predictions, every morning's number kept), against ESPN's line showing when
 # it was made (else the first after it, before tip-off). Games from before paper tracking get the backtest replay
 # against the Kaggle close instead (recorded_at NULL, is_backtest true). tier is NULL: NBA leans are paper only.
+# Also NCAAB (cbb-v1, 2026-12-04): same paper runs vs ESPN's line; backtest replays vs the CLOSE_ORDER book.
 GAME_NBA_OURS_SQL = """
 SELECT p.created_at AS recorded_at,
        (extract(epoch FROM p.created_at) * 1000)::float8 AS t,
@@ -396,7 +397,13 @@ SELECT NULL, NULL,
        k.over_under::float8, NULL, NULL,
        true
 FROM predictions pr
-LEFT JOIN lines k ON k.game_id = pr.game_id AND k.provider = 'kaggle'
+LEFT JOIN LATERAL (     -- the close: Kaggle (NBA), else the first NCAAB book in cbb_model.CLOSE_ORDER
+    SELECT l.spread, l.over_under
+    FROM lines l
+    WHERE l.game_id = pr.game_id AND l.provider = ANY(ARRAY['kaggle', 'sbro', 'cbbd-draftkings', 'cbbd-espn-bet', 'cbbd-teamrankings'])
+    ORDER BY array_position(ARRAY['kaggle', 'sbro', 'cbbd-draftkings', 'cbbd-espn-bet', 'cbbd-teamrankings'], l.provider)
+    LIMIT 1
+) k ON true
 WHERE pr.game_id = %(game_id)s AND pr.model_version = %(version)s AND pr.is_backtest
   AND NOT EXISTS (SELECT 1 FROM paper_predictions q WHERE q.game_id = %(game_id)s AND q.model_version = %(version)s)
 
@@ -988,8 +995,14 @@ WITH tg AS (
 ),
 market AS (
     SELECT l.game_id,
-           avg(l.spread) FILTER (WHERE tg.league <> 'nba' OR l.provider = 'kaggle') AS close_spread,
-           avg(l.over_under) FILTER (WHERE tg.league <> 'nba' OR l.provider = 'kaggle') AS close_total,
+           -- College basketball: the first book in cbb_model.CLOSE_ORDER that has the game (SBRO to 2021-22, then
+           -- CBBD's DraftKings / ESPN Bet / TeamRankings); never cbbd-consensus (wrong sign on 1 to 2 in 100 games)
+           COALESCE((array_agg(l.spread ORDER BY array_position(ARRAY['sbro', 'cbbd-draftkings', 'cbbd-espn-bet', 'cbbd-teamrankings'], l.provider))
+                       FILTER (WHERE tg.league = 'cbb' AND l.provider = ANY(ARRAY['sbro', 'cbbd-draftkings', 'cbbd-espn-bet', 'cbbd-teamrankings']) AND l.spread IS NOT NULL))[1],
+                    avg(l.spread) FILTER (WHERE tg.league NOT IN ('nba', 'cbb') OR l.provider = 'kaggle')) AS close_spread,
+           COALESCE((array_agg(l.over_under ORDER BY array_position(ARRAY['sbro', 'cbbd-draftkings', 'cbbd-espn-bet', 'cbbd-teamrankings'], l.provider))
+                       FILTER (WHERE tg.league = 'cbb' AND l.provider = ANY(ARRAY['sbro', 'cbbd-draftkings', 'cbbd-espn-bet', 'cbbd-teamrankings']) AND l.over_under IS NOT NULL))[1],
+                    avg(l.over_under) FILTER (WHERE tg.league NOT IN ('nba', 'cbb') OR l.provider = 'kaggle')) AS close_total,
            avg(l.spread_open) FILTER (WHERE l.provider IN ('Bovada', 'espn-draftkings')) AS open_spread,
            avg(l.over_under_open) FILTER (WHERE l.provider IN ('Bovada', 'espn-draftkings')) AS open_total
     FROM lines l
@@ -1045,10 +1058,10 @@ LEFT JOIN LATERAL (     -- NFL open: first 4+-book save from Monday 6 AM Mountai
     ORDER BY s.fetched_at
     LIMIT 1
 ) op ON true
-LEFT JOIN LATERAL (     -- NBA: ESPN's (DraftKings) last line before tip-off and its opener (espn_lines, 2026-27 on)
+LEFT JOIN LATERAL (     -- NBA / NCAAB: ESPN's last line before tip-off and its opener (espn_lines, 2026-27 on)
     SELECT e.home_spread, e.total, e.open_home_spread, e.open_total
     FROM espn_lines e
-    WHERE tg.league = 'nba'
+    WHERE tg.league IN ('nba', 'cbb')
       AND e.game_id = tg.id
       AND e.seen_at < tg.start_time
       AND e.home_spread IS NOT NULL
@@ -2201,7 +2214,7 @@ def admin_status():
         "jobs": {j["job"]: j for j in jobs},
         "quota": {q["source"]: q for q in quota},
         "freshness": freshness,
-        "versions": {"CFB": MODEL_VERSION, "NFL": NFL_MODEL_VERSION},
+        "versions": {"CFB": MODEL_VERSION, "NFL": NFL_MODEL_VERSION, "NBA": NBA_MODEL_VERSION, "NCAAB": CBB_MODEL_VERSION},
         "settings": app_settings.get_all(),
         "job_labels": schedule.JOBS,
     }
@@ -2430,7 +2443,7 @@ def nba_backtest_summary(group, include_no_crowd):
 
 LEAGUES = ("cfb", "nfl")
 SCORE_LEAGUES = ("cfb", "nfl", "nba", "cbb")   # NBA: also paper predictions; college basketball ('cbb'): live scores only
-MODEL_VERSIONS = {"cfb": MODEL_VERSION, "nfl": NFL_MODEL_VERSION, "nba": NBA_MODEL_VERSION}   # no cbb model yet
+MODEL_VERSIONS = {"cfb": MODEL_VERSION, "nfl": NFL_MODEL_VERSION, "nba": NBA_MODEL_VERSION, "cbb": CBB_MODEL_VERSION}
 
 
 def pick_league(league):
@@ -3159,14 +3172,15 @@ def game_page(request: Request, game_id: int):
         game = conn.execute(GAME_SQL, {"game_id": game_id}).fetchone()
         if game is None:
             raise HTTPException(status_code=404, detail="No such game")
-        version = MODEL_VERSIONS.get(game["league"])       # None for college basketball: no model, no picks
+        version = MODEL_VERSIONS.get(game["league"])
+        basketball = game["league"] in ("nba", "cbb")       # paper models: no pick_log, ESPN's logged line
         params = {"game_id": game_id, "version": version}
         history = conn.execute(GAME_LINE_HISTORY_SQL, params).fetchall()
-        ours_sql = GAME_NBA_OURS_SQL if game["league"] == "nba" else GAME_PICKS_SQL
+        ours_sql = GAME_NBA_OURS_SQL if basketball else GAME_PICKS_SQL
         ours = conn.execute(ours_sql, params).fetchall()
         books = conn.execute(GAME_BOOKS_SQL, params).fetchall()
         espn_lines = []
-        if game["league"] == "nba":          # no Odds API snapshots for the NBA: ESPN's logged line instead
+        if basketball:                       # no Odds API snapshots for basketball: ESPN's logged line instead
             espn_lines = conn.execute(GAME_ESPN_LINES_SQL, params).fetchall()
     game["local_start"] = game["start_time"].astimezone(viewer_tz(request))
     add_my_bets([game], request.state.user["id"])

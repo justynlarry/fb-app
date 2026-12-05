@@ -428,7 +428,7 @@ Store times in UTC; display in the user's local time zone (`TZ` in `.env`).
    (`cbb_scores_page`, `CBB_SCORES_SQL`, `CBB_TODAY_SQL` = first game day from 6 h ago, `CBB_DAY_NAV_SQL`,
    `cbb_scores.html`, `static/cbb-filter.js` Top 25 / conference, stacks with My teams), NCAAB tab on Scores
    (`league_tabs(cbb=true)`), rows without Ball / Timeouts; home "Live now" shows cbb only for ranked or starred teams;
-   `MODEL_VERSIONS.get()` (no cbb model) on game / team pages; header Scores link opens the first league with a live game.
+   `MODEL_VERSIONS.get()` on game / team pages (cbb-v1 added 2026-12-04, item 27); header Scores link opens the first league with a live game.
    Conference id 13 = MAAC (ESPN calls it "Metro"; fixed same day). Live games carry `home_/away_classification` 'd1'.
    **Phase 2 step 1, history (same day, Claude keyed it at the user's request, rule unchanged):** `060_cbb_team_games.sql`
    (team box per team-game: shooting, rebounds, turnovers, fouls, minutes = 40 + 5 per OT; source sportsdataverse / espn)
@@ -495,6 +495,27 @@ Store times in UTC; display in the user's local time zone (`TZ` in `.env`).
    (`taken = 'first'`). 5 tests at 2.33 SE: C-S6 / C-T6 (NCAAB slopes vs the bet line), C-ATS3 (NCAAB 3+ gaps > 52.4%),
    N-S6 / N-T6 (NBA). No real bets this season; a pass = eligible for small 2027-28 stakes under a separate plan.
    **Don't change either model, its settings or the views 055 / 057 / 061 before then.**
+
+27. **College polish + basketball schedules (2026-12-04; user typed the search / sibling / conference SQL and Python, Claude
+   fixed them when checking; Claude keyed the rest at the user's request, rule unchanged):**
+   - **Labels:** the college football tab is "CFB" everywhere (league tabs, game page, search tag, Admin versions card).
+   - **Team search:** `TEAM_SEARCH_SQL` adds Division I basketball (`league = 'cbb' AND classification = 'd1'`; the
+     ~1,000 lower-division opponents are left out), sorted name then league so a school's CFB and NCAAB rows sit together.
+   - **College team pages:** `SIBLING_TEAM_SQL` finds the same school in the other college league **by ESPN id** (ESPN uses
+     one id per school in every sport; all 138 FBS schools have a D-I basketball team, same name) → CFB | NCAAB switch;
+     Football / Basketball chip (`.sport-chip`), "College football" / "Men's college basketball" subtitle, sport in the tab title.
+   - **NCAAB numbers on team + game pages:** `MODEL_VERSIONS` has cbb-v1. Team page close for cbb = the first book in
+     `cbb_model.CLOSE_ORDER` (SBRO, cbbd-draftkings, cbbd-espn-bet, cbbd-teamrankings; **never the average of every book**:
+     cbbd-consensus has wrong signs), then ESPN's last line (2026-27, lateral `el`, now NBA + cbb). Game page:
+     `GAME_NBA_OURS_SQL` serves both basketball leagues (paper runs vs ESPN's line; backtest replay vs Kaggle / CLOSE_ORDER).
+     Football and NBA output checked identical before / after (5 team-seasons, 40 NBA game pages). Display only (§16 untouched).
+   - **NCAAB conference filter** (Scores + Predictions) lists all 32 `espn.CBB_CONFERENCES` names (case-insensitive sort) with
+     each one's games that day; conferences with none are greyed out (disabled); a saved choice with no games shows all.
+   - **Whole-season basketball schedules:** `espn.sync_season_ahead(league)` (8 days ahead → Apr 15 of the ending year;
+     None if the season's week-1 Monday isn't set) and weekly job `season_schedule` (Mon 03:45, NBA + cbb, own try each,
+     ~2.5 min). Before it, team pages showed only the next 7 days (`*_schedule` daily jobs). First run 2026-12-04: NBA
+     through Apr 11, NCAAB through Mar 7 (tournaments appear once ESPN names the teams).
+   - **Psycopg reads every `%` in an SQL string as a placeholder, comments included:** write "percent" or `%%`.
 
 ## Model
 
@@ -857,7 +878,9 @@ Store times in UTC; display in the user's local time zone (`TZ` in `.env`).
   4. **NBA, each October:** add the new season's opening Monday to `espn.NBA_WEEK1_MONDAY` (else no NBA games are
      stored: `schedule_week` returns None).
   5. **College basketball, each early November:** add the season's first Monday to `espn.CBB_WEEK1_MONDAY` and recheck
-     `espn.CBB_CONFERENCES` against ESPN's core API (else no cbb games are stored / conferences are wrong).
+     `espn.CBB_CONFERENCES` against ESPN's core API (else no cbb games are stored / conferences are wrong). Then run the
+     `season_schedule` job once (or wait for Monday) so the whole season is listed; its message says when a week-1
+     Monday is missing (NBA too).
   3. NFL daily refresh is done (`nfl_daily_update`, 5:30 AM MT). Still to do each August: check the first NFL
      snapshot and nflverse load for the new season.
 
