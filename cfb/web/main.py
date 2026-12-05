@@ -30,6 +30,7 @@ from cfb.auth import (
     too_many_failures,
 )
 from cfb.db import connect
+from cfb.espn import CBB_CONFERENCES
 from cfb.model import MODEL_VERSION
 from cfb.nfl_model import MODEL_VERSION as NFL_MODEL_VERSION
 from cfb.nba_model import MODEL_VERSION as NBA_MODEL_VERSION
@@ -2767,7 +2768,7 @@ def cbb_scores_page(request, day):
         with connect() as conn:
             conn.row_factory = dict_row
             nav.update(conn.execute(CBB_DAY_NAV_SQL, {"day": day}).fetchone())
-    conferences = sorted({c for g in games for c in (g["away_conference"], g["home_conference"]) if c})
+    conferences = sorted(set(CBB_CONFERENCES.values()), key=str.lower)
     return templates.TemplateResponse(
         request, "cbb_scores.html",
         {"games": games, "league": "cbb", "active": "scores", "day_nav": nav, "conferences": conferences},
@@ -2910,7 +2911,7 @@ def nba_predictions_page(request, day, league="nba"):
     nav = {"days": days, "shown": shown, "today": today, "is_today": shown == today,
            "prev": earlier[-1] if earlier else None, "next": later[0] if later else None}
     if league == "cbb":
-        conferences = sorted({c for g in games for c in (g["away_conference"], g["home_conference"]) if c})
+        conferences = sorted(set(CBB_CONFERENCES.values()), key=str.lower)
         return templates.TemplateResponse(
             request,
             "cbb_predictions.html",
