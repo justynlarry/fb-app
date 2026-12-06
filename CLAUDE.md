@@ -582,6 +582,14 @@ Store times in UTC; display in the user's local time zone (`TZ` in `.env`).
    "UCLA −14" as the Bovada open. Now `load_games` lists such games in its output and `load_lines` flips their spread,
    open and moneylines onto our home team. Fixed: Indiana–UCLA and Illinois State–Austin Peay lines; 4 `pick_log` rows'
    `open_spread` −14 → +14 (tier / side unchanged).
+   **Scores too (2026-12-06, Claude keyed it at the user's request, rule unchanged):** both games' finals were stored
+   backwards (UCLA "31–21", Illinois State "37–30"), so every page and the Results grading had them wrong (UCLA +13.5
+   Play showed as a loss). `load_games` now turns points + classifications around for swapped games;
+   `espn.match_stored_sides(league, games)` (called right after `parse_scoreboard` in `poll` and `sync_days`) turns
+   ESPN's game around (scores, timeouts, ranks, records, `spread`, `line`) when ESPN's away team is our stored home team;
+   `add_live_details` matches sides by team id. Data fixed in `games`, `live_scores`, `espn_lines`, `lines` (the running
+   worker predated the Dec 5 code, so the 5 AM load had flipped the lines back: **restart the worker after changing
+   `cfb/` code**). Checked against every stored CFBD `/games` response: no other swapped games.
 
 ## Model
 

@@ -251,6 +251,49 @@ def parse_scoreboard(data):
     return games
 
 
+# Fields of parse_event that come in home / away pairs, and the line's home-signed numbers.
+SIDE_PAIRS = [("home_team", "away_team"), ("home_score", "away_score"), ("home_timeouts", "away_timeouts"),
+              ("home_rank", "away_rank"), ("home_record", "away_record"), ("home_conf_record", "away_conf_record")]
+LINE_PAIRS = [("home_spread_price", "away_spread_price"), ("home_ml", "away_ml"), ("open_home_ml", "open_away_ml")]
+LINE_SIGNED = ("home_spread", "open_home_spread")
+
+
+def negate(x):
+    return -x if x is not None else None
+
+
+def match_stored_sides(league, games):
+    """Turn each game around when ESPN lists home / away the other way from our stored row.
+
+    Home / away are never changed on a stored game (pick_log's "home" / "away" refer to it), but ESPN and CFBD
+    sometimes swap a neutral-site game later (2026 Big Ten title game, UCLA @ Indiana).  Without this, ESPN's
+    home score would be saved as our home team's score.  Changes the dicts in place; returns how many were swapped."""
+    with connect() as conn:
+        stored_home = dict(
+            conn.execute(
+                """SELECT g.espn_id, t.espn_id FROM games g JOIN teams t ON t.id = g.home_id
+                   WHERE g.league = %s AND g.espn_id IS NOT NULL""",
+                (league,),
+            ).fetchall()
+        )
+    swapped = 0
+    for g in games:
+        home_espn = stored_home.get(g["espn_id"])
+        if home_espn is None or g["away_team"].get("espn_id") != home_espn:
+            continue        # a new game, or ESPN agrees with us
+        for home_key, away_key in SIDE_PAIRS:
+            g[home_key], g[away_key] = g[away_key], g[home_key]
+        g["spread"] = negate(to_number(g["spread"]))      # ESPN's spread is the home number
+        line = g.get("line")
+        if line:
+            for home_key, away_key in LINE_PAIRS:
+                line[home_key], line[away_key] = line[away_key], line[home_key]
+            for key in LINE_SIGNED:
+                line[key] = negate(line[key])
+        swapped += 1
+    return swapped
+
+
 def schedule_week(league, g):
     """The week number we store.  NFL playoff weeks are renumbered to match nflverse."""
     if league == "nfl" and g["season_type"] == "postseason":
@@ -382,8 +425,10 @@ def add_live_details(league, games):
             print(f"ESPN {league} summary for {g['espn_id']} failed: {err!r}")
             continue
         for c in competitors:
-            side = c.get("homeAway")
-            if side not in ("home", "away"):
+            # By team, not ESPN's homeAway: match_stored_sides may have turned the game around
+            team_id = to_int((c.get("team") or {}).get("id"))
+            side = {g["home_team"].get("espn_id"): "home", g["away_team"].get("espn_id"): "away"}.get(team_id)
+            if side is None:
                 continue
             g[side + "_timeouts"] = to_int(c.get("timeoutsRemaining"))
             # bonusState is set on the team that is IN the bonus (the other team is over its foul limit)
@@ -520,6 +565,7 @@ def sync_days(league, first, last):
     day = first
     while day <= last:
         games = parse_scoreboard(fetch_scoreboard(league, day=day))
+        match_stored_sides(league, games)
         sync_schedule(league, games)
         save_live_scores(league, games)
         save_espn_lines(league, games)
@@ -754,6 +800,7 @@ def poll():
     for league in LEAGUES:
         try:
             games = parse_scoreboard(fetch_scoreboard(league))
+            match_stored_sides(league, games)       # before anything is saved: our home team's score in home_score
             if league in SCHEDULE_FROM_ESPN:
                 sync_schedule(league, games)
             else:

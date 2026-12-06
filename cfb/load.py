@@ -80,7 +80,8 @@ def load_games(year):
         # Map CFBD venue id -> our venues.id
         venue_ids = dict(conn.execute("SELECT cfbd_id, id FROM venues").fetchall())
         # Home team already stored per game.  Home / away are never changed on an existing row (pick_log's
-        # "home" / "away" refer to it); a game CFBD has since swapped is listed instead (load_lines flips its lines).
+        # "home" / "away" refer to it); a game CFBD has since swapped is listed, its points and classifications are
+        # turned around onto our home team here, and load_lines flips its lines.
         stored_home = dict(
             conn.execute("SELECT cfbd_id, home_id FROM games WHERE league = 'cfb' AND season = %s", (year,)).fetchall()
         )
@@ -94,8 +95,13 @@ def load_games(year):
             if home_id is None or away_id is None:
                 skipped += 1    # a non-NCAA opponent we don't track
                 continue
+            home_points, away_points = g.get("homePoints"), g.get("awayPoints")
+            home_class, away_class = g.get("homeClassification"), g.get("awayClassification")
             if g["id"] in stored_home and stored_home[g["id"]] != home_id:
                 swapped.append(f'{g.get("awayTeam")} @ {g.get("homeTeam")}')
+                home_id, away_id = away_id, home_id
+                home_points, away_points = away_points, home_points
+                home_class, away_class = away_class, home_class
 
             conn.execute(
                 """
@@ -127,11 +133,11 @@ def load_games(year):
                     g["neutralSite"],
                     home_id,
                     away_id,
-                    g.get("homePoints"),
-                    g.get("awayPoints"),
+                    home_points,
+                    away_points,
                     g["completed"],
-                    g.get("homeClassification"),
-                    g.get("awayClassification"),
+                    home_class,
+                    away_class,
                     venue_ids.get(g.get("venueId")),
                     g.get("notes") or None,     # bowl / CFP name; games.is_cfp is derived from it
                 ),
@@ -141,7 +147,7 @@ def load_games(year):
     print(f"games {year}: {loaded} loaded, {skipped} skipped (untracked opponent)")
     if swapped:
         print(f"games {year}: CFBD now lists home / away the other way for {len(swapped)} stored games "
-              f"(kept as stored; their lines are flipped on load): {'; '.join(swapped)}")
+              f"(kept as stored; their scores and lines are turned around on load): {'; '.join(swapped)}")
 
 
 def load_lines(year):
