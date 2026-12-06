@@ -79,15 +79,23 @@ def load_games(year):
         )
         # Map CFBD venue id -> our venues.id
         venue_ids = dict(conn.execute("SELECT cfbd_id, id FROM venues").fetchall())
+        # Home team already stored per game.  Home / away are never changed on an existing row (pick_log's
+        # "home" / "away" refer to it); a game CFBD has since swapped is listed instead (load_lines flips its lines).
+        stored_home = dict(
+            conn.execute("SELECT cfbd_id, home_id FROM games WHERE league = 'cfb' AND season = %s", (year,)).fetchall()
+        )
 
         loaded = 0
         skipped = 0
+        swapped = []
         for g in games:
             home_id = team_ids.get(g["homeId"])
             away_id = team_ids.get(g["awayId"])
             if home_id is None or away_id is None:
                 skipped += 1    # a non-NCAA opponent we don't track
                 continue
+            if g["id"] in stored_home and stored_home[g["id"]] != home_id:
+                swapped.append(f'{g.get("awayTeam")} @ {g.get("homeTeam")}')
 
             conn.execute(
                 """
@@ -131,27 +139,45 @@ def load_games(year):
             loaded += 1
 
     print(f"games {year}: {loaded} loaded, {skipped} skipped (untracked opponent)")
+    if swapped:
+        print(f"games {year}: CFBD now lists home / away the other way for {len(swapped)} stored games "
+              f"(kept as stored; their lines are flipped on load): {'; '.join(swapped)}")
 
 
 def load_lines(year):
     """Insert or update every sportsbook line for one season."""
     games = cfbd.get("/lines", {"year": year, "seasonType": "both"})
     with connect() as conn:
-        # Map CFBD game id -> our games.id
-        game_ids = dict(
-            conn.execute("SELECT cfbd_id, id FROM games WHERE league = 'cfb'").fetchall()
-        )
+        # Map CFBD game id -> (our games.id, CFBD id of OUR home team).  CFBD's spread is signed for ITS home team;
+        # if CFBD has since swapped home and away (neutral-site title games), our row keeps its original
+        # orientation (pick_log's "home"/"away" refer to it), so the line is flipped onto our home team here.
+        game_ids = {
+            cfbd_id: (game_id, home_cfbd)
+            for cfbd_id, game_id, home_cfbd in conn.execute(
+                """SELECT g.cfbd_id, g.id, t.cfbd_id FROM games g JOIN teams t ON t.id = g.home_id
+                   WHERE g.league = 'cfb'"""
+            ).fetchall()
+        }
 
         loaded = 0
         skipped = 0
+        flipped = 0
         for g in games:
-            game_id = game_ids.get(g["id"])
+            game_id, home_cfbd = game_ids.get(g["id"], (None, None))
             if game_id is None:
                 skipped += 1        # game we don't track
                 continue
+            swap = home_cfbd is not None and g.get("homeTeamId") is not None and g["homeTeamId"] != home_cfbd
+            flipped += swap
 
             # Each game has a list of lines, one per sportsbook
             for line in g["lines"]:
+                spread, spread_open = line.get("spread"), line.get("spreadOpen")
+                home_ml, away_ml = line.get("homeMoneyline"), line.get("awayMoneyline")
+                if swap:
+                    spread = -spread if spread is not None else None
+                    spread_open = -spread_open if spread_open is not None else None
+                    home_ml, away_ml = away_ml, home_ml
                 conn.execute(
                     """
                     INSERT INTO lines (game_id, provider, spread, spread_open,
@@ -169,17 +195,18 @@ def load_lines(year):
                     (
                         game_id,
                         line["provider"],
-                        line.get("spread"),
-                        line.get("spreadOpen"),
+                        spread,
+                        spread_open,
                         line.get("overUnder"),
                         line.get("overUnderOpen"),
-                        line.get("homeMoneyline"),
-                        line.get("awayMoneyline"),
+                        home_ml,
+                        away_ml,
                     ),
                 )
                 loaded += 1
 
-    print(f"lines {year}: {loaded} lines loaded, {skipped} games skipped")
+    print(f"lines {year}: {loaded} lines loaded, {skipped} games skipped"
+          + (f", {flipped} games flipped to our home team (CFBD swapped home / away)" if flipped else ""))
 
 
 def load_team_game_stats(year):

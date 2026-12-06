@@ -576,6 +576,13 @@ Store times in UTC; display in the user's local time zone (`TZ` in `.env`).
    (from `paper.all_versions()` + `LATE_VERSIONS`, `paper.versions_for("nfl")`, the basketball versions) puts a "Running but
    not described" note on the page for any version without a card: **update the card when a model is added, frozen or dropped.**
 
+31. **CFBD home / away swaps (2026-12-05; Claude keyed it at the user's request, rule unchanged):** `load_games` never
+   changes home / away on a stored game (pick_log "home" / "away" refer to it). CFBD swapped the neutral-site Big Ten title
+   game (UCLA @ Indiana) after it was stored the other way, so the CFBD lines (signed for CFBD's home team) showed
+   "UCLA −14" as the Bovada open. Now `load_games` lists such games in its output and `load_lines` flips their spread,
+   open and moneylines onto our home team. Fixed: Indiana–UCLA and Illinois State–Austin Peay lines; 4 `pick_log` rows'
+   `open_spread` −14 → +14 (tier / side unchanged).
+
 ## Model
 
 - **Goal: our own independent line, not a copy of the market.** Market lines (CFBD `lines`,
