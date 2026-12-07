@@ -69,11 +69,21 @@
   line. Every pick in a tier has the same backtest record, and a bigger gap is not a safer pick: our 5+ point gaps
   went 41% at the close in 2026.</p>
 
-<div class="reminder" id="holdout-reminder" hidden>
-  <strong>Reminder:</strong> the Dec 7 tests are due (each run once, after conference championship weekend):
-  holdout 5A, C-CENS Stage 1, H-G5, H-OVER, H-LATE-OVER and H-AVAIL. Ask Claude to run them from <code>docs/model-tests.md</code> exactly as written.
-  <button type="button" class="toggle" id="holdout-dismiss">Dismiss</button>
+{#- Dated reminders (admins only; 2026-12-07, replaces the Dec 7 tests notice). Each item shows from its date (the
+    viewer's local time) until dismissed in this browser; the box hides when nothing is due. Add / remove items here. -#}
+{%- if request.state.user is defined and request.state.user.is_admin %}
+<div class="reminder reminders" id="reminders" hidden>
+  <strong>Reminders</strong>
+  <ul>
+    <li data-from="2026-12-08" data-key="rem-v6cc-first-row">Check v6-cc's first paper row from the 05:00 run (Admin → paper_check), and ask Claude to confirm it.</li>
+    <li data-from="2026-12-12" data-key="rem-cbb-bet-time">NCAAB bet-time watch: ask Claude how often college basketball lines were posted after the 6 AM bet time.</li>
+    <li data-from="2026-12-17" data-key="rem-nba-grading">NBA paper check: ask Claude to confirm the leans are being graded properly.</li>
+    <li data-from="2026-12-20" data-key="rem-cfp-qf">CFP first round is done: check the quarterfinals loaded from CFBD and were predicted (the /bowls placeholders should be gone).</li>
+    <li data-from="2027-01-12" data-key="rem-nfl-wildcard">NFL Wild Card week: ask Claude to check playoff weeks 19–22, predictions and Early picks.</li>
+    <li data-from="2027-01-27" data-key="rem-january-calls">After the title game: final AP poll and 2026 final SP+ (1 CFBD call each); ask Claude.</li>
+  </ul>
 </div>
+{%- endif %}
 
 {#- Power 4 filter (predictions-filter.js): shown once predictions_page passes away_p4 / home_p4 -#}
 {%- if games and games[0].away_p4 is defined %}
@@ -241,18 +251,30 @@
     weekSelect.addEventListener("change", function () { window.location.href = weekSelect.value; });
   }
 
-  // Holdout reminder: shows from Dec 7, 2026 (local time) until dismissed in this browser.
+  // Dated reminders: each item from its date (local time) until its own Dismiss is clicked in this browser
   (function () {
-    var box = document.getElementById("holdout-reminder");
-    if (!box || new Date() < new Date(2026, 11, 7)) return;
-    var dismissed = false;
-    try { dismissed = localStorage.getItem("holdout5aDismissed") === "1"; } catch (e) {}
-    if (dismissed) return;
-    box.hidden = false;
-    document.getElementById("holdout-dismiss").addEventListener("click", function () {
-      box.hidden = true;
-      try { localStorage.setItem("holdout5aDismissed", "1"); } catch (e) {}
+    var box = document.getElementById("reminders");
+    if (!box) return;
+    var today = new Date(); today.setHours(0, 0, 0, 0);
+    var shown = 0;
+    box.querySelectorAll("li[data-from]").forEach(function (li) {
+      var p = li.dataset.from.split("-");
+      var from = new Date(+p[0], +p[1] - 1, +p[2]);
+      var dismissed = false;
+      try { dismissed = localStorage.getItem(li.dataset.key) === "1"; } catch (e) {}
+      if (from > today || dismissed) { li.hidden = true; return; }
+      var b = document.createElement("button");
+      b.type = "button"; b.className = "link-button"; b.textContent = "Dismiss";
+      b.addEventListener("click", function () {
+        li.hidden = true;
+        try { localStorage.setItem(li.dataset.key, "1"); } catch (e) {}
+        if (!box.querySelector("li:not([hidden])")) box.hidden = true;
+      });
+      li.appendChild(document.createTextNode(" "));
+      li.appendChild(b);
+      shown++;
     });
+    box.hidden = shown === 0;
   })();
 
   // "How to read this page": open or closed, remembered in this browser

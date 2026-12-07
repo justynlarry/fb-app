@@ -625,6 +625,11 @@ a.news-flag:hover { background: var(--caution); color: var(--surface); }
   background: var(--caution-bg); color: var(--caution); }
 .reminder[hidden] { display: none; }    /* display:flex above would otherwise override the hidden attribute */
 .reminder code { color: inherit; }
+.reminders { display: block; }
+.reminders[hidden] { display: none; }
+.reminders ul { margin: 0.3rem 0 0; padding-left: 1.2rem; }
+.reminders li { margin: 0.2rem 0; }
+.reminders li[hidden] { display: none; }
 .reminder .toggle { margin-left: auto; }
 
 /* 5+ point gap: look for injury / QB news before betting */
