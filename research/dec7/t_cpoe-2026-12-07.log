@@ -1,0 +1,73 @@
+
+====================================================================================================
+T-CPOE: QB accuracy in the starting-QB adjustment (NFL)
+====================================================================================================
+  2016: 18797 CPOE attempts in 267 games
+  2017: 18001 CPOE attempts in 267 games
+  2018: 17964 CPOE attempts in 267 games
+  2019: 17810 CPOE attempts in 267 games
+  2020: 18235 CPOE attempts in 269 games
+  2021: 18965 CPOE attempts in 285 games
+  2022: 18194 CPOE attempts in 284 games
+  2023: 18373 CPOE attempts in 285 games
+  2024: 17748 CPOE attempts in 285 games
+  2025: 17490 CPOE attempts in 285 games
+split-half reliability, 2016-20 QB seasons with 100+ attempts: n 208, r 0.413, median half 225 attempts -> K = 319 attempts
+replacement CPOE level by season (previous season's): {2016: np.float64(-3.63), 2017: np.float64(-3.63), 2018: np.float64(-2.61), 2019: np.float64(-3.32), 2020: np.float64(-4.1), 2021: np.float64(-2.58), 2022: np.float64(-3.75), 2023: np.float64(-2.92), 2024: np.float64(-3.05), 2025: np.float64(-2.95)}
+rows 5490; cpoe_adj SD 1.336; corr with qb_adj 0.851
+previous-game starter rule 2021-25: 440 team-games differ from the actual starter, IR exception used 3 times
+judged games 2021-25 (regular season and playoffs) with the nflverse close: 1424
+baseline replay: rebuilt nfl-v3 spread MAE 10.083 vs the stored nfl-v3 figure 10.088 (differences expected from the 2026-11-25 reload)
+3+ gaps at the close: baseline 476 | candidate 488
+
+====================================================================================================
+T-CPOE (actual starter, judged): the NFL accuracy rule
+====================================================================================================
+  2021: spread MAE 10.958 -> 11.012 (+0.053)
+  2022: spread MAE 9.090 -> 9.085 (-0.005)
+  2023: spread MAE 10.329 -> 10.325 (-0.005)
+  2024: spread MAE 10.009 -> 10.025 (+0.015)
+  2025: spread MAE 10.023 -> 10.050 (+0.027)
+1. spread MAE pooled 10.083 -> 10.100, better in 2 of 5 -> FAIL
+2. slope at the close +0.010 -> +0.011, Δ +0.0009 ± 0.0117 = +0.07 paired SE (limit -1) -> PASS
+3. total MAE pooled 10.540 -> 10.546 (not worse) -> FAIL
+
+T-CPOE (actual starter, judged): FAIL
+
+====================================================================================================
+T-CPOE (actual starter, judged) reported, not judged
+====================================================================================================
+coefficients (points per unit, model trained on 2016-24 for 2025): {'cpoe_adj': -0.201, 'opp_cpoe_adj': 0.128}
+Monday line 2023-25 (n 806), baseline: slope at Monday +0.270; mean move toward us on 3+ gaps +0.545 (n 256)
+ATS 3+ at the close, baseline: 238-229 (51.0% ± 4.5, n = 467)
+Monday line 2023-25 (n 806), candidate: slope at Monday +0.271; mean move toward us on 3+ gaps +0.521 (n 264)
+ATS 3+ at the close, candidate: 239-240 (49.9% ± 4.5, n = 479)
+
+====================================================================================================
+T-CPOE re-reported with the previous-game starter (reported only, not judged)
+====================================================================================================
+judged games 2021-25 (regular season and playoffs) with the nflverse close: 1424
+baseline replay: rebuilt nfl-v3 spread MAE 10.268 vs the stored nfl-v3 figure 10.088 (differences expected from the 2026-11-25 reload)
+3+ gaps at the close: baseline 532 | candidate 550
+
+====================================================================================================
+T-CPOE (previous-game starter, reported only): the NFL accuracy rule
+====================================================================================================
+  2021: spread MAE 11.201 -> 11.253 (+0.053)
+  2022: spread MAE 9.183 -> 9.178 (-0.005)
+  2023: spread MAE 10.602 -> 10.631 (+0.029)
+  2024: spread MAE 10.210 -> 10.245 (+0.034)
+  2025: spread MAE 10.140 -> 10.148 (+0.008)
+1. spread MAE pooled 10.268 -> 10.292, better in 1 of 5 -> FAIL
+2. slope at the close -0.058 -> -0.066, Δ -0.0080 ± 0.0076 = -1.05 paired SE (limit -1) -> FAIL
+3. total MAE pooled 10.605 -> 10.611 (not worse) -> FAIL
+
+T-CPOE (previous-game starter, reported only): FAIL
+
+====================================================================================================
+T-CPOE (previous-game starter, reported only) reported, not judged
+====================================================================================================
+Monday line 2023-25 (n 806), baseline: slope at Monday +0.010; mean move toward us on 3+ gaps +0.234 (n 276)
+ATS 3+ at the close, baseline: 262-263 (49.9% ± 4.3, n = 525)
+Monday line 2023-25 (n 806), candidate: slope at Monday +0.006; mean move toward us on 3+ gaps +0.254 (n 285)
+ATS 3+ at the close, candidate: 265-276 (49.0% ± 4.2, n = 541)

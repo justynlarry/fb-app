@@ -1167,18 +1167,12 @@ Store times in UTC; display in the user's local time zone (`TZ` in `.env`).
   - **User decision (2026-11-13): not adopted; wait for the 2026 holdout**, amended to v5 + coach career as a learned
     feature (model-tests.md section 5A). Rule B was approved after T4's slope was known, and the candidates were
     picked from the same data, so A is biased upward.
-  - **NEXT ACTION: run holdout 5A once, on or after 2026-12-07** (after conference championship weekend).
-    **Dec 7 queue, in order, each run once exactly as written (model-tests.md):** 5A → C-CENS Stage 1 → **H-G5** (non-power
-    vs power v5 3+ picks at the Bovada open; M1 spreads, M2 totals, one-sided 1.96 each) → **H-OVER** (close crosses v5's
-    number → our side at the Bovada close vs 52.4%; pooled 1.645 on the larger of simple / week-cluster SE, and above 50%
-    in 4 of 5 seasons; 459 crossing games). H-G5 / H-OVER frozen in commit e23f062 (2026-12-01); no reruns, other books,
-    cut-offs or splits. Report record and win %, simple and week-cluster SE (which was used), z vs the bar, H-OVER's
-    per-season records, PASS/FAIL per condition; record both in model-tests.md, pass or fail. Then **H-LATE-OVER** (v5 total
-    3+ above the Bovada open → over at the open, all regular-season weeks, 698 games; same rules as H-OVER), frozen
-    2026-12-01. Then **H-AVAIL** (college availability reports, DiD: T1 |Bovada close − open|, T2 slope at the close, 1.96
-    each; 269 treated games), frozen 2026-12-01. Then **T-TOP** (possession share, accuracy rule, approved 2026-12-01).
-    Then the P4 Pass-lean candidate. Then the **NFL plan of 2** (approved 2026-12-01): T-SPOT (rest ≤ 5 / bye ≥ 12 / body clock for
-    Pacific and Mountain teams) and T-CPOE (QB accuracy in the QB adjustment), NFL accuracy rule on 2021–25 (model-tests.md §9, end).
+  - **Dec 7 queue RUN 2026-12-07** (each once, `research/dec7/*-2026-12-07.log`, all recorded in model-tests.md):
+    **5A CONSISTENT** (Δslope +0.44 SE; coach career NOT in v6, tracked in 2027; v6-cc rule due before week 0, bar 2.54);
+    **C-CENS Stage 1 SUPPORTED** (overs 304–241, 55.8%, z +2.70 vs 2.54 → Stage 2 paper at bet time in 2027, never bet);
+    H-G5, H-OVER, H-LATE-OVER, H-AVAIL not supported (dropped, no variants); T-TOP fail (don't retry); NFL T-SPOT and
+    T-CPOE fail. **Still open:** P4 Pass-lean rule (write, approve, run once on 2021–25), neutral-pace Stage A script
+    (plan-2027 §10.2), NFL carry-over registration (time of possession on its own, coach changes, Test L).
     **2027 season plan: `docs/plan-2027.md`** (DRAFT 2026-11-18): frozen `v6` = v5 + T1 + T-OCDC (+ coach career if 5A
     Confirmed), one no-harm check in August, paper models v6-ht4 / v6-ht2b / v5, betting rules, judged items, open decisions.
     Amended 2026-11-16, before any 2026 result: graded at the **Bovada open**, mixed open reported beside it.

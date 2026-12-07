@@ -1,0 +1,27 @@
+
+====================================================================================================
+H-AVAIL: conference availability reports
+====================================================================================================
+FBS vs FBS regular-season games with a Bovada open and close: 3718; treated 269 {2024: 65, 2025: 204}, comparison 3449 (registration: treated 269 = 2024 65 + 2025 204, comparison 3,449)
+week clusters G = 77; t(G - 1) one-sided 0.025 = 1.992
+
+T1 market: treated coefficient +0.264 pts, SE 0.137, z +1.92 vs 1.99 -> NOT SUPPORTED
+T2 games (with a v5 number and a result): 3715
+T2 our number at the close: treated slope term -0.154, SE 0.331, z -0.47 vs -1.99 -> NOT SUPPORTED
+
+====================================================================================================
+H-AVAIL reported, not judged
+====================================================================================================
+T1 SEC conference games: mean |move| with reports 1.67 (n 129), before 1.49 (n 170)
+T1 ACC conference games: mean |move| with reports 1.31 (n 68), before 1.15 (n 240)
+T1 Big 12 conference games: mean |move| with reports 1.23 (n 72), before 1.27 (n 229)
+T2 SEC: slope at the close with reports +0.445, before +0.478
+T2 ACC: slope at the close with reports -0.666, before +0.136
+T2 Big 12: slope at the close with reports -0.314, before +0.382
+CLV pts toward our number: treated +0.407, comparison +0.331
+ATS 3+ at the close: treated 57-46 (55.3% ± 9.6, n = 103) | comparison 840-826 (50.4% ± 2.4, n = 1666)
+ATS 3+ at the Bovada open: treated 56-40 (58.3% ± 9.9, n = 96) | comparison 881-832 (51.4% ± 2.4, n = 1713)
+treated games with a 3+ gap: at the open 99 | at the close 105
+2026 info, Big Ten conference games: n 27, mean |move| 1.63, slope at the close -0.343
+2026 info, all report conference games: n 93, mean |move| 1.41, slope at the close +0.103
+2026 info, everything else: n 113, mean |move| 1.26, slope at the close +0.347

@@ -1,0 +1,33 @@
+
+====================================================================================================
+T-SPOT: rest, byes and body clock (NFL)
+====================================================================================================
+games with nflverse rest days: 2761; missing home_rest 0
+rows 5490; rows without schedule info (flags 0): 0
+share of rows flagged, 2021-25: {'short_week': 0.064, 'off_bye': 0.063, 'body_clock': 0.03}
+judged games 2021-25 (regular season and playoffs) with the nflverse close: 1424
+baseline replay: rebuilt nfl-v3 spread MAE 10.083 vs the stored nfl-v3 figure 10.088 (differences expected from the 2026-11-25 reload)
+3+ gaps at the close: baseline 476 | candidate 474
+
+====================================================================================================
+T-SPOT: the NFL accuracy rule
+====================================================================================================
+  2021: spread MAE 10.958 -> 10.979 (+0.021)
+  2022: spread MAE 9.090 -> 9.107 (+0.017)
+  2023: spread MAE 10.329 -> 10.331 (+0.002)
+  2024: spread MAE 10.009 -> 10.034 (+0.024)
+  2025: spread MAE 10.023 -> 10.025 (+0.002)
+1. spread MAE pooled 10.083 -> 10.096, better in 0 of 5 -> FAIL
+2. slope at the close +0.010 -> +0.003, Δ -0.0071 ± 0.0095 = -0.74 paired SE (limit -1) -> PASS
+3. total MAE pooled 10.540 -> 10.569 (not worse) -> FAIL
+
+T-SPOT: FAIL
+
+====================================================================================================
+T-SPOT reported, not judged
+====================================================================================================
+coefficients (points per unit, model trained on 2016-24 for 2025): {'short_week': 1.67, 'off_bye': 0.18, 'body_clock': -0.13, 'opp_short_week': -1.49, 'opp_off_bye': -0.37, 'opp_body_clock': -0.15}
+Monday line 2023-25 (n 806), baseline: slope at Monday +0.270; mean move toward us on 3+ gaps +0.545 (n 256)
+ATS 3+ at the close, baseline: 238-229 (51.0% ± 4.5, n = 467)
+Monday line 2023-25 (n 806), candidate: slope at Monday +0.269; mean move toward us on 3+ gaps +0.552 (n 259)
+ATS 3+ at the close, candidate: 237-228 (51.0% ± 4.5, n = 465)

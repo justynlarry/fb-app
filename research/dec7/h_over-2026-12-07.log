@@ -1,0 +1,28 @@
+
+====================================================================================================
+H-OVER: when the close crosses v5's number, our side at the close
+====================================================================================================
+regular-season games 2021-25 with v5 and a Bovada open and close: 3955 (registration: 3,955)
+crossing games per season: {2021: 71, 2022: 83, 2023: 108, 2024: 84, 2025: 113} total 459 (registration: {2021: 71, 2022: 83, 2023: 108, 2024: 84, 2025: 113} = 459)
+
+pooled, our side at the Bovada close: 229-221 (50.9% ± 4.6, n = 450)
+SE simple 0.0236, week-cluster 0.0243 -> used week-cluster 0.0243;  (p - 0.524) / SE = -0.62 vs bar 1.645 -> FAIL
+  2021: 41-27 (60.3% ± 11.6, n = 68)
+  2022: 40-43 (48.2% ± 10.7, n = 83)
+  2023: 53-53 (50.0% ± 9.5, n = 106)
+  2024: 42-39 (51.9% ± 10.9, n = 81)
+  2025: 53-59 (47.3% ± 9.2, n = 112)
+seasons above 50%: 2 of 5 -> FAIL
+
+H-OVER: NOT SUPPORTED
+
+====================================================================================================
+H-OVER reported, not judged
+====================================================================================================
+R1 graded at the mean-of-providers close: 219-238 (47.9% ± 4.6, n = 457)
+R2 gap at open < 3: 202-199 (50.4% ± 4.9, n = 401)
+R2 gap at open 3+: 27-22 (55.1% ± 13.9, n = 49)
+R2 close past our number < 1 pt: 132-114 (53.7% ± 6.2, n = 246)
+R2 close past our number 1+: 97-107 (47.5% ± 6.9, n = 204)
+R3 crossing games per season and mean |open -> close move|: {2021: (71, 2.19), 2022: (83, 2.66), 2023: (108, 3.47), 2024: (84, 2.4), 2025: (113, 2.49)}
+R4 mirror (moved toward us, stopped short), our side at the Bovada close: 717-695 (50.8% ± 2.6, n = 1412)

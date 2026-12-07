@@ -1,0 +1,29 @@
+
+====================================================================================================
+Holdout 5A: coach career as a learned feature, 2026 at the Bovada open
+====================================================================================================
+building walk-forward rows (a few minutes)...
+training rows 2017-25: 15180; 2026 rows: 1884; 2026 rows with a coach_career value: 1538
+confirmed 2026 coach_changes rows used: 12
+coach coefficients (points per point of shrunk residual): {'coach_career': 0.857, 'opp_coach_career': -1.176}
+games (completed 2026, FBS-involved, Bovada open, both models): 888 (registration: about 750); baseline vs stored live v5 spread, mean |diff| 0.232 (different fit: Ridge on 2017-25 vs the live LinearRegression)
+3+ picks at the Bovada open, baseline: 418
+3+ picks at the Bovada open, coach: 447
+
+====================================================================================================
+5A at the Bovada open (primary): n = 888
+====================================================================================================
+slope at the open: baseline -0.015, coach +0.006; Δslope +0.0206 ± 0.0470 = +0.44 paired SE (bar 2.24)
+spread MAE: baseline 12.605, coach 12.507
+ATS 3+ at the open: baseline 48.32%, coach 50.90% (Δ +2.58 pp; limit -2)
+CLV points (3+ picks): baseline +0.374, coach +0.375; Δ +0.000 ± 0.058 = +0.01 paired SE (limit -2)
+
+5A OUTCOME: CONSISTENT (track in 2027 frozen; no adoption on this alone)
+
+====================================================================================================
+5A at the mixed open (reported only): n = 888
+====================================================================================================
+slope at the open: baseline +0.025, coach +0.040; Δslope +0.0150 ± 0.0457 = +0.33 paired SE (bar 2.24)
+spread MAE: baseline 12.605, coach 12.507
+ATS 3+ at the open: baseline 51.36%, coach 52.61% (Δ +1.25 pp; limit -2)
+CLV points (3+ picks): baseline +0.717, coach +0.631; Δ -0.086 ± 0.059 = -1.44 paired SE (limit -2)

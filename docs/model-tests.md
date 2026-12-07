@@ -280,6 +280,15 @@ rejected a current-season bias correction, and nothing new has turned up. No new
 | B1-totals | 11-18 | Same for totals, bar 2.24 | **Supported** → H-TOT registered | a +0.105 ± 0.012 (+8.7 SE); b +0.055 (4.0 SE); B1's gap predicts results +0.31 ± 0.07 (info) |
 | EARLY-1 | 11-18 | Calibration multipliers (weeks 0–4 / 5–9 / 10+) on v5 + T1 + T-OCDC, bar 2.24 | **Rejected** (no-harm) | CE −0.0078 ± 0.0021 (+3.7 SE) but line-move −1.3 SE, CLV points −2.1 SE; MAE 12.800 → 12.786 |
 | SEL-v0 | 11-18 | Bet-selection layer v0 vs gap-only, fit 2021–23, judged 2024–25, bar 2.24 | **Failed** | Δr +0.025 ± 0.037 (+0.7 SE); out-of-sample r 0.033 vs 0.007 |
+| 5A | 12-07 | Coach career as a learned feature, one-shot 2026 holdout at the Bovada open, bar 2.24 | **Consistent** (track in 2027 frozen; not adopted; v6-cc rule due before week 0) | n 888; Δslope +0.0206 ± 0.0470 (+0.44 SE); MAE 12.605 → 12.507; ATS 3+ 48.32 → 50.90%; CLV pts Δ +0.000 (+0.01 SE) |
+| C-CENS S1 | 12-07 | Arscott censoring rule (over when biasTotals > 1.00) at the CFBD mean close, 2018–25, bar 2.54 | **Supported** → Stage 2 in 2027 (paper, never bet) | 304–241 (55.8% ± 4.2, n 545), z +2.70; above 50% every season; without 2020 z +2.48 |
+| H-G5 | 12-07 | v5 at the Bovada open: non-power vs non-power minus power vs power, M1 spreads / M2 totals, 1.96 each | **Not supported** (dropped) | M1 d −3.3 pts (−1.27 SE), M2 −2.5 (−0.98 SE): power games did better |
+| H-OVER | 12-07 | Close crosses v5's number → our side at the Bovada close, 1.645 + 4 of 5 seasons | **Not supported** (dropped) | 229–221 (50.9%, n 450), −0.62 SE; 2 of 5 seasons |
+| H-LATE-OVER | 12-07 | Over at the Bovada open when v5 total is 3+ above it, 1.645 + 4 of 5 | **Not supported** (dropped) | 347–343 (50.3%, n 690), −0.98 SE; 3 of 5 seasons |
+| H-AVAIL | 12-07 | Availability reports (DiD): T1 bigger open → close moves, T2 weaker v5 slope at the close, t(76) 1.992 each | **Not supported** (dropped) | T1 +0.264 ± 0.137 (z 1.92); T2 −0.154 ± 0.331 (z −0.47) |
+| T-TOP | 12-07 | Prior possession share (own + opponent) as v5 points-model features, accuracy rule | **Fail** (don't retry) | MAE 12.826 → 12.854 (2 of 5); Δ result slope −4.70 SE |
+| T-SPOT | 12-07 | NFL short week / off bye / body clock in nfl-v3, NFL accuracy rule | **Fail** | MAE 10.083 → 10.096 (0 of 5); total 10.540 → 10.569 |
+| T-CPOE | 12-07 | NFL QB CPOE adjustment beside qb_adj, NFL accuracy rule | **Fail** | MAE 10.083 → 10.100 (2 of 5); total 10.540 → 10.546; previous-game starter also fails |
 
 ### H-T4: cached-stats batch as a 2027 hypothesis (pre-registered 2026-11-17, before any 2027 game)
 - **Why:** P1-T4 failed Rule C because its gain appeared at the close as much as at the open (result slope +0.034 ± 0.010,
@@ -442,7 +451,18 @@ about 15–27%.
   close ≥ 1.96 SE and same sign at the open. A pass makes it a reported 2027 measure in H-LEAN (Late and Early split by
   P4 vs P4), never a bet; Pass leans aren't bet in 2027 either way.
 
-### H-G5: does v5 beat the open more often outside the Power conferences? (pre-registered 2026-12-01, approved by the user as written; NOT run)
+### H-G5: does v5 beat the open more often outside the Power conferences? (pre-registered 2026-12-01, approved by the user as written; run 2026-12-07: NOT SUPPORTED)
+**RESULT (run once 2026-12-07, `research/dec7/h_g5.py`, log `h_g5-2026-12-07.log`): NOT SUPPORTED (both) → dropped, no variants.**
+- 4,242 regular-season games with v5 (0 without season conferences); groups A 1,639 / C 1,585 / B 742 / other 276.
+- **M1 spreads:** A 378–331 (53.3% ± 3.7, n 709), C 411–410 (50.1% ± 3.4, n 821); d = C − A = −3.3 pts, SE 2.6,
+  −1.27 vs 1.96 → NOT SUPPORTED (wrong direction).
+- **M2 totals:** A 389–329 (54.2% ± 3.6, n 718), C 396–371 (51.6% ± 3.5, n 767); d = −2.5 pts, SE 2.6, −0.98 →
+  NOT SUPPORTED.
+- Reported: B M1 202–167 (54.7%), M2 174–157 (52.6%). At the mean close: A M1 51.9% / M2 52.8%; B 54.0 / 52.1; C 49.2 /
+  47.4. CLV pts M1 / M2: A +0.79 / +0.66, B +0.41 / +0.60, C +0.43 / +0.72. Miss vs close (spread / total): A +0.40 /
+  +0.39, B +0.99 / +0.60, C +0.77 / +0.58. C without Test 1's 180 weeknight games: M1 48.6%, M2 52.2%. M1 by season A | C:
+  2021 52.8 | 49.4, 2022 48.3 | 53.8, 2023 58.6 | 48.9, 2024 56.4 | 53.8, 2025 49.1 | 44.4.
+
 - **Where it came from (hindsight):** the Results page's Power 4 groups (added 2026-12-01). In 2026 weeks 11–13, non-P4 vs
   non-P4 games went Play 15–10 Early / 10–3 Late and totals 21–16 / 19–12, while P4 vs P4 Play went 14–20 / 7–12. These were
   picked as the best of 24 cells (3 groups × 4 categories × Early/Late), so 2026 can't test it and is not used.
@@ -486,7 +506,16 @@ about 15–27%.
 - **Bar (user, 2026-12-01):** two one-sided questions at 1.96 SE each, per the "Pass bar per plan" rule (one-sided
   Bonferroni, 5% family). The direction is fixed: C better than A; a difference the other way is a fail, not a finding.
 
-### H-OVER: when the line moves past our number, take our side at the close (pre-registered 2026-12-01, approved by the user as written; NOT run)
+### H-OVER: when the line moves past our number, take our side at the close (pre-registered 2026-12-01, approved by the user as written; run 2026-12-07: NOT SUPPORTED)
+**RESULT (run once 2026-12-07, `research/dec7/h_over.py`, log `h_over-2026-12-07.log`): NOT SUPPORTED → dropped, no variants.**
+- 3,955 games, 459 crossing (matches the registration exactly); 9 pushes → n 450.
+- Pooled, our side at the Bovada close: 229–221 (50.9% ± 4.6). SE simple 0.0236, week-cluster 0.0243 (used);
+  (p − 0.524) / SE = −0.62 vs 1.645 → FAIL.
+- By season: 2021 41–27 (60.3%), 2022 40–43 (48.2%), 2023 53–53 (50.0%), 2024 42–39 (51.9%), 2025 53–59 (47.3%): above
+  50% in 2 of 5 → FAIL.
+- Reported: mean-of-providers close 219–238 (47.9%); open gap < 3 50.4% (n 401), 3+ 55.1% (n 49); close past our
+  number < 1 pt 53.7% (n 246), 1+ 47.5% (n 204); mirror (moved toward us, stopped short) 717–695 (50.8%, n 1,412).
+
 - **Where it came from (hindsight):** 2026 weeks 11–13. Of 27 games whose lean flipped between the Early and Late saves,
   21 flipped because the market crossed our (nearly unchanged) number, and the Late lean went 14–7 in those; 5 flipped
   because our number moved (2–2). H-LEAN's registration saw the same thing (flipped 14–6). 2026 is used up for it.
@@ -536,7 +565,15 @@ about 15–27%.
 - **When:** once, on or after 2026-12-07, after holdout 5A and C-CENS Stage 1. Separate plan from H-G5 (not in its
   family). Script in scratch (`hover/hover.py`).
 
-### H-LATE-OVER: overs when v5's total is 3+ above the open (pre-registered 2026-12-01, approved by the user with scope (b); NOT run)
+### H-LATE-OVER: overs when v5's total is 3+ above the open (pre-registered 2026-12-01, approved by the user with scope (b); run 2026-12-07: NOT SUPPORTED)
+**RESULT (run once 2026-12-07, `research/dec7/h_late_over.py`, log `h_late_over-2026-12-07.log`): NOT SUPPORTED → dropped, no variants.**
+- 698 qualifying overs (matches the registration), 8 pushes → n 690.
+- Pooled overs at the Bovada open total: 347–343 (50.3% ± 3.7). SE simple 0.0190, week-cluster 0.0216 (used);
+  −0.98 vs 1.645 → FAIL. By season: 2021 44.9%, 2022 54.6%, 2023 53.4%, 2024 52.1%, 2025 47.4%: 3 of 5 → FAIL.
+- Reported: weeks 10+ 109–109; weeks 1–9 50.4%; **unders when v5 is 3+ below the open 640–554 (53.6% ± 2.8, n 1,194)**
+  (not a test: hindsight, any follow-up needs its own registration); same overs at the Bovada close 49.1%; by
+  open → close total move: down 2+ 38.2% (n 102), flat 48.2% (n 442), up 2+ 65.1% (n 146) (outcome-side, hindsight).
+
 - **Where it came from (hindsight):** the user's six total bets on Sat Nov 28, 2026, all overs where v5's total was above
   the market, went 5–1. That Saturday all 53 FBS games went over 31–22 (+2.2 vs the close), and four of the five wins
   came from blowouts. 2026 is used up for it.
@@ -562,7 +599,17 @@ about 15–27%.
   bet; not supported → dropped, no variants (late-season-only, other cut-offs, books, splits).
 - **When:** once, on or after 2026-12-07, after H-OVER. Separate plan.
 
-### H-AVAIL: do conference availability reports move the close and weaken our number there? (pre-registered 2026-12-01, approved by the user as written; NOT run)
+### H-AVAIL: do conference availability reports move the close and weaken our number there? (pre-registered 2026-12-01, approved by the user as written; run 2026-12-07: NOT SUPPORTED)
+**RESULT (run once 2026-12-07, `research/dec7/h_avail.py`, log `h_avail-2026-12-07.log`): NOT SUPPORTED (both) → dropped, no variants.**
+- 3,718 FBS vs FBS games; treated 269 (2024 65, 2025 204), comparison 3,449 (match the registration). G = 77 week
+  clusters, t(76) one-sided 0.025 = 1.992 (§11.5).
+- **T1:** treated +0.264 pts, SE 0.137, z +1.92 → NOT SUPPORTED (short of 1.992, and of the text's 1.96).
+- **T2** (3,715 games): treated slope term −0.154, SE 0.331, z −0.47 → NOT SUPPORTED.
+- Reported: mean |move| with reports vs before: SEC 1.67 vs 1.49, ACC 1.31 vs 1.15, Big 12 1.23 vs 1.27. Slope at the
+  close with / before: SEC +0.445 / +0.478, ACC −0.666 / +0.136, Big 12 −0.314 / +0.382. CLV pts treated +0.407 vs
+  +0.331. ATS 3+ close: treated 55.3% (n 103) vs 50.4% (n 1,666); Bovada open 58.3% (n 96) vs 51.4% (n 1,713).
+  2026 info: Big Ten n 27, |move| 1.63, slope −0.343; all report games n 93, 1.41, +0.103; rest n 113, 1.26, +0.347.
+
 - **Where it came from (hindsight):** 2026's 3+ gaps went 44.4% ± 5.3 at the close (CLAUDE.md hypothesis 1, 2026-11-13),
   while Power 4 conferences began publishing player availability reports for conference games: SEC from 2024, ACC and
   Big 12 from 2025, Big Ten four times a week from 2026 (last report ~2 h before kickoff). If those reports put injury
@@ -595,7 +642,19 @@ about 15–27%.
   close. Neither is a bet or a model change. Not supported → dropped; no variants (other books, other seasons, cuts).
 - **When:** once, on or after 2026-12-07, after H-LATE-OVER. Separate plan.
 
-### T-TOP: possession share as a points-model feature (pre-registered 2026-12-01, approved by the user with k = 3; NOT run)
+### T-TOP: possession share as a points-model feature (pre-registered 2026-12-01, approved by the user with k = 3; run 2026-12-07: FAIL)
+**RESULT (run once 2026-12-07, `research/dec7/t_top.py`, log `t_top-2026-12-07.log`): FAIL → don't-retry list, no variants.**
+- 15,182 rows; top_share SD 0.0346; time_ok share of team-games 2021–25 0.92–0.96. Coefficients (2025 training, points
+  per SD): top_share −0.39, opp_top_share −0.80. Baseline replay vs stored v5: mean |diff| 0.0025 (< 0.01, PASS).
+- **Rule 1, spread MAE** (4,433 games with a close): 12.826 → 12.854; by season 2021 −0.011, 2022 +0.051, 2023 −0.001,
+  2024 +0.031, 2025 +0.065: better in 2 of 5 → FAIL.
+- **Rule 2, no harm at the Bovada open** (4,169 games): Δ result slope +0.1128 → +0.0870, −0.0258 ± 0.0055 = −4.70 SE
+  (limit −1) → FAIL; Δ line-move slope −0.14 SE → pass; Δ CLV points +0.82 SE → pass.
+- Reported: total MAE 12.969 → 12.953 (better in 3 of 5); weeks 0–4 spread MAE 13.033 → 13.099; ATS 3+ at the Bovada
+  open 52.4% (n 2,093) → 51.7% (n 2,080); CLV % moved-only 61.3 → 61.5, all picks 52.7 → 52.9.
+- The 2017–20 points effect (−0.96 pts per SD of the defending team's prior share) did not carry into a walk-forward
+  feature on 2021–25. The NFL time-of-possession test is unaffected (user, 2026-12-06: tested on its own).
+
 - **Where it came from:** the user's reading of Oklahoma 2026 (OC fired after week 9). The defense was the same per play
   before and after (−0.08 EPA/play allowed), but it was on the field 32–34 min in three of the first eight games and
   21–26 min after; points allowed off giveaways fell from 55 (8 games) to 10 (4 games). One team, hindsight: the idea
@@ -639,7 +698,21 @@ about 15–27%.
 - **Early-season rule decided by the user (2026-12-01, before any run):** k = 3 shrink toward last season's share (kept
   over a linear 4-week fade).
 
-### C-CENS: Arscott's censoring rule for college totals (pre-registered 2026-11-27, approved by the user; NOT run)
+### C-CENS: Arscott's censoring rule for college totals (pre-registered 2026-11-27, approved by the user; Stage 1 run 2026-12-07)
+**STAGE 1 RESULT (run once 2026-12-07, `research/dec7/c_cens.py`, log `c_cens-2026-12-07.log`): SUPPORTED.**
+- 6,815 games with an FBS team 2018–25 with a non-zero mean close spread and a total; 546 qualifying (biasTotals > 1.00;
+  the count was known from the Dec 5 `--count` run; the registration guessed ≈ 250), 1 push → n = 545.
+- **Over at the close 304–241 = 55.8% ± 4.2 (n 545), z = +2.70 vs bar 2.54 → SUPPORTED.**
+- Reported: +3.4 pts over 52.38%. By season: 2018 25–17 (59.5%), 2019 36–24 (60.0%), 2020 12–6 (66.7%, flagged),
+  2021 46–36 (56.1%), 2022 41–35 (53.9%), 2023 46–42 (52.3%), 2024 48–40 (54.5%), 2025 50–41 (54.9%): above 50% every
+  season, but 2022–25 sit at 52–55%, around break-even. Without 2020: 292–235 (55.4%), z +2.48. The 1.75 cut: 135–74
+  (64.6% ± 6.5, n 209). Same rule at the CFBD mixed open, 2021–25: 170–141 (54.7% ± 5.5, n 311).
+- v6 in these games: no v6 backtest rows exist, so nothing to report. The script crashed on that last line (an empty
+  query result has no `game_id` column) after every judged and reported figure had printed; nothing was re-run.
+- **Consequence (as written):** Stage 2 in 2027: the same rule at bet time (bettable median spread and total), the over
+  at the bettable number and price, sign check (win rate > 50%). Never bet in 2027; if both stages hold, a 2028 betting
+  candidate.
+
 - **Source:** Arscott (2023), *Journal of Sports Economics* 24(5), read in full as SSRN 4197428 (`docs/literature.md`
   C3).
   - Data: Goldsheet closing lines, totals 1996–2017, 13,276 games.
@@ -837,6 +910,20 @@ narrowly missed confirmation (T6-C). Confirm it on the 2026 holdout (pre-registr
 ## 5. Pre-registrations (written 2026-11-13; NOT run; each needs approval)
 
 ### A. Coach career, one-shot 2026 holdout (AMENDED 2026-11-13, before any 2026 run)
+**RESULT (run once 2026-12-07, `research/dec7/a5_coach_career.py`, log `a5_coach_career-2026-12-07.log`): CONSISTENT.**
+- Bovada open (primary), n = 888 completed 2026 FBS-involved games (registration: about 750), 12 confirmed 2026
+  `coach_changes` rows (§11.2: every confirmed row). Training rows 2017–25: 15,180; 2026 rows with a coach_career value
+  1,538 of 1,884. Learned coefficients: coach_career +0.857, opp_coach_career −1.176 pts per point of shrunk residual.
+- Δslope at the open +0.0206 ± 0.0470 = +0.44 paired SE (bar 2.24): > 0 but far from Confirmed. The paired SE came out
+  0.047, more than twice the 0.02 assumed when writing the rule, so the holdout had less power than planned.
+- Spread MAE 12.605 → 12.507 (better). ATS 3+ at the open 48.32% (418 picks) → 50.90% (447), +2.58 pp (limit −2).
+  CLV points +0.374 → +0.375, Δ +0.000 ± 0.058 (+0.01 SE; limit −2). Every side check passed.
+- Mixed open (reported only): Δslope +0.0150 ± 0.0457 (+0.33 SE); ATS 51.36 → 52.61%; CLV points Δ −0.086 (−1.44 SE).
+- Baseline vs stored live v5: mean |diff| 0.232 pts (Ridge on 2017–25 vs the live LinearRegression; expected).
+- **Consequence (as written):** track coach career in 2027 frozen, no adoption on this alone. Coach career is NOT in the
+  frozen v6 (it needed Confirmed). The reserved college-family slot v6-cc needs its rule written before 2027 week 0
+  (bar 2.54).
+
 **Amendment.** After Test 6, the user switched the holdout from T4's fixed weight (line − (adj_home − adj_away))
 to coach career as a **learned points-model feature**, the version that carried Test 6. The change was made before
 any 2026 run of either version.
@@ -1533,6 +1620,21 @@ the DB; Stage 2 needs the live tag, built only if Stage 1 passes.
 - If an item is dropped (e.g. a Stage 1 fails), the bar stays 2.24.
 
 ### NFL plan of 2 (pre-registered 2026-12-01, approved by the user with body clock for Pacific and Mountain teams; NOT run): T-SPOT and T-CPOE
+**RESULTS (each run once 2026-12-07, `research/dec7/t_spot.py` / `t_cpoe.py`, logs `*-2026-12-07.log`): both FAIL the NFL
+accuracy rule → no variants.** Rebuilt nfl-v3 baseline 2021–25 (1,424 games with the nflverse close): spread MAE 10.083
+(stored 10.088; the 2026-11-25 reload), total 10.540.
+- **T-SPOT:** flags 2021–25 short_week 6.4%, off_bye 6.3%, body_clock 3.0% of rows. Spread MAE 10.083 → 10.096, better
+  in 0 of 5 → FAIL; slope at the close Δ −0.74 SE (pass); total MAE 10.540 → 10.569 (worse) → FAIL. Reported:
+  coefficients (2025 model) short_week +1.67, off_bye +0.18, body_clock −0.13, opp_short_week −1.49, opp_off_bye −0.37,
+  opp_body_clock −0.15 (the short-week sign is the opposite of college's −3.9); Monday line 2023–25 slope +0.270 →
+  +0.269; ATS 3+ at the close 51.0% → 51.0%.
+- **T-CPOE (actual starter, judged):** split-half r 0.413 on 208 QB-seasons 2016–20 (median half 225 attempts) → K =
+  319; cpoe_adj SD 1.336, corr with qb_adj 0.851. Spread MAE 10.083 → 10.100, better in 2 of 5 → FAIL; slope Δ +0.07 SE
+  (pass); total 10.540 → 10.546 (worse) → FAIL. Reported: coefficients cpoe_adj −0.201, opp +0.128 (wrong-signed:
+  largely collinear with qb_adj); ATS 3+ at the close 51.0% → 49.9%.
+- **T-CPOE re-reported, previous-game starter (not judged):** 440 team-games differ from the actual starter (IR exception
+  3). Baseline 10.268 → 10.292 (1 of 5), slope Δ −1.05 SE, total worse: FAIL on every part.
+
 Ideas from the 2026-12-01 data inventory (CLAUDE.md, NFL drives): the two cheapest untested NFL inputs. Nothing has been
 looked at for either question (no results, lines or model output by rest, travel or CPOE). Both are backtest tests of
 the live model's inputs, so they are **not** in the 2027 NFL family; this plan has 2 judged items.
