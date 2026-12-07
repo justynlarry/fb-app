@@ -13,7 +13,7 @@ GAME_ID = sys.argv[2]
 SIZES = {"phone": (390, 844), "tablet": (820, 1180), "desktop": (1440, 900)}
 ONLY = sys.argv[3:] or list(SIZES)
 PAGES = {
-    "home": "/", "scores": "/scores", "scores-nfl": "/scores?league=nfl", "scores-nba": "/scores?league=nba", "scores-cbb": "/scores?league=cbb&day=2026-12-05",
+    "home": "/", "scores": "/scores", "scores-bowls": "/scores?league=cfb&season=2026&week=1&season_type=postseason", "scores-nfl": "/scores?league=nfl", "scores-nba": "/scores?league=nba", "scores-cbb": "/scores?league=cbb&day=2026-12-05",
     "pred": "/predictions", "pred-nfl": "/predictions?league=nfl", "pred-nba": "/predictions?league=nba", "pred-cbb": "/predictions?league=cbb&day=2026-12-05", "results-nba": "/results?league=nba", "results-cbb": "/results?league=cbb", "backtest-nba": "/backtest?league=nba", "team-nba": "/team?league=nba&name=Denver%20Nuggets&season=2026", "bowls": "/bowls",
     "results": "/results", "results-nfl": "/results?league=nfl", "bets": "/bets", "backtest": "/backtest", "models": "/models", "models-nfl": "/models?league=nfl",
     "overrides": "/overrides", "overrides-nfl": "/overrides?league=nfl",
