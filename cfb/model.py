@@ -11,7 +11,7 @@ from sklearn.linear_model import LinearRegression, Ridge
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
-from cfb.all_features import ALL_FEATURES, PACE_FEATURES
+from cfb.all_features import ALL_FEATURES, COACH_FEATURES, PACE_FEATURES
 from cfb.db import connect
 from cfb.paper_features import T4_FEATURES
 from cfb.priors import season_priors
@@ -56,6 +56,7 @@ VERSION_FEATURES = {
     "v6-noT1": FEATURES + COORDINATOR_FEATURES,                                    # T1's live contribution (reported)
     "v6-pts": NON_RATING_FEATURES + ["off_points", "oppdef_points", "def_points", "oppoff_points"]
               + COORDINATOR_FEATURES,                                              # the floor: points ratings only (judged)
+    "v6-cc": FEATURES + MATCH_FEATURES + COORDINATOR_FEATURES + COACH_FEATURES,  # v6-cc (registered 2026-12-07): + coach career
     # plan-2027 section 11 (reported only): everything together, and v6's own columns with the same Ridge fit
     "v6-all": FEATURES + MATCH_FEATURES + COORDINATOR_FEATURES + ALL_FEATURES,
     "v6-ridge": FEATURES + MATCH_FEATURES + COORDINATOR_FEATURES,

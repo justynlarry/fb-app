@@ -1196,7 +1196,11 @@ Store times in UTC; display in the user's local time zone (`TZ` in `.env`).
     stale in 2024–25 and miss CAR 2019: hand-corrected in the script; nfl-v3 shows no bias after NFL firings), N-LUCK not
     supported. **v6-cc registered and approved 2026-12-07** (model-tests "v6-cc": Part 1 = adoption, ΔMAE ≥ 1 SE + three no-harm
     checks at −1 SE in 2027; Part 2 = the family slot, result slope at the Bovada open pooled 2027–29 per §11.4; LinearRegression
-    like v6). **Still open before week 0:** build v6-cc (paper model + report_2027 measures); C-CENS Stage 2 build.
+    like v6). **v6-cc built 2026-12-07** (user typed it, Claude fixed it when checking): `model.VERSION_FEATURES["v6-cc"]`
+    (v6 + `COACH_FEATURES`, LinearRegression), `paper.POINTS_VERSIONS` + `ROW_BUILDERS` (`all_features.add_coach_columns`,
+    0.6 s) = daily 05:00 paper row; `report_2027.cc_report` (`python -m cfb.report_2027 cc 2027 interim` / `cc 2027-2029
+    final`; refuses seasons before 2027). Dry run on 41 upcoming games (no results): mean |spread diff| vs v6 1.38, corr
+    0.95. **Still open before week 0:** C-CENS Stage 2 build.
     **2027 season plan: `docs/plan-2027.md`** (DRAFT 2026-11-18): frozen `v6` = v5 + T1 + T-OCDC (+ coach career if 5A
     Confirmed), one no-harm check in August, paper models v6-ht4 / v6-ht2b / v5, betting rules, judged items, open decisions.
     Amended 2026-11-16, before any 2026 result: graded at the **Bovada open**, mixed open reported beside it.

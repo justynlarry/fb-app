@@ -30,12 +30,13 @@ TZ = os.environ.get("TZ", "America/Denver")
 # Points-model versions on paper (plan-2027 section 8).  The live model (model.MODEL_VERSION) is always saved first as
 # the champion's raw line and isn't repeated from this list, so at the 2027 freeze MODEL_VERSION becomes "v6" and "v5"
 # keeps running on paper with no change here.
-# v6-ht4 and v6-ht2b need their own rows (ROW_BUILDERS); the others use the morning's rows as they are.
-POINTS_VERSIONS = ["v6", "v6-ht4", "v6-ht2b", "v6-noT1", "v6-pts", "v5", "v6-ridge"]
+# v6-ht4, v6-ht2b and v6-cc need their own rows (ROW_BUILDERS); the others use the morning's rows as they are.
+POINTS_VERSIONS = ["v6", "v6-ht4", "v6-ht2b", "v6-noT1", "v6-pts", "v5", "v6-ridge", "v6-cc"]
 ROW_BUILDERS = {
     "v6-ht4": paper_features.add_t4_columns,
     "v6-ht2b": paper_features.state_space_rows,
     "v6-all": all_features.add_all_columns,
+    "v6-cc": all_features.add_coach_columns,    # v6 + coach career (model-tests "v6-cc"; 0.6 s, no CFBD calls)
 }
 # Run later in the morning (job 'paper_models_late', after the 08:00 plays job): they read last night's play-by-play
 # (plan-2027 11.2).  Checked by their own 'paper_check_late', so the 05:00 check doesn't expect them.

@@ -47,6 +47,12 @@
          'The most accurate model in backtests, but it agreed with the market more and picked worse, so it is tracked rather than used.',
        ],
        'when': 'Judged after 2027 on accuracy plus two no-harm checks. H-AVG, the plain average of v6 and v6-ht2b, is judged the same way.'},
+      {'name': 'v6-cc', 'status': 'judged', 'title': 'v6 + coach career',
+       'what': [
+         'v6 plus each head coach\'s career record against our line: how far his teams beat or missed v5\'s predictions in earlier seasons, shrunk toward zero until he has lots of games. A first-year head coach counts as zero, and the record follows a coach to a new school.',
+         'It made the line more accurate in every backtest season and on the 2026 holdout, but whether it helps betting is still unknown.',
+       ],
+       'when': 'Judged after 2027 on accuracy plus three no-harm checks (does it join the 2028 model?); its betting signal is judged on 2027–29 pooled.'},
       {'name': 'v6-pts', 'status': 'judged', 'title': 'The floor',
        'what': ['v6 with only the points ratings, no per-play efficiency stats. If v6 can\'t beat this, the per-play stats aren\'t earning their place.'],
        'when': 'Judged after 2027.'},

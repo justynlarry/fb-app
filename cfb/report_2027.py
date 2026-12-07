@@ -26,9 +26,10 @@ import numpy as np
 import pandas as pd
 from psycopg.rows import dict_row
 from scipy.stats import norm
+from scipy.stats import t as t_dist
 from sklearn.linear_model import LinearRegression
 
-from cfb.all_features import GARBAGE_SQL
+from cfb.all_features import GARBAGE_SQL, V5_RESIDUAL_SQL, coach_of_games
 from cfb.db import connect
 from cfb.model import MODEL_VERSION
 
@@ -984,6 +985,129 @@ def section11(p, season, version=MODEL_VERSION):
     return out
 
 
+# ------------------------------------------------- v6-cc (model-tests "v6-cc", registered 2026-12-07)
+# Part 1 = adoption (one season: spread accuracy + three no-harm checks); Part 2 = the college family slot (result slope
+# at the Bovada open, interim after 2027, final on 2027-2029 pooled, model-tests 11.4 / 11.5). Both models' numbers are
+# their latest paper row at or before the champion's bet-time pick (PAPER_AT_BET_TIME_SQL).  Never run on 2016-2026 data.
+CC_VERSIONS = ["v6", "v6-cc"]
+CC_ALPHA = {"interim": 0.0005, "final": 0.00504}
+CC_FIRST_SEASON = 2027
+
+# Bovada's opening spread and the median close across CFBD's providers (home-side numbers, like our spreads)
+CC_LINES_SQL = """
+SELECT l.game_id, g.season, g.week, g.season_type, g.start_time,
+       max(l.spread_open) FILTER (WHERE l.provider = 'Bovada')::float AS bovada_open,
+       (percentile_cont(0.5) WITHIN GROUP (ORDER BY l.spread))::float AS median_close
+FROM lines l
+JOIN games g ON g.id = l.game_id
+WHERE l.game_id = ANY(%(game_ids)s)
+  AND l.spread IS NOT NULL
+GROUP BY l.game_id, g.season, g.week, g.season_type, g.start_time
+"""
+
+
+def cc_frame(seasons, version=MODEL_VERSION):
+    """One row per game (2027+ regular season, Bovada open and a closing line): both models' spread / total at bet
+    time, the open, the median close, result, and 'week' = season * 100 + week (the season-week cluster)."""
+    if min(seasons) < CC_FIRST_SEASON:
+        raise ValueError("v6-cc is judged on 2027+ only (2016-26 must not be looked at)")
+    frames = []
+    for season in seasons:
+        pp = query(PAPER_AT_BET_TIME_SQL, {"season": season, "version": version, "versions": CC_VERSIONS})
+        if pp.empty:
+            continue
+        wide = pp.pivot_table(index="game_id", columns="version", values=["spread", "total"])
+        if "v6-cc" not in wide["spread"] or "v6" not in wide["spread"]:
+            continue
+        d = pd.DataFrame({f"{v} {kind}": wide[kind][v] for kind in ("spread", "total") for v in CC_VERSIONS})
+        d = d.join(pp.drop_duplicates("game_id").set_index("game_id")[["result", "actual_total"]])
+        lines = query(CC_LINES_SQL, {"game_ids": [int(g) for g in d.index]}).set_index("game_id")
+        frames.append(d.join(lines, how="inner"))
+    if not frames:
+        return pd.DataFrame()
+    d = pd.concat(frames).reset_index()
+    d = d[d["season_type"] == "regular"].dropna(subset=["v6 spread", "v6-cc spread", "bovada_open", "median_close", "result"])
+    d["week"] = d["season"] * 100 + d["week"]
+    return d.reset_index(drop=True)
+
+
+def cc_diff(d, stat, lower_is_better=False):
+    """v6-cc against v6 on stat(frame, model), signed so + always means v6-cc did better on a 'miss' (lower is better)
+    and + = v6-cc higher on a slope; with its season-week bootstrap SE and the difference in SE units."""
+    sign = -1 if lower_is_better else 1
+    f = lambda x: sign * (stat(x, "v6-cc") - stat(x, "v6"))
+    value, se = f(d), week_boot_se(d, f)
+    in_se = value / se if se > 0 else 0.0     # identical numbers (se 0): no difference at all
+    return {"diff": round(value, 4), "se": round(se, 4), "in_se": round(in_se, 2)}
+
+
+def cc_side_record(d, m):
+    """Model m's 3+ gaps at the Bovada open: W-L against the open, and line move toward us (CLV) both ways."""
+    p = d[(d[f"{m} spread"] - d["bovada_open"]).abs() >= 3]
+    gap = p[f"{m} spread"] - p["bovada_open"]
+    margin = p["result"] - p["bovada_open"]               # < 0: home covered the open
+    home = gap < 0                                        # our number lower = we like home more than the open
+    wins = int(((home & (margin < 0)) | (~home & (margin > 0))).sum())
+    losses = int(((home & (margin > 0)) | (~home & (margin < 0))).sum())
+    toward = np.sign(gap) * (p["median_close"] - p["bovada_open"])   # > 0: the line moved our way
+    moved = toward[toward != 0]
+    return {"ATS 3+ at the Bovada open": f"{wins}-{losses}",
+            "CLV %, moved only": round(100 * float((moved > 0).mean()), 1) if len(moved) else None,
+            "CLV %, all picks": round(100 * float((toward > 0).mean()), 1) if len(toward) else None,
+            "CLV points": round(float(toward.mean()), 3) if len(toward) else None}
+
+
+def cc_history_games(season):
+    """Game ids in `season` where either team's head coach has 2+ earlier seasons of v5 residuals (2020 out)."""
+    with connect() as conn:
+        res = pd.read_sql(V5_RESIDUAL_SQL, conn)
+    res = res[(res["season"] != 2020) & (res["season"] < season)]
+    sides = pd.concat([res.assign(team_id=res["home_id"]),
+                       res.assign(team_id=res["away_id"])])[["game_id", "team_id", "season"]]
+    coach = coach_of_games()
+    seasons_per_coach = sides.merge(coach, on=["game_id", "team_id"]).groupby("coach")["season"].nunique()
+    veterans = set(seasons_per_coach[seasons_per_coach >= 2].index)
+    return set(coach.loc[coach["coach"].isin(veterans), "game_id"])
+
+
+def cc_report(seasons, look="interim", version=MODEL_VERSION):
+    """model-tests "v6-cc": Part 1 (adoption, judged on one season) and Part 2 (look 'interim' after 2027, 'final' on
+    2027-29 pooled), plus the reported-only items.  python -m cfb.report_2027 cc 2027 interim"""
+    d = cc_frame(seasons, version)
+    if len(d) < 30:
+        return {"games": len(d)}
+    mae = lambda kind, actual: (lambda f, m: float((f[f"{m} {kind}"] - f[actual]).abs().mean()))
+    move = lambda f, m: slope(f[f"{m} spread"] - f["bovada_open"], f["median_close"] - f["bovada_open"])
+    at_open = lambda f, m: slope(f[f"{m} spread"] - f["bovada_open"], f["result"] - f["bovada_open"])
+    spread_mae = cc_diff(d, mae("spread", "result"), lower_is_better=True)
+    line_move = cc_diff(d, move)
+    result_open = cc_diff(d, at_open)
+    totals = d.dropna(subset=["v6 total", "v6-cc total", "actual_total"]).reset_index(drop=True)
+    total_mae = cc_diff(totals, mae("total", "actual_total"), lower_is_better=True)
+    ok = lambda x, bar: x["in_se"] >= bar
+    part1 = {"games": len(d),
+             "1. spread ΔMAE, v6 − v6-cc (needs ≥ 1 SE)": spread_mae,
+             "2. Δ line-move slope, open → median close (needs ≥ −1 SE)": line_move,
+             "3. Δ result slope at the Bovada open (needs ≥ −1 SE)": result_open,
+             "4. total ΔMAE, v6 − v6-cc (needs ≥ −1 SE)": total_mae}
+    part1["supported"] = ok(spread_mae, 1) and ok(line_move, -1) and ok(result_open, -1) and ok(total_mae, -1)
+    G = int(d["week"].nunique())
+    bar = float(t_dist.ppf(1 - CC_ALPHA[look], G - 1))
+    part2 = {"look": look, "seasons": seasons, "week clusters G": G, "bar t(G − 1)": round(bar, 2),
+             "Δ result slope at the Bovada open": result_open, "supported": ok(result_open, bar)}
+    vets = set().union(*[cc_history_games(s) for s in seasons])
+    split = {}
+    for label, rows in (("coach with 2+ seasons", d[d["game_id"].isin(vets)]),
+                        ("the rest", d[~d["game_id"].isin(vets)])):
+        rows = rows.reset_index(drop=True)
+        split[label] = cc_diff(rows, mae("spread", "result"), lower_is_better=True) if len(rows) >= 30 else f"n = {len(rows)}"
+    by_month = {month: round(mae("spread", "result")(rows, "v6") - mae("spread", "result")(rows, "v6-cc"), 3)
+                for month, rows in d.groupby(d["start_time"].dt.strftime("%Y-%m"))}
+    reported = {"v6": cc_side_record(d, "v6"), "v6-cc": cc_side_record(d, "v6-cc"),
+                "spread ΔMAE by coach history": split, "spread ΔMAE by month (v6 − v6-cc)": by_month}
+    return {"part 1 (adoption)": part1, "part 2 (betting information)": part2, "reported only": reported}
+
+
 def report(season, version=MODEL_VERSION):
     p = bet_time_picks(season, version)
     if p.empty:
@@ -1004,4 +1128,9 @@ def report(season, version=MODEL_VERSION):
 
 
 if __name__ == "__main__":
-    print(json.dumps(report(int(sys.argv[1])), indent=1, default=str))
+    if sys.argv[1] == "cc":            # python -m cfb.report_2027 cc 2027 interim   /   cc 2027-2029 final
+        first, _, last = sys.argv[2].partition("-")
+        seasons = list(range(int(first), int(last or first) + 1))
+        print(json.dumps(cc_report(seasons, sys.argv[3]), indent=1, default=str, ensure_ascii=False))
+    else:
+        print(json.dumps(report(int(sys.argv[1])), indent=1, default=str))
