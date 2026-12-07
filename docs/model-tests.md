@@ -823,6 +823,10 @@ about 15–27%.
 - **Consequence (as written):** Stage 2 in 2027: the same rule at bet time (bettable median spread and total), the over
   at the bettable number and price, sign check (win rate > 50%). Never bet in 2027; if both stages hold, a 2028 betting
   candidate.
+- **Stage 2 built 2026-12-07** (Claude keyed it at the user's request): `report_2027.censoring()` (written 2026-11-27)
+  already measures it from stored `pick_results` + `odds_snapshots`, so nothing is recorded daily; it now prints the
+  registered verdict ("Stage 2 sign check": PASSED when wins > losses, pushes out). Run once after the 2027 season with
+  `python -m cfb.report_2027 2027`. Checked on synthetic outcomes and for structure only (no 2026 outcome printed).
 
 - **Source:** Arscott (2023), *Journal of Sports Economics* 24(5), read in full as SSRN 4197428 (`docs/literature.md`
   C3).

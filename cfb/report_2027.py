@@ -581,8 +581,9 @@ def bias_totals(spread, total):
 
 def censoring(season, version):
     """C-CENS at bet time: the median of the bettable books' spread and total gives biasTotals; the over is graded at
-    the best bettable number and price.  Stage 2 is a sign check (win % > 50) if Stage 1 passed; otherwise the same
-    numbers are reported only."""
+    the best bettable number and price.  Stage 1 was SUPPORTED (2026-12-07, model-tests C-CENS), so this is Stage 2:
+    judged once after the 2027 season by the sign check (win rate > 50%, pushes out).  Paper only, never bet in 2027;
+    if it passes, C-CENS becomes a 2028 betting candidate (a new registration with its own bar)."""
     games = query(CENS_GAMES_SQL, {"season": season, "version": version})
     if games.empty:
         return {"games": 0}
@@ -609,7 +610,15 @@ def censoring(season, version):
     if d.empty:
         return {"games": len(games), "qualifying": 0}
     strict = d[d["bias"] > 1.75]
+    wins, losses = int((d["outcome"] == "win").sum()), int((d["outcome"] == "loss").sum())
+    if wins + losses == 0:
+        sign_check = "no graded bets"
+    elif wins > losses:
+        sign_check = f"PASSED: {wins}-{losses}, win rate above 50%"
+    else:
+        sign_check = f"FAILED: {wins}-{losses}, win rate not above 50%"
     return {"games": len(games), "qualifying (biasTotals > 1.00)": len(d),
+            "Stage 2 sign check (judged once, after the 2027 season)": sign_check,
             "over at the bettable number": record(d["outcome"], d["units"]),
             "over, biasTotals > 1.75": record(strict["outcome"], strict["units"]),
             "mean our total − market total (pts)": round(float((d["ours"] - d["total"]).mean()), 2),
