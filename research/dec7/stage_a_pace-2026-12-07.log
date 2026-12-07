@@ -1,0 +1,40 @@
+
+====================================================================================================
+Neutral-pace Stage A: v6-pace vs v6 (totals accuracy rule)
+====================================================================================================
+building walk-forward rows (a few minutes)...
+rows 15182; pace columns missing: off_neutral_pace 0, oppdef_neutral_pace 0, def_neutral_pace 0, oppoff_neutral_pace 0
+neutral_pace coverage by season (share of team-games, mean seconds per play): {2016: (0.697, 25.6), 2017: (0.703, 26.0), 2018: (0.671, 25.8), 2019: (0.667, 26.1), 2020: (0.689, 26.0), 2021: (0.614, 26.4), 2022: (0.635, 26.7), 2023: (0.63, 27.6), 2024: (0.629, 27.8), 2025: (0.63, 27.8)}
+rating check on plays: n 15182, corr 1.00000, mean |diff| 0.0000 plays -> PASS
+v6 replay vs freeze_check.walk: n 6727, mean |diff| 0.0000 (must be < 0.01) -> PASS
+judged 2021-25: totals with a closing total 4432; spreads with a closing line 4433; Bovada open + close total 4174; Bovada open + close spread 4169
+
+====================================================================================================
+Stage A rule 1: total MAE (2021-25, games with a closing total)
+====================================================================================================
+  2021: 12.992 -> 13.013 (+0.021)
+  2022: 12.765 -> 12.854 (+0.088)
+  2023: 12.956 -> 12.984 (+0.028)
+  2024: 12.883 -> 12.736 (-0.147)
+  2025: 12.666 -> 12.493 (-0.173)
+pooled 12.848 -> 12.809; better in 2 of 5 -> FAIL
+
+====================================================================================================
+Stage A rule 2: no harm (season-week paired bootstrap at the Bovada reference open)
+====================================================================================================
+spread MAE 12.800 -> 12.816, Δ +0.0163 ± 0.0168 = +0.97 SE (worse by at most +1) -> PASS
+totals line-move slope +0.1132 -> +0.1614, Δ +0.0482 ± 0.0065 = +7.47 SE (limit -1) -> PASS
+O/U 3+ at the Bovada open: base 969-866 (52.8% ± 2.3, n = 1835) | cand 971-832 (53.9% ± 2.3, n = 1803); Δ +1.05 pp (limit -1.0) -> PASS
+
+NEUTRAL-PACE STAGE A: FAIL
+
+====================================================================================================
+Stage A reported, not judged
+====================================================================================================
+spread MAE by season: 2021 13.161 -> 13.150, 2022 12.948 -> 12.987, 2023 12.782 -> 12.760, 2024 12.573 -> 12.585, 2025 12.587 -> 12.648
+Rule C Δ spread result slope: +0.1218 -> +0.1302, Δ +0.0084 ± 0.0094 = +0.89 SE
+Rule C Δ spread line-move slope: +0.1091 -> +0.1054, Δ -0.0037 ± 0.0015 = -2.43 SE
+Rule C Δ CLV points (3+): +0.6015 -> +0.5748, Δ -0.0267 ± 0.0169 = -1.58 SE
+coefficients (points per SD, 2025 training): off_neutral_pace -0.86, oppdef_neutral_pace -0.25, def_neutral_pace +0.58, oppoff_neutral_pace -1.17
+split-half repeatability (odd vs even games within team-seasons): n 2098, r 0.738
+correlation of neutral_pace with raw plays (team-games): -0.288

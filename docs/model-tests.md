@@ -290,6 +290,7 @@ rejected a current-season bias correction, and nothing new has turned up. No new
 | T-SPOT | 12-07 | NFL short week / off bye / body clock in nfl-v3, NFL accuracy rule | **Fail** | MAE 10.083 → 10.096 (0 of 5); total 10.540 → 10.569 |
 | T-CPOE | 12-07 | NFL QB CPOE adjustment beside qb_adj, NFL accuracy rule | **Fail** | MAE 10.083 → 10.100 (2 of 5); total 10.540 → 10.546; previous-game starter also fails |
 | H-P4LEAN | 12-07 | v5 Pass leans (gap < 3), P4 vs P4 minus every other game, at the Bovada close, 1.96 + open sign | **Not supported** (dropped) | d −1.0 pts (−0.44 SE); open +1.4; flipped P4 leans 46.9% (n 192) |
+| Pace Stage A | 12-07 | v6 + neutral_pace (drive seconds per play, one-score) rated, totals accuracy rule (plan-2027 §10.2) | **Fail** (don't retry) | total MAE 12.848 → 12.809 but 2 of 5 seasons; totals line-move +7.47 SE; O/U 3+ open +1.05 pp |
 
 ### H-T4: cached-stats batch as a 2027 hypothesis (pre-registered 2026-11-17, before any 2027 game)
 - **Why:** P1-T4 failed Rule C because its gain appeared at the close as much as at the open (result slope +0.034 ± 0.010,
