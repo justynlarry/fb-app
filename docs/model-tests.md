@@ -280,7 +280,7 @@ rejected a current-season bias correction, and nothing new has turned up. No new
 | B1-totals | 11-18 | Same for totals, bar 2.24 | **Supported** → H-TOT registered | a +0.105 ± 0.012 (+8.7 SE); b +0.055 (4.0 SE); B1's gap predicts results +0.31 ± 0.07 (info) |
 | EARLY-1 | 11-18 | Calibration multipliers (weeks 0–4 / 5–9 / 10+) on v5 + T1 + T-OCDC, bar 2.24 | **Rejected** (no-harm) | CE −0.0078 ± 0.0021 (+3.7 SE) but line-move −1.3 SE, CLV points −2.1 SE; MAE 12.800 → 12.786 |
 | SEL-v0 | 11-18 | Bet-selection layer v0 vs gap-only, fit 2021–23, judged 2024–25, bar 2.24 | **Failed** | Δr +0.025 ± 0.037 (+0.7 SE); out-of-sample r 0.033 vs 0.007 |
-| 5A | 12-07 | Coach career as a learned feature, one-shot 2026 holdout at the Bovada open, bar 2.24 | **Consistent** (track in 2027 frozen; not adopted; v6-cc rule due before week 0) | n 888; Δslope +0.0206 ± 0.0470 (+0.44 SE); MAE 12.605 → 12.507; ATS 3+ 48.32 → 50.90%; CLV pts Δ +0.000 (+0.01 SE) |
+| 5A | 12-07 | Coach career as a learned feature, one-shot 2026 holdout at the Bovada open, bar 2.24 | **Consistent** (track in 2027 frozen; not adopted; v6-cc registered 2026-12-07) | n 888; Δslope +0.0206 ± 0.0470 (+0.44 SE); MAE 12.605 → 12.507; ATS 3+ 48.32 → 50.90%; CLV pts Δ +0.000 (+0.01 SE) |
 | C-CENS S1 | 12-07 | Arscott censoring rule (over when biasTotals > 1.00) at the CFBD mean close, 2018–25, bar 2.54 | **Supported** → Stage 2 in 2027 (paper, never bet) | 304–241 (55.8% ± 4.2, n 545), z +2.70; above 50% every season; without 2020 z +2.48 |
 | H-G5 | 12-07 | v5 at the Bovada open: non-power vs non-power minus power vs power, M1 spreads / M2 totals, 1.96 each | **Not supported** (dropped) | M1 d −3.3 pts (−1.27 SE), M2 −2.5 (−0.98 SE): power games did better |
 | H-OVER | 12-07 | Close crosses v5's number → our side at the Bovada close, 1.645 + 4 of 5 seasons | **Not supported** (dropped) | 229–221 (50.9%, n 450), −0.62 SE; 2 of 5 seasons |
@@ -348,6 +348,72 @@ rejected a current-season bias correction, and nothing new has turned up. No new
 - One judged run, after the 2027 regular season. The 2021–25 average of v5 and the saved T2(b) rows is reported
   in `docs/plan-2026-11-18.md` as information only, computed after this registration.
 
+### v6-cc: coach career as a 2027 paper candidate (registered and approved by the user 2026-12-07, after 5A, before any 2027 game)
+**Status: registered. Written and approved before any 2027 game; not to be loosened after seeing 2027 results.**
+- **Why:** 5A (run once 2026-12-07) came back **Consistent**: on 888 games of 2026, coach career lowered spread MAE
+  12.605 → 12.507 and passed every side check, but its Δ result slope at the Bovada open was only +0.44 SE (bar 2.24),
+  because the holdout had about half the power assumed. The accuracy gain repeats what the 2021–25 backtest showed
+  (better in all 5 seasons, Test 4 / Test 6); the betting signal is unresolved. One more season can test the accuracy
+  claim; the betting claim needs several (review 2026-11-29, finding 10: result slope needs about 7 seasons).
+- **What this rule decides:** whether coach career joins the 2028 champion (an adoption decision, judged on accuracy
+  plus no-harm, 2027 alone), and separately whether it carries betting information (judged pooled 2027–29 under §11.4).
+  The two parts are independent: adoption doesn't wait for the edge part, and the edge part doesn't need adoption.
+
+**Model (frozen before 2027 week 0, git-tagged with the other paper models; §11.4)**
+- `v6-cc` = the frozen `v6` (v5 + T1 + T-OCDC) plus two columns, `coach_career` and `opp_coach_career`, built exactly
+  as `cfb/all_features.add_coach_columns` builds them today: the head coach's summed team residuals vs stored `v5` in
+  seasons before the predicted one / (games + K), **K = 100**, 2020 left out, 0 with no history; the coach is found by
+  `coach_of_games()` (CFBD `/coaches`, mid-season changes from confirmed `coach_changes` rows).
+- **Same points model as v6** (LinearRegression on v6's columns + the two), trained on the same seasons as v6
+  (2017–2026), refit like v6. 5A used Ridge α = 1 on standardized features (Test 6's setup); with ~15,000 training rows
+  that is practically OLS (Test 6 reproduced stored v5 to 0.004 pts), so this keeps v6-cc a one-change comparison with v6.
+- **Residual window:** for 2027 the values come from v5's 2018–2026 residuals (2026 = v5's live predictions), fixed for
+  the whole season (only seasons *before* the predicted one count, so nothing updates mid-season).
+- Paper only: daily `paper_predictions` row; v6-cc never drives a pick, a tier or a bet in 2027. Overrides apply to no
+  model in the comparison.
+
+**Games:** 2027 FBS-involved games with a Bovada open and a closing line, through the regular season (same set as
+H-T2b / H-AVG). Expected n ≈ 850.
+
+**Part 1, adoption (judged once, after the 2027 regular season; uses no family α).** Against `v6` on the same games,
+season-week cluster bootstrap (2,000) for every SE:
+1. **Accuracy:** paired ΔMAE (v6 − v6-cc) on the spread ≥ **1 paired SE** (v6-cc more accurate; same form as H-T2b /
+   H-AVG).
+2. **No harm, line move:** paired Δ line-move slope (Bovada open → median close) ≥ **−1 paired SE**.
+3. **No harm, result at the open:** paired Δ result slope at the Bovada open ≥ **−1 paired SE**.
+4. **No harm, totals:** paired ΔMAE on the total ≥ **−1 paired SE** (coach career moves totals only through the two
+   teams' points; this guards against a side effect).
+- **All four hold → supported:** coach career goes into the 2028 champion candidate (checked together with anything
+  else adopted, under the August no-harm check, `freeze_check`). **Any fails → not adopted;** the columns stay a paper
+  model only if Part 2 is still open, otherwise dropped.
+- Reported beside it, not judged: ATS 3+ at the Bovada open and at the bettable open, CLV % (both definitions), CLV
+  points, MAE in the 1,500-odd team-games with a coach who has 2+ seasons of history vs the rest, by month.
+- **Power (rough):** the 2021–25 backtest gain was about −0.07 pts a season, and 5A's −0.10 on 2026. If the paired SE
+  for one season is 0.03–0.05 (not yet measured; it can't be computed without running the comparison), a real −0.07
+  clears 1 SE most of the time. A wrong estimate here changes nothing in the rule.
+
+**Part 2, betting information (§11.4, the college family's reserved v6-cc slot, α = 0.00554).**
+- **Measure:** paired Δ result slope at the Bovada open (v6-cc − v6), season-week cluster bootstrap (2,000), the slope
+  being (result − Bovada open) on (our line − Bovada open) over all games.
+- **Interim, after 2027:** supported if Δ ≥ the t(G − 1) quantile at α 0.0005 (§11.4 Haybittle–Peto; §11.5) times its SE.
+  Otherwise "not yet supported; stays on paper".
+- **Final, after 2029, on 2027–29 pooled:** supported if Δ ≥ the t(G − 1) quantile at α 0.00504 times its SE. Not
+  supported → coach career carries no shown betting information (it may still be in the champion through Part 1).
+- **Supported → it counts as edge evidence** (a bet-selection input may be registered for the following season); it
+  never changes Part 1's decision.
+- This fills the reserved slot: the college family stays at 9, bar 2.54 (§ "2027 college family"); nothing else moves.
+
+**Known limits, accepted before approval**
+- Interim coaches entered by hand carry names like "Jane Doe (interim)", which never match a CFBD name, so their games
+  get coach_career 0. A handful of games a season.
+- A coach who changes schools keeps his record (the career follows the person, as in Test 4); a first-year head coach
+  has 0.
+- 2026's residuals mix v5's backtest-era code with its live runs; v5 was frozen through 2026, so they are the same model.
+
+**Decisions (user, 2026-12-07, at approval):** Part 1 accuracy bar 1 SE; totals no-harm check (4) kept; points model
+LinearRegression like v6 (not Ridge). **To build before week 0:** `v6-cc` in `model.VERSION_FEATURES` + its row builder
+(the coach columns from `all_features`), a daily paper run, and the two measures in `report_2027.py`.
+
 ### H-TOT: totals Play tier as a 2027 paper hypothesis (pre-registered 2026-11-18, before any 2027 game; registered because B1-totals was supported, plan-2026-11-18.md)
   **Amended 2026-11-19 (user, before any 2027 game): main test bar 2.39 instead of 1.645 (now one family with the other college items).** See "2027 college family" below.
   **Amended 2026-11-27 (user, before any 2027 game): bar 2.54 (college family of 9).** See "2027 college family" below.
@@ -403,7 +469,7 @@ about 15–27%.
   the freeze from the v6 backtest 2018–25, 2020 out), v5. v6-hl3 dropped (undetectable even over two seasons).
 - **Amended 2026-11-27 (user, before any 2027 game; literature shortlist, plan-2027.md section 9):** the family adds
   **C-WX** and **C-CENS Stage 1** (registered below) and keeps a slot for **v6-cc** (5A, Dec 7) = **9 → bar 2.54** for
-  every "≥ k SE" test: H-T4, H-TOT, H-TOT-B1, v6-pts, C-WX, C-CENS Stage 1 (and v6-cc's rule, if added). The bar stays
+  every "≥ k SE" test: H-T4, H-TOT, H-TOT-B1, v6-pts, C-WX, C-CENS Stage 1 and v6-cc Part 2 (registered 2026-12-07). The bar stays
   2.54 if v6-cc is not added (it is never lowered after this date). H-T2b and H-AVG keep their accuracy conditions
   (paired ΔMAE ≥ 1 SE, no-harm checks ≥ −1 SE). Family-wise error: 9 × Φ(−2.54) = 5.0%; keeping the six at 2.39 would
   have made it 6.3%. Allowed because no item has seen a 2027 game and C-CENS Stage 1 hasn't been run.

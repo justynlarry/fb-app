@@ -1188,13 +1188,15 @@ Store times in UTC; display in the user's local time zone (`TZ` in `.env`).
     feature (model-tests.md section 5A). Rule B was approved after T4's slope was known, and the candidates were
     picked from the same data, so A is biased upward.
   - **Dec 7 queue RUN 2026-12-07** (each once, `research/dec7/*-2026-12-07.log`, all recorded in model-tests.md):
-    **5A CONSISTENT** (Δslope +0.44 SE; coach career NOT in v6, tracked in 2027; v6-cc rule due before week 0, bar 2.54);
+    **5A CONSISTENT** (Δslope +0.44 SE; coach career NOT in v6, tracked in 2027; v6-cc rule registered 2026-12-07, bar 2.54);
     **C-CENS Stage 1 SUPPORTED** (overs 304–241, 55.8%, z +2.70 vs 2.54 → Stage 2 paper at bet time in 2027, never bet);
     H-G5, H-OVER, H-LATE-OVER, H-AVAIL not supported (dropped, no variants); T-TOP fail (don't retry); NFL T-SPOT and
     T-CPOE fail. H-P4LEAN not supported, neutral-pace Stage A FAIL (total MAE better pooled, 2 of 5 seasons; plan-2027 §10.2;
     `PACE_IN_V6_ALL` stays False). NFL carry-over plan of 3 (registered and run the same day): N-TOP fail, N-COACH fail (nflverse coach columns are
     stale in 2024–25 and miss CAR 2019: hand-corrected in the script; nfl-v3 shows no bias after NFL firings), N-LUCK not
-    supported. **Still open:** v6-cc rule before 2027 week 0; C-CENS Stage 2 build.
+    supported. **v6-cc registered and approved 2026-12-07** (model-tests "v6-cc": Part 1 = adoption, ΔMAE ≥ 1 SE + three no-harm
+    checks at −1 SE in 2027; Part 2 = the family slot, result slope at the Bovada open pooled 2027–29 per §11.4; LinearRegression
+    like v6). **Still open before week 0:** build v6-cc (paper model + report_2027 measures); C-CENS Stage 2 build.
     **2027 season plan: `docs/plan-2027.md`** (DRAFT 2026-11-18): frozen `v6` = v5 + T1 + T-OCDC (+ coach career if 5A
     Confirmed), one no-harm check in August, paper models v6-ht4 / v6-ht2b / v5, betting rules, judged items, open decisions.
     Amended 2026-11-16, before any 2026 result: graded at the **Bovada open**, mixed open reported beside it.
