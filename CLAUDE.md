@@ -1007,7 +1007,11 @@ Store times in UTC; display in the user's local time zone (`TZ` in `.env`).
     hashes, secure session cookies, login page; never roll our own crypto.
   - Tunnel token goes in `.env` (never committed). Ask the user before creating anything on Cloudflare.
 - **Coach-change adjustment:** adopted as v5, see the Model section. The live season needs hand entries in
-  `coach_changes` (an entry form on the overrides page would help). (`weeks_played` was fixed in v3, commit
+  `coach_changes`. **Entry form built 2026-12-07** (user typed `COACH_CHANGES_SQL`, `COACH_GAMES_SQL`, `CoachChangeAdd`,
+  `POST /api/admin/coach-changes` and `/{id}/remove`; Claude fixed them when checking and keyed the panel): Overrides
+  (college) "Head-coach changes" panel lists the season's rows; admins pick team + last game under the old coach
+  (changed_at = that kickoff + 1 day), names, note; one per team-season (409 otherwise, a removed row can be re-entered);
+  Remove = status 'rejected' (kept, so the detector won't re-flag). (`weeks_played` was fixed in v3, commit
   70f6be1: a week counts once its last game kicks off.)
 - **Bet log / "Bets taken" (user idea 5, 2026-11-18):** each logged-in user records bets they actually placed
   (game, spread/total/moneyline, side, line, price, book, stake), graded from `games`, with a "My bets" page (record,

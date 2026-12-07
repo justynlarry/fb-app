@@ -534,6 +534,15 @@ button.primary {
 .overrides td.reason { white-space: normal; }
 .overrides .neg { color: var(--accent); font-weight: 700; }
 .overrides .pos { color: var(--good); font-weight: 700; }
+/* Head-coach changes panel (Overrides, college; 2026-12-07) */
+.coach-changes td { white-space: normal; }
+.coach-changes tr.coach-note td { padding-top: 0; border-top: none; }
+.coach-changes tr.muted td { color: var(--muted); }
+.coach-status { font-weight: 600; }
+.coach-status.coach-confirmed { color: var(--good); }
+.coach-status.coach-pending { color: #a86500; }
+.coach-status.coach-rejected { color: var(--muted); font-weight: 400; text-decoration: line-through; }
+.coach-add-title { margin: 1rem 0 0.5rem; font-size: 1rem; }
 
 /* Weather column */
 .predictions td.weather { font-size: 0.85em; font-variant-numeric: tabular-nums; }

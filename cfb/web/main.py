@@ -1840,6 +1840,35 @@ ORDER BY c.detected_at DESC
 """
 
 
+# Overrides page, college: this season's head-coach changes, every status (entered, detected, rejected).
+COACH_CHANGES_SQL = """
+SELECT c.id, t.school, c.season, c.changed_at, c.outgoing, c.incoming, c.source, c.status, c.note
+FROM coach_changes c
+JOIN teams t ON t.id = c.team_id
+WHERE c.season = %(season)s
+ORDER BY c.changed_at
+"""
+
+
+# Coach-change form: each FBS team's regular-season games that have kicked off (the "last game
+# under the outgoing coach" list).  day_label is Mountain time, like the other admin dates.
+COACH_GAMES_SQL = """
+SELECT t.id AS team_id, t.school, g.id AS game_id,
+    o.school AS opponent,
+    g.home_id = t.id AS is_home,
+    to_char(g.start_time AT TIME ZONE 'America/Denver', 'Dy Mon FMDD') AS day_label
+FROM games g
+JOIN teams t ON t.id IN (g.home_id, g.away_id)
+JOIN teams o ON o.id = CASE WHEN g.home_id = t.id THEN g.away_id ELSE g.home_id END
+WHERE g.league = 'cfb'
+  AND g.season = %(season)s
+  AND g.season_type = 'regular'
+  AND g.start_time < now()
+  AND t.classification = 'fbs'
+ORDER BY t.school, g.start_time
+"""
+
+
 # Signup requests waiting for an admin (admin page).
 PENDING_SIGNUPS_SQL = """
 SELECT r.id, r.username, r.first_name, r.last_name, r.email, r.created_at, i.note
@@ -2254,6 +2283,15 @@ class CoachChangeIn(BaseModel):
     changed_at: datetime | None = None
 
 
+class CoachChangeAdd(BaseModel):
+    """A head-coach change entered by hand (Overrides page, college)."""
+    team_id: int
+    last_game_id: int
+    outgoing: str = Field(min_length=2, max_length=80)
+    incoming: str = Field(min_length=2, max_length=80)
+    note: str = Field(default="", max_length=300)
+
+
 class CoordinatorChangeIn(BaseModel):
     """Confirm or reject one detected coordinator change."""
     action: Literal["confirm", "reject"]
@@ -2447,6 +2485,67 @@ def admin_coach_change(request: Request, change_id: int, form: CoachChangeIn):
     if row is None:
         raise HTTPException(status_code=404, detail="No pending coach change with that id.")
     return {"done": status}
+
+
+@app.post("/api/admin/coach-changes")
+def add_coach_change(request: Request, form: CoachChangeAdd):
+    """Enter a mid-season head-coach change by hand.  changed_at = the outgoing coach's last kickoff
+    + 1 day (the loader's rule), so every later regular-season game counts as the new coach's.
+    One change per team and season (the model's feature is on/off); a removed one can be re-entered."""
+    require_admin(request)
+    params = {"team_id": form.team_id, "last_game_id": form.last_game_id,
+              "outgoing": form.outgoing.strip(), "incoming": form.incoming.strip(),
+              "note": form.note.strip() or None,
+              "who": f"entered by {request.state.user['username']}"}
+    with connect() as conn:
+        game = conn.execute(
+            "SELECT 1 FROM games WHERE id = %(last_game_id)s AND league = 'cfb' "
+            "AND %(team_id)s IN (home_id, away_id)",
+            params,
+        ).fetchone()
+        if game is None:
+            raise HTTPException(status_code=400, detail="That game isn't one of this team's games.")
+        row = conn.execute(
+            """
+            INSERT INTO coach_changes (team_id, season, changed_at, outgoing, incoming,
+                                       source, note, status, detected_at)
+            SELECT %(team_id)s, g.season, g.start_time + interval '1 day', %(outgoing)s, %(incoming)s,
+                   'manual', concat_ws('; ', %(note)s::text, %(who)s::text), 'confirmed', now()
+            FROM games g
+            WHERE g.id = %(last_game_id)s
+            ON CONFLICT (team_id, season) DO UPDATE
+            SET changed_at = EXCLUDED.changed_at, outgoing = EXCLUDED.outgoing,
+                incoming = EXCLUDED.incoming, source = 'manual', note = EXCLUDED.note,
+                status = 'confirmed', detected_at = now()
+            WHERE coach_changes.status = 'rejected'
+            RETURNING id
+            """,
+            params,
+        ).fetchone()
+    if row is None:
+        raise HTTPException(status_code=409, detail="That team already has a coach change this season. "
+                            "Confirm a pending one on Admin, or remove the wrong one first.")
+    return {"saved": row[0]}
+
+
+@app.post("/api/admin/coach-changes/{change_id}/remove")
+def remove_coach_change(request: Request, change_id: int):
+    """Take back a confirmed coach change entered by mistake.  The row stays as 'rejected', so the
+    detector won't flag that team again this season and the history is kept."""
+    require_admin(request)
+    with connect() as conn:
+        row = conn.execute(
+            """
+            UPDATE coach_changes
+            SET status = 'rejected', note = concat_ws('; ', note, %(who)s::text)
+            WHERE id = %(id)s AND status = 'confirmed'
+            RETURNING id
+            """,
+            {"id": change_id, "who": f"removed by {request.state.user['username']}"},
+        ).fetchone()
+    if row is None:
+        raise HTTPException(status_code=404, detail="No confirmed coach change with that id.")
+    return {"removed": change_id}
 
 
 @app.post("/api/admin/coordinator-changes/{change_id}")
@@ -3626,6 +3725,12 @@ def overrides_page(request: Request, game_id: int | None = None, league: str = "
         conn.row_factory = dict_row
         games = conn.execute(OVERRIDE_GAMES_SQL, {"league": league}).fetchall()
         overrides = conn.execute(ACTIVE_OVERRIDES_SQL, {"league": league}).fetchall()
+        coach_changes, coach_games, coach_season = [], [], None
+        if league == "cfb":
+            today = datetime.now()
+            coach_season = today.year if today.month >= 8 else today.year - 1
+            coach_changes = conn.execute(COACH_CHANGES_SQL, {"season": coach_season}).fetchall()
+            coach_games = conn.execute(COACH_GAMES_SQL, {"season": coach_season}).fetchall()
         if league == "nfl":                                             # new: injury panel
             params = {"version": NFL_MODEL_VERSION, "season": None, "week": None, "season_type": None}
             injury_games = [g for g in conn.execute(NFL_PREDICTIONS_SQL, params).fetchall()
@@ -3667,13 +3772,16 @@ def overrides_page(request: Request, game_id: int | None = None, league: str = "
             print(f"Drive form not shown: {err!r}")
     for row in games + overrides + injury_games:                       # changed: + injury_games
         row["local_start"] = row["start_time"].astimezone(viewer_tz(request))
+    for c in coach_changes:
+        c["local_changed"] = c["changed_at"].astimezone(viewer_tz(request))
     return templates.TemplateResponse(
         request,
         "overrides.html",
         {"games": games, "overrides": overrides, "selected_game": game_id,
          "active": "overrides", "league": league, "view": "games",
          "injury_games": injury_games, "injuries": injuries, "availability": availability,
-         "drive_form": drive_form},
+         "drive_form": drive_form, "coach_changes": coach_changes, "coach_games": coach_games,
+         "coach_season": coach_season},
     )
 
 

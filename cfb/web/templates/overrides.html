@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block title %}Overrides{% endblock %}
-{% from "_macros.html" import league_tabs, line_text, qb_status_badge, clock_text, yard_text %}
+{% from "_macros.html" import league_tabs, line_text, qb_status_badge, clock_text, yard_text, team_href %}
 {% block content %}
 {%- set league = league | default('cfb') %}
 {%- set is_nfl = league == 'nfl' %}
@@ -573,5 +573,149 @@
   });
 })();
 </script>
+
+{#- ---- Head-coach changes (college, 2026-12-07). main.py passes coach_changes (this season's rows, every status),
+    coach_games (FBS teams' regular-season games already kicked off: team_id, school, game_id, opponent, is_home,
+    day_label) and coach_season. v5 reads status 'confirmed' only; changed_at = the outgoing coach's last kickoff
+    + 1 day (the loader's rule), so the change counts from the team's next regular-season game. -#}
+{%- if not is_nfl and coach_changes is defined %}
+<section class="panel coach-panel" aria-labelledby="coach-title">
+  <h2 id="coach-title">Head-coach changes <span class="muted small">· {{ coach_season }}</span></h2>
+  <p class="muted small">
+    The model (v5) lowers a team's line after a mid-season head-coach change, from its next regular-season game
+    (bowls and the playoff don't count). The coach detector finds most changes from ESPN a few days late and asks for
+    confirmation on Admin; enter one here when it's missed or slow. Live lines change at the next 5 AM update;
+    games already played keep their recorded predictions.
+  </p>
+  <div class="table-wrap">
+    <table class="stats coach-changes">
+      <thead><tr><th>Team</th><th>Out</th><th>In</th><th>From</th><th>Source</th><th>Status</th><th></th></tr></thead>
+      <tbody>
+        {%- for c in coach_changes %}
+        <tr class="{{ 'muted' if c.status == 'rejected' }}">
+          <td><a class="team-link" href="{{ team_href(c.school) }}">{{ c.school }}</a></td>
+          <td>{{ c.outgoing or '–' }}</td>
+          <td>{{ c.incoming or '–' }}</td>
+          <td class="small" title="Games kicking off after this count as the new coach's">{{ c.local_changed.strftime('%a %b %-d, %-I:%M %p') if c.local_changed is defined else c.changed_at.strftime('%b %-d') }}</td>
+          <td class="small">{{ {'manual': 'entered', 'espn': 'detector', 'cfbd': 'CFBD'}.get(c.source, c.source) }}</td>
+          <td class="small"><span class="coach-status coach-{{ c.status }}">{{ c.status }}</span></td>
+          <td>{% if is_admin and c.status == 'confirmed' %}<button type="button" class="link-button coach-remove" data-id="{{ c.id }}" data-team="{{ c.school }}">Remove</button>{% endif %}</td>
+        </tr>
+        {%- if c.note %}<tr class="coach-note"><td colspan="7" class="muted small">{{ c.note }}</td></tr>{% endif %}
+        {%- else %}
+        <tr><td colspan="7" class="empty">No head-coach changes this season.</td></tr>
+        {%- endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {%- if is_admin and coach_games %}
+  <h3 class="coach-add-title">Enter a change</h3>
+  <form id="coach-form" class="override-form coach-form" novalidate>
+    <label class="field">
+      <span>Team</span>
+      <select name="team_id" id="coach-team" required>
+        <option value="">Pick a team…</option>
+        {%- for school, rows in coach_games | groupby('school') %}
+        <option value="{{ rows[0].team_id }}">{{ school }}</option>
+        {%- endfor %}
+      </select>
+    </label>
+    <label class="field">
+      <span>Last game under the outgoing coach</span>
+      <select name="last_game_id" id="coach-game" required disabled>
+        <option value="">Pick a team first</option>
+      </select>
+    </label>
+    <label class="field">
+      <span>Outgoing coach</span>
+      <input type="text" name="outgoing" id="coach-out" maxlength="80" placeholder="Mike Locksley" required>
+    </label>
+    <label class="field">
+      <span>Incoming coach</span>
+      <input type="text" name="incoming" id="coach-in" maxlength="80" placeholder="Jane Doe (interim)" required>
+    </label>
+    <label class="field field-reason">
+      <span>Note <small class="muted">(optional: source, date of the news)</small></span>
+      <input type="text" name="note" id="coach-note" maxlength="300" placeholder="Fired Oct 18 after 2-5 start (ESPN)">
+    </label>
+    <div class="form-actions">
+      <button type="submit" class="primary">Save change</button>
+      <span id="coach-message" class="form-message" role="status"></span>
+    </div>
+  </form>
+  <script id="coach-games-data" type="application/json">{{ coach_games | tojson }}</script>
+  <script>
+  (function () {
+    var form = document.getElementById("coach-form");
+    var team = document.getElementById("coach-team");
+    var game = document.getElementById("coach-game");
+    var message = document.getElementById("coach-message");
+    var games = JSON.parse(document.getElementById("coach-games-data").textContent);
+
+    function fail(text) { message.textContent = text; message.classList.add("error"); }
+
+    // The chosen team's games, newest first (the last game before a firing is usually the latest one)
+    team.addEventListener("change", function () {
+      game.innerHTML = "";
+      var mine = games.filter(function (g) { return String(g.team_id) === team.value; }).reverse();
+      if (!mine.length) {
+        game.add(new Option("Pick a team first", ""));
+        game.disabled = true;
+        return;
+      }
+      mine.forEach(function (g) {
+        game.add(new Option(g.day_label + " · " + (g.is_home ? "vs " : "at ") + g.opponent, g.game_id));
+      });
+      game.disabled = false;
+    });
+
+    form.addEventListener("submit", function (e) {
+      e.preventDefault();
+      message.textContent = ""; message.classList.remove("error");
+      var body = {
+        team_id: Number(team.value),
+        last_game_id: Number(game.value),
+        outgoing: document.getElementById("coach-out").value.trim(),
+        incoming: document.getElementById("coach-in").value.trim(),
+        note: document.getElementById("coach-note").value.trim()
+      };
+      if (!body.team_id || !body.last_game_id) return fail("Pick the team and its last game under the old coach.");
+      if (body.outgoing.length < 2 || body.incoming.length < 2) return fail("Fill in both coaches' names.");
+      var button = form.querySelector("button[type=submit]");
+      button.disabled = true;
+      fetch("/api/admin/coach-changes", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body)
+      }).then(function (r) {
+        return r.json().catch(function () { return {}; }).then(function (b) { return { ok: r.ok, body: b }; });
+      }).then(function (res) {
+        if (res.ok) { window.location.reload(); return; }
+        button.disabled = false;
+        fail(res.body && typeof res.body.detail === "string" ? res.body.detail : "That didn't save.");
+      }).catch(function () { button.disabled = false; fail("Couldn't reach the server."); });
+    });
+  })();
+  </script>
+  {%- endif %}
+</section>
+<script>
+// Remove a confirmed coach change (asks first; the row stays as 'rejected')
+(function () {
+  document.querySelectorAll("button.coach-remove").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      if (btn.dataset.confirm !== "1") {
+        btn.dataset.confirm = "1"; btn.textContent = "Remove " + btn.dataset.team + "?"; btn.classList.add("danger");
+        setTimeout(function () { btn.dataset.confirm = ""; btn.textContent = "Remove"; btn.classList.remove("danger"); }, 4000);
+        return;
+      }
+      btn.disabled = true;
+      fetch("/api/admin/coach-changes/" + btn.dataset.id + "/remove", { method: "POST" })
+        .then(function (r) { if (r.ok) window.location.reload(); else { btn.disabled = false; btn.textContent = "Failed"; } })
+        .catch(function () { btn.disabled = false; btn.textContent = "Failed"; });
+    });
+  });
+})();
+</script>
+{%- endif %}
 {%- endif %}
 {% endblock %}
