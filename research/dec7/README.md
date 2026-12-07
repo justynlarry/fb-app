@@ -18,6 +18,7 @@ Save every log, and record every result in `docs/model-tests.md`, pass or fail.
 | 7 | `t_top.py` | T-TOP | accuracy rule |
 | 8 | `t_spot.py` | NFL T-SPOT | NFL accuracy rule |
 | 9 | `t_cpoe.py` | NFL T-CPOE | NFL accuracy rule |
+| 10 | `h_p4lean.py` | H-P4LEAN (approved 2026-12-07) | d at the Bovada close ≥ 1.96 × larger SE, and d at the open > 0 |
 
 Then the P4 Pass-lean candidate (rule still to be written and approved), then neutral-pace Stage A (plan-2027 §10.2,
 script still to be written).
@@ -36,5 +37,7 @@ cat research/dec7/common.py research/dec7/h_over.py | docker compose exec -T wor
 - H-AVAIL: 269 treated games (2024: 65, 2025: 204) and 3,449 comparison games. T2 uses the 3,715 games with a v5 number.
 - 5A: 885 completed 2026 games so far (about 750 expected), 12 confirmed coach changes.
 - C-CENS: 546 qualifying games, against about 250 expected (the registration's guess).
+- H-P4LEAN (`--count` 2026-12-07): 4,242 games (P4 1,639, rest 2,603, = H-G5's group A); Pass leans at the Bovada
+  close P4 907 / rest 1,034, at the open 886 / 1,014.
 - T-SPOT: rest days are read from nflverse `games.csv`, because `nfl_schedule_info` only holds 2026. The rebuilt
   nfl-v3 replay is 10.083, against the stored 10.088.

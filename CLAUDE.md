@@ -108,8 +108,8 @@ Store times in UTC; display in the user's local time zone (`TZ` in `.env`).
    three `main.py` SQL lines at the user's request (rule unchanged).
    **H-LEAN registered 2026-11-25 (reported only, 2027; model-tests.md):** 2026 Late Pass leans 50–38 but Early 44–47 on
    the same games, backtest Pass at open 51.0% (n = 1,999): noise so far, not bet. Measures go in `report_2027.py`.
-   **Candidate 2026-11-29 (not registered; model-tests, before C-CENS):** Late Pass leans P4 vs P4 35–20 vs no-P4 33–33
-   (Early 29–27 vs 35–33), hindsight; 2026 used up. After Dec 7: write the rule, run once on the 2021–25 backtest.
+   **H-P4LEAN (registered and run 2026-12-07): NOT SUPPORTED** (Pass leans P4 vs P4 minus rest at the Bovada close
+   −1.0 pts, −0.44 SE, 2021–25; flipped P4 leans 46.9%): the 2026 35–20 was noise. Dropped.
 6. **Shared game cells + NFL open → now (2026-11-26):** both predictions pages use `_macros.html`
    `market_line_cell` / `market_total_cell` / `weather_cell` and one phone-card layout (`.predictions tr.game`, ≤760 px);
    the scores page's card rules are `.scores:not(.predictions)` (both predictions tables carry `.scores` for the desktop
@@ -1171,7 +1171,7 @@ Store times in UTC; display in the user's local time zone (`TZ` in `.env`).
     **5A CONSISTENT** (Δslope +0.44 SE; coach career NOT in v6, tracked in 2027; v6-cc rule due before week 0, bar 2.54);
     **C-CENS Stage 1 SUPPORTED** (overs 304–241, 55.8%, z +2.70 vs 2.54 → Stage 2 paper at bet time in 2027, never bet);
     H-G5, H-OVER, H-LATE-OVER, H-AVAIL not supported (dropped, no variants); T-TOP fail (don't retry); NFL T-SPOT and
-    T-CPOE fail. **Still open:** P4 Pass-lean rule (write, approve, run once on 2021–25), neutral-pace Stage A script
+    T-CPOE fail. H-P4LEAN not supported (same day). **Still open:** neutral-pace Stage A script
     (plan-2027 §10.2), NFL carry-over registration (time of possession on its own, coach changes, Test L).
     **2027 season plan: `docs/plan-2027.md`** (DRAFT 2026-11-18): frozen `v6` = v5 + T1 + T-OCDC (+ coach career if 5A
     Confirmed), one no-harm check in August, paper models v6-ht4 / v6-ht2b / v5, betting rules, judged items, open decisions.

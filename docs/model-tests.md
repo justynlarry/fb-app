@@ -289,6 +289,7 @@ rejected a current-season bias correction, and nothing new has turned up. No new
 | T-TOP | 12-07 | Prior possession share (own + opponent) as v5 points-model features, accuracy rule | **Fail** (don't retry) | MAE 12.826 → 12.854 (2 of 5); Δ result slope −4.70 SE |
 | T-SPOT | 12-07 | NFL short week / off bye / body clock in nfl-v3, NFL accuracy rule | **Fail** | MAE 10.083 → 10.096 (0 of 5); total 10.540 → 10.569 |
 | T-CPOE | 12-07 | NFL QB CPOE adjustment beside qb_adj, NFL accuracy rule | **Fail** | MAE 10.083 → 10.100 (2 of 5); total 10.540 → 10.546; previous-game starter also fails |
+| H-P4LEAN | 12-07 | v5 Pass leans (gap < 3), P4 vs P4 minus every other game, at the Bovada close, 1.96 + open sign | **Not supported** (dropped) | d −1.0 pts (−0.44 SE); open +1.4; flipped P4 leans 46.9% (n 192) |
 
 ### H-T4: cached-stats batch as a 2027 hypothesis (pre-registered 2026-11-17, before any 2027 game)
 - **Why:** P1-T4 failed Rule C because its gain appeared at the close as much as at the open (result slope +0.034 ± 0.010,
@@ -432,7 +433,17 @@ about 15–27%.
 - **To build before week 0:** add the four measures to `cfb/report_2027.py` (read-only; user types it). The data is
   already logged: every Pass pick is saved in `pick_log`.
 
-### Candidate (NOT registered, 2026-11-29): Pass leans in Power 4 vs Power 4 games
+### H-P4LEAN: Pass leans in Power 4 vs Power 4 games (candidate 2026-11-29; rule written and approved by the user 2026-12-07; run 2026-12-07: NOT SUPPORTED)
+**RESULT (run once 2026-12-07, `research/dec7/h_p4lean.py`, log `h_p4lean-2026-12-07.log`): NOT SUPPORTED → dropped, no variants.**
+- 4,242 games (P4 1,639, rest 2,603). **At the Bovada close:** P4 454–453 (50.1% ± 3.3, n 907), rest 528–506 (51.1% ± 3.0,
+  n 1,034); d = −1.0 pts, SE simple 2.27 / week-cluster 1.99 → simple used; d / SE = −0.44 vs 1.96 → FAIL.
+- At the Bovada open: P4 455–431 (51.4%, n 886), rest 507–507 (50.0%, n 1,014); d +1.4 (> 0, the sign check alone passed).
+- Reported: rest split P4 vs non-P4 close 51.5% (n 241) / open 54.7%; no P4 close 50.9% (n 793) / open 48.5%. Mean close d
+  −0.3. d at the close by season: 2021 +5.7, 2022 −4.6, 2023 −6.0, 2024 +6.1, 2025 −5.0 (no steady sign). **Flipped leans
+  (the 2026 story) went the other way:** P4 90–102 (46.9%, n 192), rest 113–100 (53.1%); same side P4 50.9%, rest 50.6%.
+  All Pass leans 50.6% at the close and at the open (n 1,941 / 1,900), 1.8 pts below break-even.
+- The 2026 split (Late P4 35–20 vs 33–33) is read as noise from the best of many cells. H-LEAN (reported only) is unchanged.
+
 - **Where it came from (hindsight):** the user noticed week 13's Pass leans; split 7 ways, games with a Power 4 team
   went 11–3 and the rest 9–13. Then 2026 to date (weeks 11–13, v5), Power 4 = SEC / Big Ten / Big 12 / ACC / Notre Dame:
 
@@ -450,6 +461,36 @@ about 15–27%.
   P4 vs P4 against the rest, with n, SE and the difference's SE. Draft bar for a 2027 reported item: difference at the
   close ≥ 1.96 SE and same sign at the open. A pass makes it a reported 2027 measure in H-LEAN (Late and Early split by
   P4 vs P4), never a bet; Pass leans aren't bet in 2027 either way.
+- **Rule (written 2026-12-07, before any 2021–25 Pass-lean number by group was seen; the user chose the comparison group,
+  the Pac-12 treatment and the close).** Today's H-G5 run used the same Power groups but printed only 3+ picks, never
+  gaps under 3.
+  - **Games:** v5 walk-forward backtest rows (`predictions` v5, `is_backtest`), 2021–25 regular season (conference title
+    games and Army–Navy count; bowls and the CFP out), completed, FBS-involved, with the Bovada line used for grading.
+  - **Groups:** each season's own conferences from cached CFBD `/games` (as H-G5). Power = SEC, Big Ten, Big 12, ACC every
+    season, Pac-12 in 2021–23, Notre Dame. **P4** = both teams Power; **rest** = every other game (one Power team, or
+    none, or an FCS team).
+  - **Lean:** our side of the line when 0 < |v5 spread − line| < 3 (the Pass tier at the default `play_gap` 3). Gap 0 =
+    no lean (left out). Pushes left out. Graded with `spread_outcome` (result vs line, our side).
+  - **Late analogue (judged):** line = **Bovada close** (Bovada's `spread` on rows with a Bovada open); the gap is measured
+    against it, so the game set is the Pass games at the close. **Early analogue (sign check):** line = Bovada open, gap
+    measured against the open (its own Pass set).
+  - **Measure:** d = p(P4) − p(rest), win rates of the leans. SE = the larger of the simple two-sample SE
+    √(p₁q₁/n₁ + p₂q₂/n₂) and a season-week cluster bootstrap SE (2,000 resamples, seed 2027).
+  - **Supported** if d at the Bovada close ≥ 1.96 × SE **and** d at the Bovada open > 0. One test; the bar stays at the
+    draft's 1.96 (stricter than the 1-test 1.645 of the per-plan rule).
+  - **Reported, not judged:** both groups' records, win %, n, 95% intervals at the close and at the open; the rest split
+    into P4 vs non-P4 and no-P4; the mean-of-providers close; by season (d at the close); **flipped** games (lean at the
+    Bovada open on the other side from the lean at the Bovada close) vs same side, by group, at the close; Pass leans
+    against break-even 52.4%.
+  - **Power, stated now:** about 2,000 Pass leans in 2021–25 (backtest Pass at the open n = 1,999), roughly 40% P4 → SE of
+    d ≈ 2.3 pts, so it needs d ≈ 4.5 pts. A real difference half the 2026 one (≈ 7 of 13.6 pts) passes about 85% of the
+    time; one of 3 pts about 25%.
+  - **What a result does (fixed now):** supported → a reported 2027 measure inside H-LEAN (Early and Late, split P4 vs
+    rest, frozen v6, bettable number at bet time / last save). Never a bet in 2027; only a later, separately registered
+    test could make it one. Not supported → dropped; no variants (other gap cut-offs, books, group definitions, seasons,
+    totals).
+  - **When:** once, after the user approves this text. Script `research/dec7/h_p4lean.py` (`--count` first: group and
+    lean counts only).
 
 ### H-G5: does v5 beat the open more often outside the Power conferences? (pre-registered 2026-12-01, approved by the user as written; run 2026-12-07: NOT SUPPORTED)
 **RESULT (run once 2026-12-07, `research/dec7/h_g5.py`, log `h_g5-2026-12-07.log`): NOT SUPPORTED (both) → dropped, no variants.**
