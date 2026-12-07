@@ -351,9 +351,47 @@
 
 {#- Kickoff cell: day (shown when sorted), kickoff time / live score / final, Adjust link and Bet button.
     pk = the pick dict (cfb/picks.py make_pick() or recorded_pick()): the Bet form starts from it. -#}
-{#- College Football Playoff marker (2026-12-07): rows carry is_cfp (games.is_cfp, 039) where the query selects it -#}
+{#- Bowl / playoff name from CFBD's notes ("CFP Quarterfinal at the Rose Bowl Presented by …" -> "Rose Bowl").
+    Shared by /bowls and Scores (moved from bowls.html 2026-12-07). -#}
+{%- macro bowl_name(notes) -%}
+  {%- set n = notes or '' -%}
+  {%- if ' at the ' in n -%}{{ n.split(' at the ')[1].split(' Presented by')[0] }}
+  {%- elif 'National Championship' in n -%}National Championship
+  {%- else -%}{{ n.split(' Presented by')[0] or 'Bowl game' }}
+  {%- endif -%}
+{%- endmacro -%}
+
+{#- Scores (college, 2026-12-07): bowl or title-game name and where it's played, from games.notes + venues
+    (SCORES_SQL venue / venue_city / venue_state). CFP first-round games show only the place: the CFP chip names
+    the round. Nothing for games without notes. -#}
+{%- macro game_place(g) -%}
+  {%- set n = (g.game_notes if g.game_notes is defined else '') or '' -%}
+  {%- if n -%}
+    {%- set name = '' if (g.is_cfp and 'First Round' in n) else bowl_name(n)|trim -%}
+    {%- set venue = g.venue if g.venue is defined else none -%}
+    {%- set town = [g.venue_city, g.venue_state]|select|join(', ') if g.venue_city is defined else '' -%}
+    {%- if name or venue -%}
+    <div class="game-place">
+      {%- if name %}<span class="gp-name">{{ name }}</span>{% endif -%}
+      {%- if venue %}<span class="gp-venue" title="{{ venue }}{{ ', ' ~ town if town }}">{{ venue }}{{ ' · ' ~ town if town }}</span>{% endif -%}
+    </div>
+    {%- endif -%}
+  {%- endif -%}
+{%- endmacro -%}
+
+{#- College Football Playoff marker (2026-12-07): rows carry is_cfp (games.is_cfp, 039) where the query selects it,
+    and the round from CFBD's notes (game_notes, as PREDICTIONS_SQL / SCORES_SQL name it; same names as main.py
+    CFP_ROUNDS). No notes or an unknown name -> plain "CFP". -#}
 {%- macro cfp_chip(g) -%}
-  {%- if g.is_cfp is defined and g.is_cfp %} <span class="cfp-chip" title="College Football Playoff game">CFP</span>{% endif -%}
+  {%- if g.is_cfp is defined and g.is_cfp -%}
+    {%- set n = (g.game_notes if g.game_notes is defined else '') or '' -%}
+    {%- if 'First Round' in n %}{% set short, long = 'R1', 'First Round' %}
+    {%- elif 'Quarterfinal' in n %}{% set short, long = 'QF', 'Quarterfinal' %}
+    {%- elif 'Semifinal' in n %}{% set short, long = 'SF', 'Semifinal' %}
+    {%- elif 'National Championship' in n %}{% set short, long = 'Final', 'National Championship' %}
+    {%- else %}{% set short, long = '', '' %}{% endif -%}
+    {{ ' ' }}<span class="cfp-chip" title="College Football Playoff{{ ' ' ~ long if long }}">CFP{{ ' ' ~ short if short }}</span>
+  {%- endif -%}
 {%- endmacro -%}
 
 {%- macro kickoff_cell(g, state, pk, league='cfb') -%}

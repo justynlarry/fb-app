@@ -589,6 +589,10 @@ SELECT g.id AS game_id,
     g.start_time,
     g.start_time_tbd,
     g.is_cfp,
+    g.notes AS game_notes,
+    v.name AS venue,
+    v.city AS venue_city,
+    v.state AS venue_state,
     w.season AS view_season, w.week AS view_week, w.season_type AS view_season_type,
     COALESCE(l.state, CASE WHEN g.completed THEN 'post' END) AS state,
     l.status_detail,
@@ -613,6 +617,7 @@ JOIN current_week w ON w.season = g.season
 JOIN teams h ON h.id = g.home_id
 JOIN teams a ON a.id = g.away_id
 LEFT JOIN live_scores l ON l.game_id = g.id
+LEFT JOIN venues v ON v.id = g.venue_id
 WHERE g.league = %(league)s
   AND (g.league <> 'cfb' OR 'fbs' IN (g.home_classification, g.away_classification))
 ORDER BY g.start_time, a.school

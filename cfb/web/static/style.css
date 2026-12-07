@@ -271,6 +271,10 @@ tbody tr:last-child td { border-bottom: none; }
 .scores .winner { font-weight: 700; color: var(--winner); }
 .scores .score { font-weight: 700; font-size: 1.05em; }
 .scores .kickoff { color: var(--muted); }
+/* Bowl / title-game name and venue under the kickoff (Scores, college; 2026-12-07) */
+.scores td.kickoff .game-place { margin-top: 0.15rem; max-width: 17rem; font-size: 0.78rem; line-height: 1.3; white-space: normal; }
+.scores td.kickoff .gp-name { display: block; font-weight: 600; color: var(--text); }
+.scores td.kickoff .gp-venue { display: block; color: var(--muted); }
 .scores .possession { white-space: normal; min-width: 8rem; }
 .scores .final { color: var(--muted); font-weight: 600; }
 .scores .empty { text-align: center; color: var(--muted); padding: 2rem; }
@@ -334,6 +338,10 @@ tbody tr:last-child td { border-bottom: none; }
   .scores:not(.predictions) td.score > span,
   .scores:not(.predictions) td.score > a.game-link > span { align-self: center; }
   .scores:not(.predictions) td.kickoff, .scores:not(.predictions) td.clock { grid-column: 1; grid-row: 3; font-size: 0.85rem; }
+  /* A game with a bowl name / venue: the kickoff cell (time, CFP chip, place) gets its own full-width row,
+     so it never sits on top of the clock / "Final" in row 3 */
+  .scores:not(.predictions) tr[class^="state-"] > td.kickoff:has(.game-place) { grid-column: 1 / -1; grid-row: 5; }
+  .scores:not(.predictions) td.kickoff .game-place { max-width: none; }
   .scores:not(.predictions) td.line, .scores:not(.predictions) td.timeouts { grid-column: 2; grid-row: 3; text-align: right; font-size: 0.85rem; }
   .scores:not(.predictions) td.line > div { display: inline; }
   .scores:not(.predictions) td.line > div + div { margin-left: 0.5em; }

@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "_macros.html" import tz_label, team_href, team_name, line_text, side_number, price_text, book_name,
-    result_badge, provisional_outcome, lean_badge %}
+    result_badge, provisional_outcome, lean_badge, bowl_name %}
 {% block title %}Bowls &amp; Playoff{% endblock %}
 {% block body_class %}wide{% endblock %}
 
@@ -11,13 +11,6 @@
     Same rows and pick rule as Our Lines, so a game shows the same line and pick on both pages. -#}
 
 {#- Bowl name from CFBD's notes: "College Football Playoff Quarterfinal at the Rose Bowl Presented by X" -> "Rose Bowl" -#}
-{%- macro bowl_name(notes) -%}
-  {%- set n = notes or '' -%}
-  {%- if ' at the ' in n -%}{{ n.split(' at the ')[1].split(' Presented by')[0] }}
-  {%- elif 'National Championship' in n -%}National Championship
-  {%- else -%}{{ n.split(' Presented by')[0] or 'Bowl game' }}
-  {%- endif -%}
-{%- endmacro -%}
 
 {#- Our line / Market inside a card: the team name may be shortened with "…", the number never is (2026-12-07:
     long names like "Florida Atlantic" had pushed the number out of view) -#}

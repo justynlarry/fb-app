@@ -18,7 +18,7 @@
   {%- endif -%}
 {%- endmacro -%}
 
-{%- from "_macros.html" import team_cell, team_name, bet_text, money, cfp_chip -%}
+{%- from "_macros.html" import team_cell, team_name, bet_text, money, cfp_chip, game_place -%}
 
 {%- set favs = request.state.favorites if request.state.favorites is defined else () %}
 {%- set ns = namespace(day=None) -%}
@@ -43,6 +43,7 @@
       <a class="game-link" href="/game/{{ g.game_id }}" title="Game details">{% if g.start_time_tbd %}TBD{% else %}{{ g.local_start.strftime('%-I:%M %p') }}{% endif %}</a>
     {%- endif -%}
     {{- cfp_chip(g) }}
+    {%- if league == 'cfb' %}{{ game_place(g) }}{% endif %}
   </td>
   <td class="num score">
     {%- if state != 'pre' and g.away_score is not none -%}

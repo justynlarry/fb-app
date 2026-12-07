@@ -254,6 +254,9 @@ Store times in UTC; display in the user's local time zone (`TZ` in `.env`).
    macro ("CFP", header green) in the kickoff cell on Our Lines (college) and Scores (`SCORES_SQL` has `g.is_cfp`);
    /bowls quarterfinal slots show the bye seed + "Winner of A / B" from `CFP_BYES` / `cfp_bye_slots()` until the real
    game loads. Bowl cards: only the team name shortens in Our line / Market, never the number (full name on hover).
+   Same day: the chip names the round (CFP R1 / QF / SF / Final, from `game_notes`), and college Scores rows show the
+   bowl / title-game name + venue under the kickoff (`game_place` macro; `SCORES_SQL` has `game_notes` and `venues`
+   via LEFT JOIN, user typed). `bowl_name` moved to `_macros.html`. Phones: that cell gets its own card row.
    **Layout check 2026-12-02:** Playwright image (`mcr.microsoft.com/playwright/python:v1.49.0-noble`, user pulled it)
    screenshots 16 pages at 390 (light + dark) / 820 / 1440 px with a temporary admin session (ended afterwards): no
    sideways overflow anywhere.
