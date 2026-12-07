@@ -29,7 +29,7 @@
     <td class="num {{ pct_class(r.ats5_w, r.ats5_l) }}">{{ pct(r.ats5_w, r.ats5_l) }}</td>
     <td class="num {{ pct_class(r.ou3_w, r.ou3_l) }}">{{ pct(r.ou3_w, r.ou3_l) }}</td>
     {%- if show_open %}
-    <td class="num {{ pct_class(r.clv_w, r.clv_l) }}">{{ pct(r.clv_w, r.clv_l) }}</td>
+    <td class="num">{{ pct(r.clv_w, r.clv_l) }}</td>
     {%- endif %}
     {%- if show_open and r.open3_w is defined %}
     <td class="num rec">{{ r.open3_w }}–{{ r.open3_l }}</td>
@@ -85,11 +85,26 @@
     <p class="muted">
       Model {{ version }} · every game predicted walk-forward, using only data from before kickoff ·
       {{ 'market = nflverse closing line' if is_nfl else ('market = Kaggle closing line' if is_nba else 'lines are the average across sportsbooks') }} ·
-      <span class="good-text">green</span> = at or above the 52.4% needed to break even at −110
+      <span class="good-text">green</span> = a win rate at or above the 52.4% needed to break even at −110 (not used for "line moved", which has no break-even)
     </p>
   </div>
   {{ league_tabs('/backtest', league, nba=true) }}
 </div>
+
+{#- Version picker (2026-12-07): main.py passes versions (every model version with backtest rows in this league)
+    and live_version; ?version= picks one, default the live model. NBA has one version, so no picker. -#}
+{%- set versions = versions if versions is defined else [] %}
+{%- if versions|length > 1 %}
+<div class="version-bar">
+  <span class="muted small">Model version</span>
+  <nav class="league-tabs version-tabs" aria-label="Model version">
+    {%- for v in versions %}
+    <a href="/backtest?league={{ league }}&amp;version={{ v }}" class="{{ 'active' if v == version }}" {{ 'aria-current="page"' if v == version }}>
+      {{- v }}{% if v == live_version %} <span class="live-tag">live</span>{% endif %}</a>
+    {%- endfor %}
+  </nav>
+</div>
+{%- endif %}
 
 {%- set o = overall[0] if overall else none %}
 {%- if o %}
@@ -122,7 +137,7 @@
   {%- if has_open %}
   <div class="card highlight">
     <div class="card-label">Line moved toward us</div>
-    <div class="card-value {{ pct_class(o.clv_w, o.clv_l) }}">{{ pct(o.clv_w, o.clv_l) }}</div>
+    <div class="card-value">{{ pct(o.clv_w, o.clv_l) }}</div>
     <div class="card-sub">{{ o.clv_w }}–{{ o.clv_l }} · we differed from the open by 3+</div>
   </div>
   {%- endif %}
@@ -134,6 +149,50 @@
   </div>
   {%- endif %}
 </section>
+
+{#- Every version side by side (compare: one 'all' summary row per version, same rule as the cards: 2020 out) -#}
+{%- set compare = compare if compare is defined else [] %}
+{%- if compare|length > 1 %}
+<details class="fold version-compare" open>
+  <summary><h2 class="section-title">All versions side by side</h2></summary>
+  <div class="table-wrap">
+    <table class="stats backtest compare-table cardify">
+      <thead>
+        <tr>
+          <th>Version</th><th class="num">Games</th>
+          <th class="num">Spread miss</th><th class="num">Total miss</th>
+          <th class="num">ATS 3+</th><th class="num">ATS 5+</th><th class="num">O/U 3+</th>
+          {%- if has_open %}<th class="num">Line moved our way</th><th class="num">ATS 3+ at open</th>{% endif %}
+        </tr>
+      </thead>
+      <tbody>
+        {%- for c in compare %}
+        <tr class="{{ 'chosen' if c.version == version }}">
+          <td class="full" data-label="Version"><a href="/backtest?league={{ league }}&amp;version={{ c.version }}">{{ c.version }}</a>
+            {%- if c.version == live_version %} <span class="live-tag">live</span>{% endif %}</td>
+          <td class="num" data-label="Games">{{ '{:,}'.format(c.games) }}</td>
+          <td class="num" data-label="Spread miss">{{ miss(c.model_spread_miss) }}
+            <span class="muted small">({{ '%+.2f'|format(c.model_spread_miss|float - c.market_spread_miss|float) }})</span></td>
+          <td class="num" data-label="Total miss">{{ miss(c.model_total_miss) }}
+            <span class="muted small">({{ '%+.2f'|format(c.model_total_miss|float - c.market_total_miss|float) }})</span></td>
+          <td class="num {{ pct_class(c.ats3_w, c.ats3_l) }}" data-label="ATS 3+">{{ pct(c.ats3_w, c.ats3_l) }} <span class="muted small">{{ c.ats3_w }}–{{ c.ats3_l }}</span></td>
+          <td class="num {{ pct_class(c.ats5_w, c.ats5_l) }}" data-label="ATS 5+">{{ pct(c.ats5_w, c.ats5_l) }} <span class="muted small">{{ c.ats5_w }}–{{ c.ats5_l }}</span></td>
+          <td class="num {{ pct_class(c.ou3_w, c.ou3_l) }}" data-label="O/U 3+">{{ pct(c.ou3_w, c.ou3_l) }} <span class="muted small">{{ c.ou3_w }}–{{ c.ou3_l }}</span></td>
+          {%- if has_open %}
+          <td class="num" data-label="Line moved our way">{{ pct(c.clv_w, c.clv_l) }} <span class="muted small">{{ c.clv_w }}–{{ c.clv_l }}</span></td>
+          <td class="num {{ pct_class(c.open3_w, c.open3_l) }}" data-label="ATS 3+ at open">{{ pct(c.open3_w, c.open3_l) }} <span class="muted small">{{ c.open3_w }}–{{ c.open3_l }}</span></td>
+          {%- endif %}
+        </tr>
+        {%- endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="muted small">Same games for every version where they line up (2020 left out, like the cards above). Miss in points,
+    with the gap to the market in brackets (lower is better). These are the saved backtest replays: each version was
+    judged by its own pre-registered rule when it was adopted (see Models and docs/model-tests.md), not by this table.
+    Small differences here are mostly noise: a 1-point ATS difference needs thousands of games to tell apart.</p>
+</details>
+{%- endif %}
 {%- if is_nfl %}
 <p class="muted small">Summary excludes 2020 (no crowds). The NFL "market" is nflverse's one line per game: roughly the
   close, with no book or time, and its source changes in 2023 and 2025. There's no NFL opening line in this data, so

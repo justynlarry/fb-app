@@ -2612,6 +2612,17 @@ def backtest_summary(group, include_2020, version=MODEL_VERSION):
         ).fetchall()
 
 
+# Backtest page: every model version with saved backtest rows in a league (the version picker).
+BACKTEST_VERSIONS_SQL = """
+SELECT DISTINCT p.model_version
+FROM predictions p
+JOIN games g ON g.id = p.game_id
+WHERE p.is_backtest
+  AND g.league = %(league)s
+ORDER BY p.model_version
+"""
+
+
 def nba_backtest_summary(group, include_no_crowd):
     """NBA backtest results for one grouping ('all', 'season', or 'weeks'), graded at the Kaggle close."""
     sql = NBA_BACKTEST_SQL.format(group_by=GROUPINGS[group])
@@ -3511,7 +3522,7 @@ def team_page(request: Request, name: str, league: str = "cfb", season: int | No
 
 
 @app.get("/backtest")
-def backtest_page(request: Request, league: str = "cfb"):
+def backtest_page(request: Request, league: str = "cfb", version: str | None = None):
     """How the model would have done, walk-forward, vs. the market (?league=nfl for the NFL)."""
     if league == "nba":
         return templates.TemplateResponse(
@@ -3527,7 +3538,17 @@ def backtest_page(request: Request, league: str = "cfb"):
             },
         )
     league = pick_league(league)
-    version = NFL_MODEL_VERSION if league == "nfl" else MODEL_VERSION
+    live_version = NFL_MODEL_VERSION if league == "nfl" else MODEL_VERSION
+    with connect() as conn:
+        rows = conn.execute(BACKTEST_VERSIONS_SQL, {"league": league}).fetchall()
+    versions = [r[0] for r in rows]
+    if version not in versions:          # missing or unknown -> the live model
+        version = live_version
+    compare = []                         # one summary row per version, for the side-by-side table
+    for v in versions:
+        summary = backtest_summary("all", include_2020=False, version=v)
+        if summary:
+            compare.append({"version": v, **summary[0]})
     return templates.TemplateResponse(
         request,
         "backtest.html",
@@ -3536,6 +3557,9 @@ def backtest_page(request: Request, league: str = "cfb"):
             "seasons": backtest_summary("season", include_2020=True, version=version),
             "weeks": backtest_summary("weeks", include_2020=False, version=version),
             "version": version,
+            "live_version": live_version,
+            "versions": versions,
+            "compare": compare,
             "active": "backtest",
             "league": league,
         },

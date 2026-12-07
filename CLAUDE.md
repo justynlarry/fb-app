@@ -1102,7 +1102,9 @@ Store times in UTC; display in the user's local time zone (`TZ` in `.env`).
 - **The Odds API team totals:** `team_totals` only via /events/{id}/odds, 1 credit per game per market
   (~60 per snapshot); no history to backtest. Skipped for now.
 - **Weather** (see Model section) and **overrides page** (step 6), coordinator table.
-- **Backtest page:** version selector / side-by-side v1 vs v2.
+- **Backtest page version picker: built 2026-12-07** (user typed `BACKTEST_VERSIONS_SQL` + the `backtest_page` part,
+  Claude keyed the template): `/backtest?league=&version=` (default / unknown = live model; college v1–v5, NFL nfl-v1–v3)
+  and an "All versions side by side" table (one `backtest_summary('all')` row per version, 2020 out). NBA unchanged.
 
 ## Backtest (how the model is judged)
 
