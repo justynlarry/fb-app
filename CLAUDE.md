@@ -1172,7 +1172,9 @@ Store times in UTC; display in the user's local time zone (`TZ` in `.env`).
     **C-CENS Stage 1 SUPPORTED** (overs 304–241, 55.8%, z +2.70 vs 2.54 → Stage 2 paper at bet time in 2027, never bet);
     H-G5, H-OVER, H-LATE-OVER, H-AVAIL not supported (dropped, no variants); T-TOP fail (don't retry); NFL T-SPOT and
     T-CPOE fail. H-P4LEAN not supported, neutral-pace Stage A FAIL (total MAE better pooled, 2 of 5 seasons; plan-2027 §10.2;
-    `PACE_IN_V6_ALL` stays False). **Still open:** NFL carry-over registration (time of possession on its own, coach changes, Test L).
+    `PACE_IN_V6_ALL` stays False). NFL carry-over plan of 3 (registered and run the same day): N-TOP fail, N-COACH fail (nflverse coach columns are
+    stale in 2024–25 and miss CAR 2019: hand-corrected in the script; nfl-v3 shows no bias after NFL firings), N-LUCK not
+    supported. **Still open:** v6-cc rule before 2027 week 0; C-CENS Stage 2 build.
     **2027 season plan: `docs/plan-2027.md`** (DRAFT 2026-11-18): frozen `v6` = v5 + T1 + T-OCDC (+ coach career if 5A
     Confirmed), one no-harm check in August, paper models v6-ht4 / v6-ht2b / v5, betting rules, judged items, open decisions.
     Amended 2026-11-16, before any 2026 result: graded at the **Bovada open**, mixed open reported beside it.

@@ -1,0 +1,32 @@
+
+====================================================================================================
+N-TOP: possession share as an nfl-v3 input
+====================================================================================================
+rows 5490; top_share SD 0.0234; missing opp_top_share 0
+share of team-games with time_ok by season: {2016: 1.0, 2017: 1.0, 2018: 1.0, 2019: 0.996, 2020: 0.993, 2021: 1.0, 2022: 1.0, 2023: 1.0, 2024: 1.0, 2025: 0.993}
+judged games 2021-25 (regular season and playoffs) with the nflverse close: 1424
+baseline replay: rebuilt nfl-v3 spread MAE 10.083 vs the stored nfl-v3 figure 10.088 (differences expected from the 2026-11-25 reload)
+3+ gaps at the close: baseline 476 | candidate 468
+
+====================================================================================================
+N-TOP: the NFL accuracy rule
+====================================================================================================
+  2021: spread MAE 10.958 -> 10.966 (+0.007)
+  2022: spread MAE 9.090 -> 9.113 (+0.023)
+  2023: spread MAE 10.329 -> 10.374 (+0.045)
+  2024: spread MAE 10.009 -> 10.046 (+0.037)
+  2025: spread MAE 10.023 -> 10.014 (-0.009)
+1. spread MAE pooled 10.083 -> 10.103, better in 1 of 5 -> FAIL
+2. slope at the close +0.010 -> -0.028, Δ -0.0384 ± 0.0231 = -1.66 paired SE (limit -1) -> FAIL
+3. total MAE pooled 10.540 -> 10.585 (not worse) -> FAIL
+
+N-TOP: FAIL
+
+====================================================================================================
+N-TOP reported, not judged
+====================================================================================================
+coefficients (points per unit, model trained on 2016-24 for 2025): {'top_share (per SD)': 0.15, 'opp_top_share (per SD)': -0.04}
+Monday line 2023-25 (n 806), baseline: slope at Monday +0.270; mean move toward us on 3+ gaps +0.545 (n 256)
+ATS 3+ at the close, baseline: 238-229 (51.0% ± 4.5, n = 467)
+Monday line 2023-25 (n 806), candidate: slope at Monday +0.230; mean move toward us on 3+ gaps +0.586 (n 257)
+ATS 3+ at the close, candidate: 235-222 (51.4% ± 4.6, n = 457)

@@ -1,0 +1,60 @@
+
+====================================================================================================
+N-COACH: mid-season head-coach change as an nfl-v3 input
+====================================================================================================
+hand corrections applied: ['2019 CAR from week 14: Perry Fewell', '2024 NO from week 10: Darren Rizzi', '2024 CHI from week 14: Thomas Brown', '2025 TEN from week 7: Mike McCoy', '2025 NYG from week 11: Mike Kafka']
+regular-season games read: 2639; name variants merged: none
+changes found 2016-25: 22; per season: {2016: 2, 2017: 1, 2018: 2, 2019: 2, 2020: 3, 2021: 2, 2022: 3, 2023: 3, 2024: 2, 2025: 2}
+  2016 JAX: from week 16, Gus Bradley -> Doug Marrone
+  2016 BUF: from week 17, Rex Ryan -> Anthony Lynn
+  2017 NYG: from week 14, Ben McAdoo -> Steve Spagnuolo
+  2018 CLE: from week 9, Hue Jackson -> Gregg Williams
+  2018 GB: from week 14, Mike McCarthy -> Joe Philbin
+  2019 WAS: from week 6, Jay Gruden -> Bill Callahan
+  2019 CAR: from week 14, Ron Rivera -> Perry Fewell
+  2020 HOU: from week 5, Bill O'Brien -> Romeo Crennel
+  2020 ATL: from week 6, Dan Quinn -> Raheem Morris
+  2020 DET: from week 13, Matt Patricia -> Darrell Bevell
+  2021 LV: from week 6, Jon Gruden -> Rich Bisaccia
+  2021 JAX: from week 15, Urban Meyer -> Darrell Bevell
+  2022 CAR: from week 6, Matt Rhule -> Steve Wilks
+  2022 IND: from week 10, Frank Reich -> Jeff Saturday
+  2022 DEN: from week 17, Nathaniel Hackett -> Jay Rosburg
+  2023 LV: from week 9, Josh McDaniels -> Antonio Pierce
+  2023 CAR: from week 13, Frank Reich -> Chris Tabor
+  2023 LAC: from week 16, Brandon Staley -> Giff Smith
+  2024 NO: from week 10, Dennis Allen -> Darren Rizzi
+  2024 CHI: from week 14, Matt Eberflus -> Thomas Brown
+  2025 TEN: from week 7, Brian Callahan -> Mike McCoy
+  2025 NYG: from week 11, Brian Daboll -> Mike Kafka
+rows 5490; flagged team-games by season: {2016: 3, 2017: 4, 2018: 12, 2019: 15, 2020: 28, 2021: 16, 2022: 22, 2023: 18, 2024: 13, 2025: 18}
+judged games 2021-25 (regular season and playoffs) with the nflverse close: 1424
+baseline replay: rebuilt nfl-v3 spread MAE 10.083 vs the stored nfl-v3 figure 10.088 (differences expected from the 2026-11-25 reload)
+3+ gaps at the close: baseline 476 | candidate 477
+
+====================================================================================================
+N-COACH: the NFL accuracy rule
+====================================================================================================
+  2021: spread MAE 10.958 -> 10.940 (-0.019)
+  2022: spread MAE 9.090 -> 9.147 (+0.056)
+  2023: spread MAE 10.329 -> 10.348 (+0.019)
+  2024: spread MAE 10.009 -> 10.009 (-0.001)
+  2025: spread MAE 10.023 -> 10.025 (+0.002)
+1. spread MAE pooled 10.083 -> 10.094, better in 2 of 5 -> FAIL
+2. slope at the close +0.010 -> +0.008, Δ -0.0027 ± 0.0173 = -0.16 paired SE (limit -1) -> PASS
+3. total MAE pooled 10.540 -> 10.545 (not worse) -> FAIL
+
+N-COACH: FAIL
+
+====================================================================================================
+N-COACH reported, not judged
+====================================================================================================
+coefficients (points per unit, model trained on 2016-24 for 2025): {'coach_change': 0.05, 'opp_coach_change': 0.65}
+Monday line 2023-25 (n 806), baseline: slope at Monday +0.270; mean move toward us on 3+ gaps +0.545 (n 256)
+ATS 3+ at the close, baseline: 238-229 (51.0% ± 4.5, n = 467)
+Monday line 2023-25 (n 806), candidate: slope at Monday +0.260; mean move toward us on 3+ gaps +0.545 (n 254)
+ATS 3+ at the close, candidate: 241-228 (51.4% ± 4.5, n = 469)
+affected team-games 2021-25 (n 87): spread MAE baseline 10.534, candidate 10.748
+bias in affected games (changed team's actual margin - our margin): baseline -0.02, candidate +1.69
+ATS 3+ at the close in affected games, baseline: 17-11 (60.7% ± 18.1, n = 28)
+ATS 3+ at the close in affected games, candidate: 20-14 (58.8% ± 16.5, n = 34)

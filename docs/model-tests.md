@@ -291,6 +291,9 @@ rejected a current-season bias correction, and nothing new has turned up. No new
 | T-CPOE | 12-07 | NFL QB CPOE adjustment beside qb_adj, NFL accuracy rule | **Fail** | MAE 10.083 → 10.100 (2 of 5); total 10.540 → 10.546; previous-game starter also fails |
 | H-P4LEAN | 12-07 | v5 Pass leans (gap < 3), P4 vs P4 minus every other game, at the Bovada close, 1.96 + open sign | **Not supported** (dropped) | d −1.0 pts (−0.44 SE); open +1.4; flipped P4 leans 46.9% (n 192) |
 | Pace Stage A | 12-07 | v6 + neutral_pace (drive seconds per play, one-score) rated, totals accuracy rule (plan-2027 §10.2) | **Fail** (don't retry) | total MAE 12.848 → 12.809 but 2 of 5 seasons; totals line-move +7.47 SE; O/U 3+ open +1.05 pp |
+| N-TOP | 12-07 | NFL prior possession share (T-TOP's design) in nfl-v3, NFL accuracy rule | **Fail** | MAE 10.083 → 10.103 (1 of 5); slope −1.66 SE; total worse |
+| N-LUCK | 12-07 | NFL Test L: Monday line move on last week's luck difference, t(116) 2.271 | **Not supported** (dropped) | move slope +0.0006 ± 0.0038 (+0.15 SE); result +1.06 SE |
+| N-COACH | 12-07 | NFL mid-season coach change in nfl-v3 (file + 5 hand corrections), NFL accuracy rule | **Fail** | MAE 10.083 → 10.094 (2 of 5); total worse; nfl-v3 bias after changes −0.02 (none to fix) |
 
 ### H-T4: cached-stats batch as a 2027 hypothesis (pre-registered 2026-11-17, before any 2027 game)
 - **Why:** P1-T4 failed Rule C because its gain appeared at the close as much as at the open (result slope +0.034 ± 0.010,
@@ -1722,6 +1725,119 @@ the live model's inputs, so they are **not** in the 2027 NFL family; this plan h
 - **Starter rule:** graded with the actual starter like T-QB (accuracy at the close is fair: the market knows him by
   kickoff). Because T-QB's gain vanished with the previous-game starter (§12.6), the result is also **re-reported with
   the previous-game starter (IR exception, as T-OPEN)**, reported only.
+
+### NFL carry-over plan of 3 (written 2026-12-07 before any NFL number for these questions; approved by the user 2026-12-07; all three run: N-TOP fail, N-COACH fail, N-LUCK not supported): N-TOP, N-COACH, N-LUCK
+Three college ideas tried on the NFL, as the user asked on 2026-12-06 (time of possession tested on its own, whatever
+T-TOP's college result: "the leagues are different enough").
+- **Clean check.** No NFL result, line or model output has been looked at by possession share, coach change or luck.
+  Seen: NFL possession on team pages and in the Overrides "Drive form" (display only, never against results or lines);
+  the college results of T-TOP (fail today), v5's coach-change feature and Test L (supported); T-OPEN's Monday vs close
+  comparison (no luck involved). nflverse's coach columns have never been read.
+- **Shared setup (as the NFL plan of 2):** baseline nfl-v3 exactly as live (`nfl_model.FEATURES`, 2016+ training,
+  walk-forward by season), rebuilt on today's DB for baseline and candidate (replay reported beside the stored 10.088;
+  the plan of 2 rebuilt it at 10.083). Judged 2021–25 (2020 out), regular season and playoffs, vs the nflverse close.
+- **Judged items: 3.** N-TOP and N-COACH are backtest tests of live-model inputs under the NFL accuracy rule (no SE bar
+  beyond its no-harm check), like T-SPOT / T-CPOE, so they are not in the 2027 NFL family. N-LUCK is a market test with
+  its own bar (below). None uses 2026.
+- **No variants after results** (other windows, shrinkage, cut-offs, books, seasons, interactions).
+- **When:** once each, after approval. Separate read-only scripts (`research/dec7/n_top.py`, `n_coach.py`, `n_luck.py`),
+  `--count` first.
+- **Decided by the user before any run (2026-12-07):** N-LUCK's bar = t(G − 1) at one-sided α = 0.0125 (≈ 2.24, the
+  college Test L strength); N-COACH kept as a judged item despite its low power.
+
+#### N-TOP: possession share as an nfl-v3 input
+**RESULT (run once 2026-12-07, `research/dec7/n_top.py`, log `n_top-2026-12-07.log`): FAIL → no variants.**
+- 5,490 rows, top_share SD 0.0234, time_ok 99.3–100% of team-games. Baseline replay 10.083 (stored 10.088).
+- Spread MAE 10.083 → 10.103; by season +0.007 / +0.023 / +0.045 / +0.037 / −0.009: better in 1 of 5 → FAIL. Slope at
+  the close +0.010 → −0.028, Δ −0.0384 ± 0.0231 = −1.66 SE (limit −1) → FAIL. Total MAE 10.540 → 10.585 (worse) → FAIL.
+- Reported: coefficients per SD top_share +0.15, opp_top_share −0.04 (2025 model); Monday line 2023–25 slope +0.270 →
+  +0.230, move toward us on 3+ gaps +0.545 → +0.586; ATS 3+ at the close 51.0% → 51.4%.
+- Possession share fails in both leagues (college T-TOP the same day).
+- **Feature (T-TOP's, unchanged):** `top_share` = the team's mean possession share (possession_s / (possession_s +
+  defense_s), view `team_game_drives`, `time_ok` games; overtime drives count 0 there for both leagues) over its earlier
+  games this season (regular and postseason, kicked off before this game), shrunk toward last season's mean share with
+  k = 3 games of prior; no last season → 0.5. `opp_top_share` = the opponent's. **Candidate:** nfl-v3 + both.
+- **Rule:** the NFL accuracy rule (spread MAE better pooled and in 4 of 5 seasons; slope at the close not down by more
+  than 1 paired SE, 2,000 game resamples; total MAE not worse pooled). Pass = accuracy only; what it earns is the
+  user's call.
+- **Reported:** coefficients (points per SD); `time_ok` share by season; the Monday-line check (2023–25: slope at
+  Monday, move toward us on 3+ gaps, as the plan of 2); ATS 3+ at the close.
+- **Expected:** little. College failed today; NFL possession is driven by score state and play-calling the ratings
+  already see.
+
+#### N-COACH: mid-season head-coach change as an nfl-v3 input
+**RESULT (run once 2026-12-07 after the amendment, `research/dec7/n_coach.py`, log `n_coach-2026-12-07.log`): FAIL → no variants.**
+- 22 changes 2016–25 (17 from the file, 5 hand corrections), flagged team-games 3–28 per season. Baseline 10.083.
+- Spread MAE 10.083 → 10.094; by season −0.019 / +0.056 / +0.019 / −0.001 / +0.002: better in 2 of 5 → FAIL. Slope at
+  the close Δ −0.16 SE → pass. Total MAE 10.540 → 10.545 (worse) → FAIL.
+- Reported: coefficients coach_change +0.05, opp_coach_change +0.65 (2025 model; no college-like penalty). Affected
+  team-games 2021–25 (n 87): MAE 10.534 → 10.748; **nfl-v3's bias in affected games −0.02 pts** (the changed team's actual
+  minus our margin; college v4 was −3.3), candidate +1.69. ATS 3+ at the close in affected games 17–11 / 20–14 (n 28 / 34).
+- Use: nfl-v3 needs no override for an NFL in-season coach change (unlike college v5's feature).
+**AMENDED 2026-12-07 by the user, before the run (only counts and the change list seen, no result):** nflverse
+`games.csv` lists one coach per team for every 2024 and 2025 team-season and misses Carolina 2019, so 2 of the 5 judged
+seasons would carry no flags. A fixed hand-correction list is applied to the file's coach names before counting (the
+listed coach from that week on, regular season), as 2026 college coach changes were entered by hand:
+- 2019 CAR: Ron Rivera → Perry Fewell from week 14.
+- 2024 NO: Dennis Allen → Darren Rizzi from week 10.
+- 2024 CHI: Matt Eberflus → Thomas Brown from week 14.
+- 2025 TEN: Brian Callahan → Mike McCoy from week 7 (Callahan 6 games, McCoy 11).
+- 2025 NYG: Brian Daboll → Mike Kafka from week 11 (Daboll 10 games, Kafka the last 7).
+- 2025 changes after the regular season (the user's list: ATL, CLE, LV, ARI, BAL, MIA, PIT, BUF, all Jan 5–19, 2026)
+  are offseason changes and get no flag. The 2025 in-season list was checked against news reports (SI coaching-cycle
+  timeline, NBC); the first interim week = the team's game after the last one the fired coach coached.
+The other 17 file changes (2016–23) are kept as listed. Nothing else changes.
+
+- **Data (0 calls):** nflverse `games.csv` `home_coach` / `away_coach` (the file T-SPOT reads). A **change** = a regular-
+  season game whose listed coach differs from the team's coach in its previous game that season; `coach_change` = 1 for
+  this team in every later regular-season game of that season (playoffs 0, as v5: college bowls / CFP were left out),
+  `opp_coach_change` the same for the opponent. Read from the game file, so walk-forward by construction (a game's
+  coach is known by kickoff). Name-spelling variants of one coach in one team-season are merged before counting
+  (listed in the output).
+- **Candidate:** nfl-v3 + both columns; the size is learned walk-forward (no hand-set constant), as v5.
+- **Rule:** the NFL accuracy rule, as N-TOP.
+- **Power, stated now:** about 2–5 changes a season, so roughly 20–60 affected team-games of ~570 per season. Season MAE
+  moves by hundredths at most, and "4 of 5 seasons" is close to a coin flip for a real effect of the college size
+  (−4 pts margin). A fail says little; a pass needs luck as well as an effect.
+- **Reported:** the changes found (team, season, game after which, outgoing / incoming); coefficients; MAE in affected
+  games only (baseline vs candidate, n); the bias of nfl-v3 in affected games (mean of result − our line); ATS 3+ at the
+  close in affected games.
+
+#### N-LUCK: does the NFL Monday line overreact to last week's luck? (college Test L)
+**RESULT (run once 2026-12-07, `research/dec7/n_luck.py`, log `n_luck-2026-12-07.log`): NOT SUPPORTED → dropped.**
+- 1,460 judged games (2018 203, 2019 180, 2021 217, 2022 220, 2023 213, 2024 216, 2025 211); all 1,055 TeamRankings games
+  matched. Dropped: 232 Monday-night previous game, 133 no previous game within 15 days (incl. week 1), 46 no Monday
+  line or close. G = 117 week clusters, t(116) one-sided 0.0125 = 2.271.
+- **Line move on X: +0.0006 ± 0.0038 = +0.15 SE** (need ≤ −2.271) → FAIL. Result on X: +0.0312 ± 0.0296 (+1.06 SE; need
+  < 0) → FAIL.
+- Reported: move slope by season −0.007 / −0.004 / +0.004 / −0.002 / +0.005 / +0.007 / +0.003 (no steady sign; college
+  was negative in all 5); with nfl-v3's gap in the regression X −0.0015; nflverse close +0.0024; luck SD 6.79 pts per
+  team-game; mean move by thirds of X +0.067 / −0.083 / +0.055.
+- The NFL Monday line shows none of the college opener's overreaction to last week's luck. College Test L is unchanged.
+- **Deserved margin (Test L's, unchanged):** for season S, a linear regression of final home margin on the game's own
+  stat differences (home minus away: `epa_per_play`, `success_rate`, `explosiveness`, `plays` from NFL
+  `team_game_stats`, garbage time out as loaded) fitted on NFL games of seasons 2016 … S − 1. Luck = actual margin −
+  deserved margin, for the team (`report_2027.luck_x`'s method with the NFL frame).
+- **Input:** X = home team's luck in its previous game − away team's, both previous games in the same season within 15
+  days, **and both kicked off at least 4 hours before the Monday line's bet time** (a Monday-night team's previous game
+  had not finished when the line was set: game dropped, count reported).
+- **Lines (T-OPEN's rule, unchanged):** bet time Monday 8:00 AM Eastern of game week. 2018, 2019, 2021, 2022: the last
+  `reference/line_history.csv` (TeamRankings consensus) quote at or before bet time, timestamped after 7:00 PM Eastern on
+  the previous Sunday (else dropped); 2023–25: `nfl_line_moves` picksfootball `mon` (missing → dropped). Close from the
+  same source (last `line_history` quote before kickoff / picksfootball `gameday`). Regular season only, 2020 out.
+  Week 1 has no X. Expected n ≈ 1,400–1,600 games.
+- **Outcomes (home-margin terms):** line move = same-source close home margin − Monday home margin; result = home
+  margin − Monday home margin.
+- **Supported** if the slope of line move on X ≤ −c × SE **and** the slope of result on X is negative. SE = season-week
+  cluster bootstrap (2,000); c = the t(G − 1) quantile at one-sided α = 0.0125 (§11.5; the cluster version of 2.24, the
+  college Test L bar).
+- **Reported:** both slopes and their SEs; by season; with nfl-v3's gap at the Monday line in the same regression
+  (rebuilt nfl-v3, actual starter: is it already inside our model?); with the nflverse close as the close; luck SD per
+  team-game; line move by thirds of X; drops by reason.
+- **What a result does:** supported → Test L's X becomes a reported tag on the NFL paper record (Monday picks, 2027),
+  never a bet on its own and never a model input; not supported → dropped.
+- **Expected:** the NFL market is sharper than college openers and the Monday line is a consensus quote, not a true
+  opener, so smaller than college's −0.011 per point of X (−3.5 SE) if present at all.
 
 ## 10. Round 2, college (from `docs/model-plan-2026-11-17.md` §2.2)
 

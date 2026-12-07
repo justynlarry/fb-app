@@ -1,0 +1,32 @@
+
+====================================================================================================
+N-LUCK: does the NFL Monday line overreact to last week's luck?
+====================================================================================================
+TeamRankings games matched to ours: 1055 of 1055 regular-season games in [2018, 2019, 2021, 2022]
+games by status: {'ok': 1460, 'previous game after bet time - 4 h (Monday night)': 232, 'no previous game within 15 days (incl. week 1)': 133, 'no Monday line or close': 46}
+judged games per season: {2018: 203, 2019: 180, 2021: 217, 2022: 220, 2023: 213, 2024: 216, 2025: 211} total 1460
+
+====================================================================================================
+N-LUCK judged
+====================================================================================================
+week clusters G = 117; t(G - 1) one-sided 0.0125 = 2.271
+slope of line move on X: +0.0006 ± 0.0038 = +0.15 SE (need <= -2.271) -> FAIL
+slope of result on X:    +0.0312 ± 0.0296 = +1.06 SE (need < 0) -> FAIL
+
+N-LUCK: NOT SUPPORTED
+
+====================================================================================================
+N-LUCK reported, not judged
+====================================================================================================
+  2018 (n 203): move slope -0.0069, result slope +0.0536
+  2019 (n 180): move slope -0.0035, result slope +0.0979
+  2021 (n 217): move slope +0.0044, result slope +0.0172
+  2022 (n 220): move slope -0.0018, result slope +0.0481
+  2023 (n 213): move slope +0.0046, result slope -0.0982
+  2024 (n 216): move slope +0.0067, result slope +0.1553
+  2025 (n 211): move slope +0.0031, result slope -0.0567
+move on X and nfl-v3's gap at Monday (n 1460): X -0.0015, gap -0.1116
+result on X and nfl-v3's gap at Monday (n 1460): X +0.0277, gap -0.1867
+with the nflverse close (n 1460): move slope +0.0024
+luck SD per team-game (judged seasons): 6.79 pts
+mean line move by thirds of X: {'low': 0.067, 'mid': -0.083, 'high': 0.055} | X cut points [-3.6, 3.7]
