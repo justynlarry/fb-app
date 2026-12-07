@@ -1773,8 +1773,11 @@ a.bc-title:hover { text-decoration: underline; }
   padding-top: 0.35rem; border-top: 1px solid var(--border); font-size: 0.82rem; }
 .bc-numbers div { display: flex; justify-content: space-between; gap: 0.4rem; min-width: 0; }
 .bc-numbers dt { color: var(--muted); white-space: nowrap; }
-.bc-numbers dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bc-numbers dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap;
+  display: flex; justify-content: flex-end; align-items: baseline; gap: 0.25em; min-width: 0; }
+/* only the team name shortens; the number (and an "adj" badge) always shows in full */
+.bc-numbers .bcl-team { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.bc-numbers .bcl-num, .bc-numbers .adj-badge { flex-shrink: 0; }
 .bc-pick { font-size: 0.85rem; display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem; }
 .bowl-card.pick-play .bc-pick strong { color: var(--pick); }
 .bowls-empty p { margin: 0.25rem 0; }
