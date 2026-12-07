@@ -45,3 +45,6 @@ docs/*.pdf
 
 # --- Layout check screenshots (scripts/check-layout.sh) ---
 layout-shots/
+
+# Third-party reference pictures (stock / iStock): look-and-feel references only, not ours to publish (2026-12-07)
+design/reference-images/
