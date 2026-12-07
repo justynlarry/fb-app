@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import team_href, team_name, line_text, side_number, book_name, price_text, bet_text, money, tz_label %}
+{% from "_macros.html" import team_href, team_name, line_text, side_number, book_name, price_text, bet_text, money, tz_label, form_table %}
 {#- Game detail page (2026-12-02): /game/{id}.  main.py game_page passes:
       game     GAME_SQL row + local_start + bets (add_my_bets)
       history  GAME_LINE_HISTORY_SQL: one row per odds snapshot, median spread / total across books   (part B)
@@ -81,6 +81,86 @@
     {{ facts|join(' · ') }}
   </p>
 </section>
+
+{#- ---------- Before the game (2026-12-07): weather forecast, NFL starting QBs + injury report, drive form.
+    main.py game_page passes weather (GAME_WEATHER_SQL: every forecast saved for the game, oldest first), nfl_qbs
+    (GAME_NFL_QBS_SQL), injuries (NFL_INJURIES_SQL) and drive_form (DRIVE_FORM_SQL: each team's games before this
+    one). Each part shows only when it has data. Display only: the model uses none of it except the NFL starter. ---------- #}
+{%- set weather = weather if weather is defined else [] %}
+{%- set nfl_qbs = nfl_qbs if nfl_qbs is defined else [] %}
+{%- set injuries = injuries if injuries is defined else [] %}
+{%- set drive_form = drive_form if drive_form is defined else [] %}
+{%- set sides = [('away', g.away, g.away_id if g.away_id is defined else none), ('home', g.home, g.home_id if g.home_id is defined else none)] %}
+{%- if (weather and not g.dome) or nfl_qbs or injuries %}
+<h2 class="section-title">Before the game</h2>
+<section class="cards game-numbers pregame">
+  {%- if weather and not g.dome %}
+  {%- set wx = weather[-1] %}
+  {%- set gust = wx.gust_mph|float if wx.gust_mph is not none else 0 %}
+  {%- set rain = wx.precip_in|float if wx.precip_in is not none else 0 %}
+  {%- set rough = gust >= 25 or rain >= 0.1 %}
+  <div class="card {{ 'wx-rough' if rough }}">
+    <div class="card-label">Weather at kickoff{% if rough %} <span class="wx-flag" title="Gusts 25+ mph or 0.1+ in of rain: the cut the predictions page flags">⚠</span>{% endif %}</div>
+    <div class="card-value">{% if wx.temperature_f is not none %}{{ '%.0f'|format(wx.temperature_f|float) }}°F{% else %}–{% endif %}</div>
+    <div class="card-sub">
+      wind {{ '%.0f'|format(wx.wind_mph|float) if wx.wind_mph is not none else '–' }} mph
+      {%- if wx.gust_mph is not none %} · gusts {{ '%.0f'|format(gust) }}{% endif %}
+      {%- if rain >= 0.01 %} · rain {{ '%.2f'|format(rain) }} in{% endif %}
+    </div>
+    <div class="card-sub muted small">forecast from {{ wx.forecast_date.strftime('%a %b %-d') }}
+      {%- if weather|length > 1 %} · <details class="wx-history"><summary>{{ weather|length - 1 }} earlier</summary>
+        <ul>
+          {%- for w in weather[:-1]|reverse %}
+          <li>{{ w.forecast_date.strftime('%a %b %-d') }}: {{ '%.0f'|format(w.temperature_f|float) if w.temperature_f is not none else '–' }}°F,
+            wind {{ '%.0f'|format(w.wind_mph|float) if w.wind_mph is not none else '–' }}
+            {%- if w.gust_mph is not none %} (gusts {{ '%.0f'|format(w.gust_mph|float) }}){% endif %}
+            {%- if w.precip_in is not none and w.precip_in|float >= 0.01 %}, rain {{ '%.2f'|format(w.precip_in|float) }} in{% endif %}</li>
+          {%- endfor %}
+        </ul></details>
+      {%- endif %}
+    </div>
+  </div>
+  {%- endif %}
+
+  {%- for side, team, team_id in sides if nfl_qbs or injuries %}
+  {%- set qb = nfl_qbs | selectattr('team_id', 'equalto', team_id) | first %}
+  {%- set hurt = injuries | selectattr('team_id', 'equalto', team_id) | list %}
+  {%- set qb_hurt = (hurt | selectattr('is_model_starter') | first) if hurt else none %}
+  <div class="card pregame-team">
+    <div class="card-label">{{ team_name(team, lg) }} <span class="muted">({{ 'visitor' if side == 'away' else 'home' }})</span></div>
+    {%- if qb %}
+    <div class="card-value small-value">{{ qb.qb_name }}
+      {%- if qb_hurt %} <span class="qb-status qb-{{ qb_hurt.report_status|lower }}" title="{{ qb_hurt.injury or '' }}">{{ qb_hurt.report_status }}</span>{% endif %}</div>
+    <div class="card-sub muted small">the model's starting QB</div>
+    {%- endif %}
+    {%- if hurt %}
+    <ul class="injury-list small">
+      {%- for p in hurt %}
+      <li><span class="inj-status inj-{{ p.report_status|lower }}">{{ p.report_status }}</span>
+        {{ p.full_name }} <span class="muted">{{ p.position }}{% if p.injury %} · {{ p.injury }}{% endif %}</span></li>
+      {%- endfor %}
+    </ul>
+    <div class="card-sub muted small">injury report{% if hurt[0].loaded_at %}, loaded {{ hurt[0].loaded_at.astimezone(g.local_start.tzinfo).strftime('%a %b %-d') }}{% endif %}</div>
+    {%- elif lg == 'nfl' %}
+    <div class="card-sub muted small">nobody listed on the injury report</div>
+    {%- endif %}
+  </div>
+  {%- endfor %}
+</section>
+{%- endif %}
+
+{%- if drive_form %}
+<h2 class="section-title">Drive form <span class="muted small">per game before this one: season and last 3</span></h2>
+<section class="inj-teams game-drive-form">
+  {%- for side, team, team_id in sides %}
+  <div>
+    <h3 class="inj-team">{{ team_name(team, lg) }} <span class="muted small">({{ 'visitor' if side == 'away' else 'home' }})</span></h3>
+    {{ form_table(drive_form | selectattr('team_id', 'equalto', team_id) | first) }}
+  </div>
+  {%- endfor %}
+</section>
+<p class="muted small">From {{ "nflverse's play-by-play" if lg == 'nfl' else "CFBD's drive data" }}. Possession counts only games whose drive times add up to a full game. Display only: the model doesn't use it.</p>
+{%- endif %}
 
 {#- ---------- College football: each offense by half, from play-by-play (halves = GAME_HALVES_SQL, 2026-12-05) ---------- #}
 {%- set halves = halves if halves is defined else [] %}

@@ -590,3 +590,33 @@
           aria-hidden="true">{{ initials }}</span>
   {%- endif -%}
 {%- endmacro -%}
+
+{#- Drive form table (DRIVE_FORM_SQL row: one team, season vs last 3 games before the game). Shared by
+    Overrides and the game page (moved from overrides.html 2026-12-07). -#}
+{%- macro per_game(v) -%}{% if v is none %}–{% else %}{{ '%.1f'|format(v|float) }}{% endif %}{%- endmacro -%}
+{%- macro trend_text(f) -%}
+  {%- if f and f.possession_s is not none and f.possession_s_last3 is not none -%}
+    {%- set diff = f.possession_s_last3|float - f.possession_s|float -%}
+    {%- if diff|abs >= 180 -%}possession {{ 'up' if diff > 0 else 'down' }} {{ clock_text(diff|abs) }} a game over the last 3{%- endif -%}
+  {%- endif -%}
+{%- endmacro -%}
+{%- macro form_table(f) -%}
+  {%- if f %}
+  <table class="drive-form">
+    <thead><tr><th></th><th>Season <span class="muted">({{ f.games }})</span></th><th>Last 3</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">Time of possession</th><td>{{ clock_text(f.possession_s) }}</td><td>{{ clock_text(f.possession_s_last3) }}</td></tr>
+      <tr><th scope="row">Defense on the field</th><td>{{ clock_text(f.defense_s) }}</td><td>{{ clock_text(f.defense_s_last3) }}</td></tr>
+      <tr><th scope="row">Three-and-outs</th><td>{{ per_game(f.three_and_outs) }}</td><td>{{ per_game(f.three_and_outs_last3) }}</td></tr>
+      <tr><th scope="row">Giveaways</th><td>{{ per_game(f.giveaways) }}</td><td>{{ per_game(f.giveaways_last3) }}</td></tr>
+      <tr><th scope="row">Points allowed off them</th><td>{{ per_game(f.points_off_giveaways) }}</td><td>{{ per_game(f.points_off_giveaways_last3) }}</td></tr>
+      <tr><th scope="row">Takeaways</th><td>{{ per_game(f.takeaways) }}</td><td class="muted">–</td></tr>
+      <tr><th scope="row">Opponents start at</th><td>{{ yard_text(f.opp_start_ytg) }}</td><td class="muted">–</td></tr>
+    </tbody>
+  </table>
+  {%- set t = trend_text(f) %}
+  {%- if t %}<p class="drive-trend small">{{ t }}</p>{% endif %}
+  {%- else %}
+  <p class="muted small">No drive data yet this season.</p>
+  {%- endif %}
+{%- endmacro -%}

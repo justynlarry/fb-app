@@ -215,7 +215,11 @@ Store times in UTC; display in the user's local time zone (`TZ` in `.env`).
    of the live version (v5 / nfl-v3), line history chart (market median per save before kickoff = step line, our number per
    save = dots; t = epoch ms and `::float8` so rows go to `tojson`), every book in the last save before kickoff, the
    viewer's bets. Linked from Scores (time / score), Predictions ("Details"), Results picks and team pages (date).
-   Possible game-page additions: weather, drive form, NFL QBs / injuries.
+   **Game-page additions built 2026-12-07** (user typed `GAME_WEATHER_SQL`, `GAME_NFL_QBS_SQL`, `g.away_id/home_id` in
+   `GAME_SQL` and the `game_page` part; Claude fixed it when checking and keyed the template): "Before the game" cards
+   (football: newest forecast + earlier ones folded, ⚠ at the predictions-page cut, outdoor only; NFL: model's starting
+   QB with his injury status + each team's injury report via `NFL_INJURIES_SQL`) and "Drive form" (`DRIVE_FORM_SQL` for
+   one game = form before kickoff; `form_table` / `trend_text` moved to `_macros.html`, shared with Overrides).
 17. **Home dashboard (2026-12-02; user typed the five `DASH_*_SQL` queries and `home()`):** `/` (was a redirect to /scores;
    the manifest's start_url too) = `home.html`: live games (both leagues), each starred team's next game or last 24 h, Play +
    Caution picks for the next 8 days (latest `pick_log` row per game, tier filter outside the DISTINCT ON), last 7 days'

@@ -1915,3 +1915,18 @@ details.fold:not([open]) > summary .section-title { margin-bottom: 0.4rem; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .model-judged .model-status,
   :root:not([data-theme="light"]) .model-status.model-judged { color: #f0b860; } }
 :root[data-theme="dark"] .model-judged .model-status, :root[data-theme="dark"] .model-status.model-judged { color: #f0b860; }
+
+/* Game page "Before the game" + drive form (2026-12-07) */
+.pregame .card-value.small-value { font-size: 1.05rem; }
+.pregame .wx-rough { border-color: #c98a00; }
+.pregame .wx-history { display: inline; }
+.pregame .wx-history summary { display: inline; cursor: pointer; text-decoration: underline dotted; }
+.pregame .wx-history ul { margin: 0.3rem 0 0; padding-left: 1.1rem; text-align: left; }
+.injury-list { list-style: none; margin: 0.35rem 0 0.2rem; padding: 0; text-align: left; }
+.injury-list li { margin: 0.15rem 0; }
+.inj-status, .qb-status { display: inline-block; min-width: 4.8em; font-weight: 700; font-size: 0.72rem; }
+.qb-status { min-width: 0; margin-left: 0.3em; padding: 0 0.3em; border-radius: 3px; color: #fff; background: #b3261e; }
+.qb-status.qb-questionable { background: #a86500; }
+.inj-status.inj-out, .inj-status.inj-doubtful { color: var(--accent); }
+.inj-status.inj-questionable { color: #a86500; }
+.game-drive-form { margin-bottom: 0.4rem; }

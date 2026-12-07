@@ -286,6 +286,7 @@ GAME_SQL = """
 SELECT g.id AS game_id, g.league, g.season, g.week, g.season_type,
     g.start_time, g.start_time_tbd, g.neutral_site, g.notes,
     a.school AS away, h.school AS home,
+    g.away_id, g.home_id,
     a.espn_id AS away_espn_id, h.espn_id AS home_espn_id,
     COALESCE(l.state, CASE WHEN g.completed THEN 'post' END) AS state,
     l.status_detail, l.down_distance,
@@ -304,6 +305,24 @@ JOIN teams a ON a.id = g.away_id
 LEFT JOIN live_scores l ON l.game_id = g.id
 LEFT JOIN venues v ON v.id = g.venue_id
 WHERE g.id = %(game_id)s
+"""
+
+
+# Game page: every weather forecast saved for this game (cfb/weather.py, one per day), oldest first;
+# the page shows the newest one and folds the earlier ones under it.
+GAME_WEATHER_SQL = """
+SELECT forecast_date, temperature_f, wind_mph, gust_mph, precip_in
+FROM weather_forecasts
+WHERE game_id = %(game_id)s
+ORDER BY forecast_date
+"""
+
+
+# Game page, NFL: the model's starting QB for each team (nflverse's projected / actual starter).
+GAME_NFL_QBS_SQL = """
+SELECT team_id, qb_name
+FROM nfl_starters
+WHERE game_id = %(game_id)s
 """
 
 
@@ -3426,12 +3445,20 @@ def game_page(request: Request, game_id: int):
         halves = []
         if game["league"] == "cfb":          # play-by-play is college football only
             halves = conn.execute(GAME_HALVES_SQL, params).fetchall()
+        weather, nfl_qbs, injuries, drive_form = [], [], [], []
+        if game["league"] in ("cfb", "nfl"):        # football only: no weather or drives for basketball
+            weather = conn.execute(GAME_WEATHER_SQL, params).fetchall()
+            drive_form = conn.execute(DRIVE_FORM_SQL, {"game_ids": [game_id]}).fetchall()
+        if game["league"] == "nfl":
+            nfl_qbs = conn.execute(GAME_NFL_QBS_SQL, params).fetchall()
+            injuries = conn.execute(NFL_INJURIES_SQL, {"game_ids": [game_id]}).fetchall()
     game["local_start"] = game["start_time"].astimezone(viewer_tz(request))
     add_my_bets([game], request.state.user["id"])
     return templates.TemplateResponse(
         request, "game.html",
         {"active": "", "game": game, "league": game["league"],
          "history": history, "ours": ours, "books": books, "espn_lines": espn_lines, "halves": halves,
+         "weather": weather, "nfl_qbs": nfl_qbs, "injuries": injuries, "drive_form": drive_form,
          "version": version},
     )
 
