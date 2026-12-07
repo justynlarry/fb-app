@@ -250,6 +250,10 @@ Store times in UTC; display in the user's local time zone (`TZ` in `.env`).
    games first flagged Play/Caution in `pick_log` (live versions) whose `market_now` median moved 1+ pt since that first
    flag; `toward` > 0 = toward our side then. `move_chip` macro: home "Plays" column "Line since flagged", and in
    `pick_cell(move=)` on both Our Lines pages (unstarted only). Display only. Home and Bowls use `body.wide`.
+   **CFP marker + bye seeds (2026-12-07; user typed the main.py part, Claude fixed it when checking):** `cfp_chip`
+   macro ("CFP", header green) in the kickoff cell on Our Lines (college) and Scores (`SCORES_SQL` has `g.is_cfp`);
+   /bowls quarterfinal slots show the bye seed + "Winner of A / B" from `CFP_BYES` / `cfp_bye_slots()` until the real
+   game loads. Bowl cards: only the team name shortens in Our line / Market, never the number (full name on hover).
    **Layout check 2026-12-02:** Playwright image (`mcr.microsoft.com/playwright/python:v1.49.0-noble`, user pulled it)
    screenshots 16 pages at 390 (light + dark) / 820 / 1440 px with a temporary admin session (ended afterwards): no
    sideways overflow anywhere.
@@ -955,6 +959,9 @@ Store times in UTC; display in the user's local time zone (`TZ` in `.env`).
      `espn.CBB_CONFERENCES` against ESPN's core API (else no cbb games are stored / conferences are wrong). Then run the
      `season_schedule` job once (or wait for Monday) so the whole season is listed; its message says when a week-1
      Monday is missing (NBA too).
+  6. **College Football Playoff, each December after selection Sunday:** fill `main.py CFP_BYES[season]` (the four
+     bye seeds, host bowl, ESPN kickoff in UTC, feeder first-round `games.id`) so /bowls shows the quarterfinal hosts
+     before CFBD lists those games (it has no "TBD" teams); real games replace the placeholders on their own.
   3. NFL daily refresh is done (`nfl_daily_update`, 5:30 AM MT). Still to do each August: check the first NFL
      snapshot and nflverse load for the new season.
 

@@ -101,6 +101,29 @@
   </article>
 {%- endmacro -%}
 
+{#- A quarterfinal whose host seed is known but whose opponent isn't yet (main.py CFP_BYES / cfp_bye_slots):
+    the seed, the bowl, the kickoff and the first-round game whose winner it plays -#}
+{%- macro seed_card(b) -%}
+  <article class="bowl-card bc-tbd bc-seed" aria-label="{{ b.bowl }}: {{ b.seed }} against a first-round winner">
+    <header class="bc-head">
+      <span class="bc-title">{{ b.bowl }}</span>
+      <span class="bc-when">{{ b.local_start.strftime('%a %b %-d · %-I:%M %p') }}</span>
+    </header>
+    <div class="bc-team">
+      <span class="bc-name muted">Winner of {{ b.feeder or 'a first-round game' }}</span>
+    </div>
+    <div class="bc-team">
+      {%- if b.espn_id %}
+      <img class="logo" alt="" loading="lazy" width="22" height="22"
+           src="https://a.espncdn.com/combiner/i?img=/i/teamlogos/ncaa/500/{{ b.espn_id }}.png&h=44&w=44"
+           onerror="this.style.visibility='hidden'">
+      {%- else %}<span class="logo"></span>{% endif %}
+      <span class="bc-name"><a class="team-link" href="{{ team_href(b.seed) }}">{{ b.seed }}</a>
+        <span class="seed-note" title="Top-4 seed: first-round bye, hosts this quarterfinal">bye</span></span>
+    </div>
+  </article>
+{%- endmacro -%}
+
 {%- macro tbd_card(round_name) -%}
   <article class="bowl-card bc-tbd" aria-label="{{ round_name }} game not set yet">
     <header class="bc-head"><span class="bc-title">{{ round_name }}</span></header>
@@ -143,7 +166,9 @@
         {#- first round = on campus: "at Oregon"; later rounds = the bowl that hosts it -#}
         {{ game_card(g, ('at ' ~ g.home) if i == 0 else (where if where != round_names[i] else round_names[i])) }}
       {%- endfor %}
-      {%- for _ in range(slots[i] - rounds[i]|length) %}{{ tbd_card(round_names[i]) }}{% endfor %}
+      {%- set seeds = (byes or []) if i == 1 else [] %}
+      {%- for b in seeds %}{{ seed_card(b) }}{% endfor %}
+      {%- for _ in range(slots[i] - rounds[i]|length - seeds|length) %}{{ tbd_card(round_names[i]) }}{% endfor %}
     </div>
   </section>
   {%- endfor %}

@@ -588,6 +588,7 @@ SELECT g.id AS game_id,
     h.school AS home,
     g.start_time,
     g.start_time_tbd,
+    g.is_cfp,
     w.season AS view_season, w.week AS view_week, w.season_type AS view_season_type,
     COALESCE(l.state, CASE WHEN g.completed THEN 'post' END) AS state,
     l.status_detail,
@@ -2881,6 +2882,19 @@ def add_college_picks(request, games, rules):
 CFP_ROUNDS = ["First Round", "Quarterfinal", "Semifinal", "National Championship"]
 
 
+# CFP quarterfinal hosts known before CFBD lists the games (its schedule has no "TBD" teams): each season's
+# four first-round-bye seeds, the bowl hosting their quarterfinal, its kickoff (UTC) and the first-round game
+# whose winner they play.  Fill in after selection Sunday each December.
+CFP_BYES = {
+    2026: [
+        {"seed": "Georgia", "bowl": "Peach Bowl", "kickoff": "2027-01-01T21:00Z", "feeder": 1130251},
+        {"seed": "Notre Dame", "bowl": "Cotton Bowl", "kickoff": "2027-01-01T17:00Z", "feeder": 1130252},
+        {"seed": "Wake Forest", "bowl": "Rose Bowl", "kickoff": "2027-01-02T01:00Z", "feeder": 1130253},
+        {"seed": "Utah", "bowl": "Fiesta Bowl", "kickoff": "2026-12-31T00:30Z", "feeder": 1130254},
+    ],
+}
+
+
 def cfp_round(notes):
     """Which CFP round (0-3) a game is, from CFBD's notes; None if the name isn't there."""
     for i, name in enumerate(CFP_ROUNDS):
@@ -3035,6 +3049,38 @@ def models_page(request: Request, league: str = "cfb"):
     )
 
 
+def cfp_bye_slots(season, rounds, tz):
+    """Placeholder quarterfinal cards from CFP_BYES for seeds whose quarterfinal isn't loaded yet,
+    in the order of the first-round games they wait on (each lines up beside its feeder)."""
+    loaded = {name for g in rounds[1] for name in (g["home"], g["away"])}
+    entries = [e for e in CFP_BYES.get(season, []) if e["seed"] not in loaded]
+    if not entries:
+        return []
+    with connect() as conn:
+        conn.row_factory = dict_row
+        teams = {r["school"]: r for r in conn.execute(
+            "SELECT school, espn_id FROM teams WHERE league = 'cfb' AND school = ANY(%(names)s)",
+            {"names": [e["seed"] for e in entries]}).fetchall()}
+        feeders = {r["id"]: r for r in conn.execute(
+            "SELECT g.id, a.school AS away, h.school AS home FROM games g "
+            "JOIN teams a ON a.id = g.away_id JOIN teams h ON h.id = g.home_id "
+            "WHERE g.id = ANY(%(ids)s)",
+            {"ids": [e["feeder"] for e in entries]}).fetchall()}
+    order = {g["game_id"]: i for i, g in enumerate(rounds[0])}
+    slots = []
+    for e in sorted(entries, key=lambda e: order.get(e["feeder"], 99)):
+        f = feeders.get(e["feeder"])
+        kickoff = datetime.fromisoformat(e["kickoff"].replace("Z", "+00:00"))
+        slots.append({
+            "seed": e["seed"],
+            "espn_id": (teams.get(e["seed"]) or {}).get("espn_id"),
+            "bowl": e["bowl"],
+            "local_start": kickoff.astimezone(tz),
+            "feeder": f"{f['away']} / {f['home']}" if f else None,
+        })
+    return slots
+
+
 @app.get("/bowls")
 def bowls_page(request: Request, season: int | None = None):
     """CFP bracket and bowl games with our lines and picks (college). ?season=2027 for another season."""
@@ -3056,10 +3102,11 @@ def bowls_page(request: Request, season: int | None = None):
             bowls.append(g)
         else:
             rounds[r].append(g)
+    byes = cfp_bye_slots(season, rounds, viewer_tz(request))
     return templates.TemplateResponse(
         request,
         "bowls.html",
-        {"season": season, "rounds": rounds, "bowls": bowls, "version": MODEL_VERSION,
+        {"season": season, "rounds": rounds, "bowls": bowls, "byes": byes, "version": MODEL_VERSION,
          "pick_rates": {r["tier"]: r for r in rates}, "rules": rules, "active": "predictions"},
     )
 

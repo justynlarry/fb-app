@@ -351,6 +351,11 @@
 
 {#- Kickoff cell: day (shown when sorted), kickoff time / live score / final, Adjust link and Bet button.
     pk = the pick dict (cfb/picks.py make_pick() or recorded_pick()): the Bet form starts from it. -#}
+{#- College Football Playoff marker (2026-12-07): rows carry is_cfp (games.is_cfp, 039) where the query selects it -#}
+{%- macro cfp_chip(g) -%}
+  {%- if g.is_cfp is defined and g.is_cfp %} <span class="cfp-chip" title="College Football Playoff game">CFP</span>{% endif -%}
+{%- endmacro -%}
+
 {%- macro kickoff_cell(g, state, pk, league='cfb') -%}
   {%- set started = g.started is defined and g.started %}
   {%- set is_final = state == 'post' and g.away_score is not none %}
@@ -367,6 +372,7 @@
           {%- elif g.start_time_tbd -%}TBD
           {%- else -%}{{ g.local_start.strftime('%-I:%M %p') }}
           {%- endif -%}
+          {{- cfp_chip(g) }}
           {%- if g.game_id %}<div class="row-actions">
           <a class="adjust-link" href="/game/{{ g.game_id }}">Details</a>
           {%- if state == 'pre' and not started %} <a class="adjust-link" href="/overrides?{{ 'league=nfl&' if league == 'nfl' }}game_id={{ g.game_id }}">Adjust</a>{% endif -%}

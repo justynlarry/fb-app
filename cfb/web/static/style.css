@@ -1328,6 +1328,14 @@ a.team-link:hover, a.team-link:focus-visible { text-decoration: underline; }
 }
 .matchup-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin: 0 0 0.6rem; }
 .matchup-filter .p4-chip { margin-left: 0; color: inherit; }
+/* College Football Playoff marker (2026-12-07): filled chip in the header green so it stands apart from P4 */
+.cfp-chip {
+  display: inline-block; margin-left: 0.35em; padding: 0 0.35em; border-radius: 3px;
+  font-size: 0.62rem; font-weight: 700; line-height: 1.45; letter-spacing: 0.04em; vertical-align: 0.15em;
+  color: #fff; background: #1d3a27;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .cfp-chip { background: #2f693a; } }
+:root[data-theme="dark"] .cfp-chip { background: #2f693a; }
 .matchup-filter .count { margin-left: 0.2em; opacity: 0.7; font-variant-numeric: tabular-nums; }
 /* A filtered-out game or an emptied day heading: beats the phone card rule (display: grid) */
 .predictions tr[hidden] { display: none !important; }
@@ -1757,6 +1765,7 @@ body.login-page { background: #1d3a27; }
 .bowl-card.pick-caution { box-shadow: inset 4px 0 0 var(--caution); }
 .bowl-card.fav { border-color: var(--fav); }
 .bowl-card.bc-tbd { border-style: dashed; background: transparent; }
+.bc-seed .seed-note { margin-left: 0.35em; font-size: 0.72rem; color: var(--muted); }
 .bc-head { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; flex-wrap: wrap;
   margin-bottom: 0.15rem; }
 .bc-title { font-weight: 700; font-size: 0.88rem; color: var(--text); text-decoration: none; }
