@@ -497,7 +497,12 @@ Store times in UTC; display in the user's local time zone (`TZ` in `.env`).
    (`cbb_predictions.html`; `NBA_PREDICTIONS_SQL` / `_DAYS_` / `_CURRENT_DAY_SQL` now take `%(league)s`, NBA unchanged),
    Top 25 / conference / My teams filters, NCAAB tab on all four predictions pages, `check_layout.py` `pred-cbb`. Lean
    graded at the NBA's rule (ESPN line at 06:00 MT game day, else the first after it): **kept by the user 2026-12-04,
-   watch how often the line is posted late**. **Results tab (same day):** `061_cbb_paper_results.sql` (views
+   watch how often the line is posted late**. **Checked 2026-12-12:** 265 of 270 lined games "late", first seen
+   09:04–09:17 MT: ESPN's default (undated) basketball scoreboard shows yesterday until ~09:12 MT, so we never looked
+   between the 04:20 schedule job and then. Fixed the same day (Claude typed it at the user's request, rule unchanged):
+   `espn.save_todays_lines` (in `poll`, NBA + cbb) reads `day=today` while the default scoreboard has no game today.
+   Dec 4–12 NCAAB games stay graded at ~09:15 lines (say so in the §16 write-up); views / models untouched.
+   `coach_watch.run` now retries failed teams once after `RETRY_WAIT` 90 s (28 teams lost to ESPN 503s on Dec 12). **Results tab (same day):** `061_cbb_paper_results.sql` (views
    `cbb_paper_bet_time`, `cbb_pick_results` = 055 / 057 for cbb-v1, all season types; applied), `/results?league=cbb`
    reuses `nba_results.html` and the NBA Results queries (`basketball_sql()` swaps the view name); NCAAB tab on Results;
    `check_layout.py` `results-cbb`. Postseason weeks not in the week picker yet (March).

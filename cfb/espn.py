@@ -580,6 +580,17 @@ LINE_COLUMNS = ("home_spread", "home_spread_price", "away_spread_price", "total"
 CURRENT_COLUMNS = LINE_COLUMNS[:8]
 
 
+def save_todays_lines(league, games):
+    """Until ESPN's default scoreboard turns over to today (about 9 AM Mountain), log today's pre-game
+    lines from the dated scoreboard, so the 6 AM bet time can see them.  Returns rows added."""
+    today = datetime.now(MOUNTAIN).date()
+    if any(g["start_time"] and g["start_time"].astimezone(MOUNTAIN).date() == today for g in games):
+        return 0      # the default scoreboard already shows today's games
+    todays = parse_scoreboard(fetch_scoreboard(league, day=today))
+    match_stored_sides(league, todays)
+    return save_espn_lines(league, todays)
+
+
 def save_espn_lines(league, games):
     """Log ESPN's line for each game that hasn't started, whenever it differs from the last row we saved
     (same game and book), so seen_at is when we first saw each line.  Returns how many rows were added."""
@@ -819,6 +830,12 @@ def poll():
             except Exception as err:
                 # Same for the line log
                 print(f"ESPN {league} line log failed: {err!r}")
+            if league in ("nba", "cbb"):
+                # ESPN's default basketball scoreboard shows yesterday's games until ~9 AM Mountain
+                try:
+                    save_todays_lines(league, games)
+                except Exception as err:
+                    print(f"ESPN {league} today's lines failed: {err!r}")
         except Exception as err:
             # One league's feed failing must not stop the other
             print(f"ESPN {league} poll failed: {err!r}")

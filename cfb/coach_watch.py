@@ -19,6 +19,7 @@ from cfb.db import connect
 
 CORE = "https://sports.core.api.espn.com/v2/sports/football/leagues/college-football"
 PAUSE = 0.2     # seconds between teams (~280 requests a run)
+RETRY_WAIT = 90  # seconds before failed teams are tried once more (ESPN sometimes 503s for a minute or two)
 
 # Every team that plays as an FBS team this season, with its ESPN id
 FBS_TEAMS_SQL = """
@@ -104,32 +105,48 @@ def check_team(conn, team_id, season, coach_id, name, now):
     return "pending"
 
 
+def check_one(team, season, now, dry_run):
+    """Check one team.  Returns its outcome, e.g. "same", "pending" or "failed"."""
+    team_id, espn_id, school = team
+    time.sleep(PAUSE)
+    try:
+        found = espn_head_coach(season, espn_id)
+    except (httpx.HTTPError, KeyError, ValueError) as err:
+        print(f"coach watch: {school} failed: {err!r}")
+        return "failed"
+    if found is None:
+        return "no coach listed"
+    coach_id, name = found
+    if dry_run:
+        print(f"{school:28} {name} ({coach_id})")
+        return "dry run"
+    with connect() as conn:
+        outcome = check_team(conn, team_id, season, coach_id, name, now)
+    if outcome == "pending":
+        print(f"coach watch: {school}: new head coach {name}, waiting for confirmation")
+    return outcome
+
+
 def run(season, dry_run=False):
-    """Check every FBS team once.  Returns how many teams had each outcome."""
+    """Check every FBS team; teams that failed get one more try.  Returns how many teams had each outcome."""
     now = datetime.now(timezone.utc)
-    counts = {"baseline": 0, "same": 0, "pending": 0, "skipped": 0, "no coach listed": 0, "failed": 0}
+    counts = {"baseline": 0, "same": 0, "pending": 0, "skipped": 0, "no coach listed": 0,
+              "dry run": 0, "failed": 0}
     with connect() as conn:
         teams = conn.execute(FBS_TEAMS_SQL, {"season": season}).fetchall()
-    for team_id, espn_id, school in teams:
-        time.sleep(PAUSE)
-        try:
-            found = espn_head_coach(season, espn_id)
-        except (httpx.HTTPError, KeyError, ValueError) as err:
-            print(f"coach watch: {school} failed: {err!r}")
-            counts["failed"] += 1
-            continue
-        if found is None:
-            counts["no coach listed"] += 1
-            continue
-        coach_id, name = found
-        if dry_run:
-            print(f"{school:28} {name} ({coach_id})")
-            continue
-        with connect() as conn:
-            outcome = check_team(conn, team_id, season, coach_id, name, now)
-        counts[outcome] += 1
-        if outcome == "pending":
-            print(f"coach watch: {school}: new head coach {name}, waiting for confirmation")
+    failed = []
+    for team in teams:
+        outcome = check_one(team, season, now, dry_run)
+        if outcome == "failed":
+            failed.append(team)
+        else:
+            counts[outcome] += 1
+    if failed:
+        # ESPN's core API sometimes returns 503 for a minute or two: one more try for those teams
+        print(f"coach watch: {len(failed)} teams failed, trying them again in {RETRY_WAIT} s")
+        time.sleep(RETRY_WAIT)
+        for team in failed:
+            counts[check_one(team, season, now, dry_run)] += 1
     return counts
 
 
