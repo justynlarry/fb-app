@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import team_name, money, bet_text, tz_label, avatar %}
+{% from "_macros.html" import team_name, money, bet_text, tz_label, avatar, parlay_slip %}
 {% block title %}{{ 'My bets' if is_me else owner.username ~ "'s bets" }}{% endblock %}
 {% block body_class %}wide{% endblock %}
 
@@ -139,7 +139,15 @@
         </td>
         {%- if is_me %}
         <td class="muted small full note-cell"{% if b.note %} data-label="Note"{% endif %}>{{ b.note or '' }}</td>
-        <td class="full">
+        <td class="full row-actions">
+          {#- Copy this bet onto the parlay slip (pending, not started; the straight bet stays as it is) -#}
+          {%- if b.outcome is none and b.game_id is defined and b.game_id %}
+          <button type="button" class="link-button to-parlay" data-kickoff="{{ b.start_time.isoformat() }}"
+                  data-game="{{ b.game_id }}" data-league="{{ b.league }}" data-home="{{ b.home }}" data-away="{{ b.away }}"
+                  data-type="{{ b.bet_type }}" data-side="{{ b.side }}"
+                  data-line="{{ b.line|float if b.line is not none else '' }}" data-price="{{ b.price }}"
+                  title="Copy this bet onto the parlay slip as a leg (the straight bet stays)" hidden>+ Parlay</button>
+          {%- endif %}
           <button type="button" class="link-button remove-bet" data-url="/api/bets/{{ b.id }}/remove"
                   data-kickoff="{{ b.start_time.isoformat() }}" hidden>Remove</button>
         </td>
@@ -218,7 +226,9 @@
 
 {%- if is_me %}
 <p class="muted small">A bet can be removed until its game kicks off. Bets saved after kickoff are tagged
-  "logged after kickoff" so a shared record shows which ones were entered once the game was under way.</p>
+  "logged after kickoff" so a shared record shows which ones were entered once the game was under way.
+  <strong>+ Parlay</strong> copies a bet that hasn't started onto the parlay slip as a leg; the straight bet stays
+  logged (remove it yourself if you placed only the parlay).</p>
 
 <section class="panel" aria-labelledby="settings-title">
   <h2 id="settings-title">Settings</h2>
@@ -238,6 +248,13 @@
     </div>
   </form>
 </section>
+
+{#- Parlay slip: Book suggestions = books you've used here -#}
+<datalist id="bet-books">
+  {%- for book in bets|map(attribute='book')|reject('none')|unique|sort %}<option value="{{ book }}"></option>{% endfor %}
+</datalist>
+{{ parlay_slip() }}
+<script src="/static/parlay-slip.js?v=2026-12-16a" defer></script>
 
 <script>
   (function () {
@@ -268,6 +285,31 @@
         .catch(function () { btn.textContent = "Failed"; });
     });
   });
+
+  // "+ Parlay": hand a pending bet to the parlay slip (static/parlay-slip.js) as a leg.  Same leg shape as the
+  // bet form's "Add to parlay": line = the HOME team's number for spreads (as stored), null for moneylines.
+  function signed(n) { return n > 0 ? "+" + n : String(n); }
+  document.querySelectorAll("button.to-parlay").forEach(function (btn) {
+    if (new Date(btn.dataset.kickoff).getTime() <= now) return;
+    btn.hidden = false;
+    btn.addEventListener("click", function () {
+      var d = btn.dataset, t = d.type, s = d.side;
+      var line = d.line === "" ? null : parseFloat(d.line), price = parseInt(d.price, 10);
+      var team = s === "home" ? d.home : d.away;
+      var mine = t === "spread" && s === "away" ? -line : line;      // the number for the side bet on
+      var label = t === "total" ? (s === "over" ? "Over " : "Under ") + line
+                : t === "spread" ? team + " " + (mine === 0 ? "PK" : signed(mine))
+                : team + " ML";
+      var leg = { game_id: parseInt(d.game, 10), league: d.league, away: d.away, home: d.home,
+                  bet_type: t, side: s, line: t === "moneyline" ? null : line, price: price, label: label };
+      var detail = { leg: leg, error: null };
+      document.dispatchEvent(new CustomEvent("parlay:add", { detail: detail }));
+      btn.textContent = detail.error ? "On slip" : "Added ✓";
+      btn.title = detail.error || "On the parlay slip (bottom right)";
+      btn.disabled = true;
+    });
+  });
+  document.addEventListener("parlay:saved", function () { setTimeout(function () { window.location.reload(); }, 1500); });
 
   // Settings
   var form = document.getElementById("bet-settings");

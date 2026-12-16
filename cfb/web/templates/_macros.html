@@ -164,9 +164,14 @@
     </div>
   </form>
 </dialog>
+{{ parlay_slip() }}
+{%- endmacro -%}
 
 {#- Parlay slip (static/parlay-slip.js): legs added from the bet form, kept in this browser (localStorage) so a
-    parlay can mix college and NFL games across pages. Saved to /api/parlays. -#}
+    parlay can mix college and NFL games across pages. Saved to /api/parlays.  Part of bet_dialog on the
+    predictions pages; My bets uses it alone (legs copied from pending straight bets).  The Book field suggests
+    from a <datalist id="bet-books"> the page provides. -#}
+{%- macro parlay_slip() -%}
 <aside id="parlay-slip" class="parlay-slip" hidden aria-label="Parlay slip">
   <button type="button" class="parlay-bar" id="parlay-bar" aria-expanded="false" aria-controls="parlay-body">
     <span class="parlay-bar-title">Parlay</span>

@@ -180,6 +180,7 @@
       render();
       slip.hidden = false;                       // keep the confirmation on screen for a moment
       message.innerHTML = 'Parlay saved. <a href="/bets">My bets</a>';
+      document.dispatchEvent(new CustomEvent("parlay:saved"));   // My bets reloads to show it
       setTimeout(function () { setOpen(false); render(); show(""); }, 2500);
     }).catch(function () { show("Couldn't reach the server.", true); });
   });

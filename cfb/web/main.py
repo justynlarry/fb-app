@@ -1646,7 +1646,7 @@ GROUP BY kind
 
 # One user's bets, newest game first, with team names for the page
 BETS_SQL = """
-SELECT r.id, r.bet_type, r.side, r.line, r.price, r.book, r.stake, r.note,
+SELECT r.id, r.game_id, r.bet_type, r.side, r.line, r.price, r.book, r.stake, r.note,
        r.created_at, r.logged_after_kickoff, r.outcome, r.profit,
        r.league, r.start_time, r.home_points, r.away_points,
        h.school AS home, a.school AS away,

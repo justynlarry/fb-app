@@ -281,7 +281,11 @@ Store times in UTC; display in the user's local time zone (`TZ` in `.env`).
    computed from the legs unless typed; SGP must type the book's price). Shown on My bets (`PARLAYS_SQL`,
    `PARLAY_LEGS_SQL`, `attach_parlay_legs()`; week picker includes parlay weeks), Scores + game page
    (`SCORE_PARLAY_LEGS_SQL` in `add_my_bets`, "Parlay leg 2 of 3"), Results "Bets placed" (`RESULTS_PARLAY_BETTORS_SQL`,
-   `RESULTS_PARLAYS_SQL`; a parlay shows on every league tab with a leg, tagged "mixed"). Results bets and parlays sit
+   `RESULTS_PARLAYS_SQL`; a parlay shows on every league tab with a leg, tagged "mixed").
+   **My bets → parlay (2026-12-16; user typed `r.game_id` in `BETS_SQL`, Claude keyed the rest):** "+ Parlay" on each
+   pending, unstarted straight bet copies it onto the slip as a leg (the straight bet stays: copy, not convert, user's
+   choice). `parlay_slip()` is its own macro (`bet_dialog` still includes it); /bets gives the slip a `bet-books` datalist of
+   the user's own books and reloads on the slip's `parlay:saved` event. Results bets and parlays sit
    under Pending (amber) / Final (green) bars. Predictions Pick column trimmed to 3 lines (explanations in tooltips, the
    legend folded under "How to read this page"); dark mode darker black-green (header unchanged).
 
