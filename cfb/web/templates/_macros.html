@@ -625,3 +625,29 @@
   <p class="muted small">No drive data yet this season.</p>
   {%- endif %}
 {%- endmacro -%}
+
+{#- Playoff games whose teams aren't both known yet (2026-12-19; main.py CFP_SLOTS / cfp_slots()).
+    One side of a game: the team once it's known, else "Iowa / Tennessee winner" -#}
+{%- macro cfp_side(side) -%}
+  {%- if side.name -%}<a class="team-link" href="{{ team_href(side.name) }}">{{ side.name }}</a>
+  {%- else -%}<span class="muted">{{ side.text }}</span>{%- endif -%}
+{%- endmacro -%}
+
+{#- Their own <tbody> at the end of the Scores / Our Lines table, so the live refresh, sort and filters (which all use
+    the first tbody) never touch them.  Each row goes away once the real game is loaded. -#}
+{%- macro cfp_open_rows(slots, cols) -%}
+  {%- if slots %}
+    <tbody class="cfp-open">
+      <tr class="day-break"><th colspan="{{ cols }}" scope="colgroup">Playoff games still waiting on a team</th></tr>
+      {%- for s in slots %}
+      <tr class="cfp-open-row"><td colspan="{{ cols }}">
+        <div class="cfp-open-game">
+          <span class="co-when">{{ s.local_start.strftime('%a %b %-d · %-I:%M %p') }}</span>
+          <span class="co-where"><span class="cfp-chip">CFP {{ ['R1', 'QF', 'SF', 'Final'][s.round] }}</span> {{ s.bowl }}</span>
+          <span class="co-teams">{{ cfp_side(s.away) }} <span class="muted">vs</span> {{ cfp_side(s.home) }}</span>
+        </div>
+      </td></tr>
+      {%- endfor %}
+    </tbody>
+  {%- endif %}
+{%- endmacro -%}

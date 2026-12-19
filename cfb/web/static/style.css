@@ -1787,7 +1787,6 @@ body.login-page { background: #1d3a27; }
 .bowl-card.pick-caution { box-shadow: inset 4px 0 0 var(--caution); }
 .bowl-card.fav { border-color: var(--fav); }
 .bowl-card.bc-tbd { border-style: dashed; background: transparent; }
-.bc-seed .seed-note { margin-left: 0.35em; font-size: 0.72rem; color: var(--muted); }
 .bc-head { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; flex-wrap: wrap;
   margin-bottom: 0.15rem; }
 .bc-title { font-weight: 700; font-size: 0.88rem; color: var(--text); text-decoration: none; }
@@ -1944,3 +1943,20 @@ details.fold:not([open]) > summary .section-title { margin-bottom: 0.4rem; }
 .version-tabs a.active .live-tag { background: rgba(255, 255, 255, 0.25); }
 .compare-table tr.chosen td { background: rgba(29, 58, 39, 0.08); font-weight: 600; }
 .version-compare summary h2 { display: inline; }
+
+/* ---------- Playoff games still waiting on a team (2026-12-19): last <tbody> on Scores and Our Lines ---------- */
+.cfp-open-game { display: grid; grid-template-columns: 11rem 16rem minmax(0, 1fr); gap: 0.25rem 1rem; align-items: baseline; }
+.cfp-open-game .co-when { color: var(--muted); }
+.cfp-open-game .co-teams { white-space: normal; }
+.scores tr.cfp-open-row > td { white-space: normal; }
+.predictions.sorted .cfp-open tr.day-break { display: table-row; }    /* keeps its heading when the games are sorted */
+@media (max-width: 1024px) {
+  .predictions .cfp-open, .predictions .cfp-open tr, .predictions .cfp-open td { display: block; }
+  .predictions.sorted .cfp-open tr.day-break { display: block; }
+}
+@media (max-width: 900px) {
+  .scores .cfp-open, .scores .cfp-open tr, .scores .cfp-open td { display: block; }
+}
+@media (max-width: 1024px) {
+  .cfp-open-game { grid-template-columns: minmax(0, 1fr); }
+}

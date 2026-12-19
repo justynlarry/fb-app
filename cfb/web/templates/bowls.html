@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "_macros.html" import tz_label, team_href, team_name, line_text, side_number, price_text, book_name,
-    result_badge, provisional_outcome, lean_badge, bowl_name %}
+    result_badge, provisional_outcome, lean_badge, bowl_name, cfp_side %}
 {% block title %}Bowls &amp; Playoff{% endblock %}
 {% block body_class %}wide{% endblock %}
 
@@ -94,26 +94,24 @@
   </article>
 {%- endmacro -%}
 
-{#- A quarterfinal whose host seed is known but whose opponent isn't yet (main.py CFP_BYES / cfp_bye_slots):
-    the seed, the bowl, the kickoff and the first-round game whose winner it plays -#}
-{%- macro seed_card(b) -%}
-  <article class="bowl-card bc-tbd bc-seed" aria-label="{{ b.bowl }}: {{ b.seed }} against a first-round winner">
+{#- A playoff game that isn't loaded yet, from main.py cfp_slots(): bowl, kickoff, and each side as a team or
+    "Iowa / Tennessee winner" -#}
+{%- macro slot_card(s) -%}
+  <article class="bowl-card bc-tbd" aria-label="{{ s.bowl }}: teams not set yet">
     <header class="bc-head">
-      <span class="bc-title">{{ b.bowl }}</span>
-      <span class="bc-when">{{ b.local_start.strftime('%a %b %-d · %-I:%M %p') }}</span>
+      <span class="bc-title">{{ s.bowl }}</span>
+      <span class="bc-when">{{ s.local_start.strftime('%a %b %-d · %-I:%M %p') }}</span>
     </header>
+    {%- for side in (s.away, s.home) %}
     <div class="bc-team">
-      <span class="bc-name muted">Winner of {{ b.feeder or 'a first-round game' }}</span>
-    </div>
-    <div class="bc-team">
-      {%- if b.espn_id %}
+      {%- if side.espn_id %}
       <img class="logo" alt="" loading="lazy" width="22" height="22"
-           src="https://a.espncdn.com/combiner/i?img=/i/teamlogos/ncaa/500/{{ b.espn_id }}.png&h=44&w=44"
+           src="https://a.espncdn.com/combiner/i?img=/i/teamlogos/ncaa/500/{{ side.espn_id }}.png&h=44&w=44"
            onerror="this.style.visibility='hidden'">
       {%- else %}<span class="logo"></span>{% endif %}
-      <span class="bc-name"><a class="team-link" href="{{ team_href(b.seed) }}">{{ b.seed }}</a>
-        <span class="seed-note" title="Top-4 seed: first-round bye, hosts this quarterfinal">bye</span></span>
+      <span class="bc-name" title="{{ side.name or side.text }}">{{ cfp_side(side) }}</span>
     </div>
+    {%- endfor %}
   </article>
 {%- endmacro -%}
 
@@ -154,14 +152,25 @@
   <section class="bracket-round" aria-label="{{ round_names[i] }}">
     <h3 class="bracket-round-title">{{ round_names[i] }}</h3>
     <div class="bracket-games">
+      {%- if cfp_slots %}
+      {#- Bracket order: each quarterfinal beside the first-round game that feeds it, semifinals between their two -#}
+      {%- if i == 0 %}{% set order = cfp_slots|selectattr('round', 'equalto', 1)|map(attribute='feeders')|sum(start=[]) %}
+        {%- for id in order %}{% for g in rounds[0] if g.game_id == id %}{{ game_card(g, 'at ' ~ g.home) }}{% endfor %}{% endfor %}
+        {%- for g in rounds[0] if g.game_id not in order %}{{ game_card(g, 'at ' ~ g.home) }}{% endfor %}
+      {%- else %}
+        {%- for s in cfp_slots if s.round == i %}
+          {%- set found = rounds[i]|selectattr('game_id', 'equalto', s.game_id)|list %}
+          {{- game_card(found[0], bowl_name(found[0].game_notes)) if found else slot_card(s) }}
+        {%- endfor %}
+      {%- endif %}
+      {%- else %}
       {%- for g in rounds[i] %}
         {%- set where = bowl_name(g.game_notes) %}
         {#- first round = on campus: "at Oregon"; later rounds = the bowl that hosts it -#}
         {{ game_card(g, ('at ' ~ g.home) if i == 0 else (where if where != round_names[i] else round_names[i])) }}
       {%- endfor %}
-      {%- set seeds = (byes or []) if i == 1 else [] %}
-      {%- for b in seeds %}{{ seed_card(b) }}{% endfor %}
-      {%- for _ in range(slots[i] - rounds[i]|length - seeds|length) %}{{ tbd_card(round_names[i]) }}{% endfor %}
+      {%- for _ in range(slots[i] - rounds[i]|length) %}{{ tbd_card(round_names[i]) }}{% endfor %}
+      {%- endif %}
     </div>
   </section>
   {%- endfor %}

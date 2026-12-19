@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% from "_macros.html" import tz_label, rate_text %}
 {% from "_macros.html" import team_cell, line_text, bet_dialog,
-    market_line_cell, market_total_cell, weather_cell, kickoff_cell, pick_cell %}
+    market_line_cell, market_total_cell, weather_cell, kickoff_cell, pick_cell, cfp_open_rows %}
 {% block title %}Predictions{% endblock %}
 {% block body_class %}full{% endblock %}
 
@@ -75,10 +75,7 @@
 <div class="reminder reminders" id="reminders" hidden>
   <strong>Reminders</strong>
   <ul>
-    <li data-from="2026-12-08" data-key="rem-v6cc-first-row">Check v6-cc's first paper row from the 05:00 run (Admin → paper_check), and ask Claude to confirm it.</li>
-    <li data-from="2026-12-12" data-key="rem-cbb-bet-time">NCAAB bet-time watch: ask Claude how often college basketball lines were posted after the 6 AM bet time.</li>
-    <li data-from="2026-12-17" data-key="rem-nba-grading">NBA paper check: ask Claude to confirm the leans are being graded properly.</li>
-    <li data-from="2026-12-20" data-key="rem-cfp-qf">CFP first round is done: check the quarterfinals loaded from CFBD and were predicted (the /bowls placeholders should be gone).</li>
+    <li data-from="2026-12-20" data-key="rem-cfp-qf">CFP first round is done: check the quarterfinals loaded from CFBD and were predicted (only the semifinals and final should still be waiting on teams).</li>
     <li data-from="2027-01-12" data-key="rem-nfl-wildcard">NFL Wild Card week: ask Claude to check playoff weeks 19–22, predictions and Early picks.</li>
     <li data-from="2027-01-27" data-key="rem-january-calls">After the title game: final AP poll and 2026 final SP+ (1 CFBD call each); ask Claude.</li>
   </ul>
@@ -177,6 +174,7 @@
       <tr><td colspan="9" class="empty">No predictions for this week{{ '' if nav and nav.is_past else ' yet' }}.</td></tr>
       {%- endfor %}
     </tbody>
+    {{ cfp_open_rows(cfp_open if cfp_open is defined else [], 9) }}
   </table>
 </div>
 

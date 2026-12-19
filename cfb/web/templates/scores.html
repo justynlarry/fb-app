@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block title %}Scores{% endblock %}
-{% from "_macros.html" import league_tabs, tz_label %}
+{% from "_macros.html" import league_tabs, tz_label, cfp_open_rows %}
 
 {#- Link to one week of the scores page; key = (season, week, season_type) -#}
 {%- macro week_href(key, league) -%}/scores?league={{ league }}&season={{ key[0] }}&week={{ key[1] }}{% if key[2] != 'regular' %}&season_type={{ key[2] }}{% endif %}{%- endmacro -%}
@@ -75,6 +75,7 @@
     <tbody{% if live %} hx-get="/scores/rows?league={{ league }}" hx-trigger="every 30s" hx-swap="innerHTML"{% endif %}>
       {% include "_score_rows.html" %}
     </tbody>
+    {{ cfp_open_rows(cfp_open if cfp_open is defined else [], 8) }}
   </table>
 </div>
 

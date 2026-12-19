@@ -269,6 +269,11 @@ Store times in UTC; display in the user's local time zone (`TZ` in `.env`).
    700 temp dir, session ended by a trap), screenshots in git-ignored `layout-shots/`, exit 1 on any overflow or redirect.
    **Results fold-up sections:** `<details class="fold" open data-phone=…>`; at ≤900 px only the summary boxes and
    "By tier" start open (Picks too when one week is chosen). Phone page 54,800 → 2,500 px. Desktop unchanged.
+   **Playoff placeholders (2026-12-19; Claude typed the main.py part at the user's request, rule unchanged):** `CFP_SLOTS` /
+   `cfp_slots()` replaced `CFP_BYES` / `cfp_bye_slots()`: quarterfinals, semifinals and final with dates, each side a team
+   or "Iowa / Tennessee winner", winners filled in from `games` once final. /bowls draws them in bracket order; Scores and
+   Our Lines (college bowls) list the ones not loaded yet in a last `<tbody class="cfp-open">` (`cfp_open()`, macro
+   `cfp_open_rows`; the sort, filters and HTMX use only the first tbody).
 
 22. **Parlays + predictions readability (2026-12-02; user typed 048 and the main.py parts, Claude fixed them when
    checking):** `048_parlays.sql`: `parlays` (ticket: price as placed, book, stake, note, `removed_at`) + `parlay_legs` (game,
@@ -505,7 +510,9 @@ Store times in UTC; display in the user's local time zone (`TZ` in `.env`).
    09:04–09:17 MT: ESPN's default (undated) basketball scoreboard shows yesterday until ~09:12 MT, so we never looked
    between the 04:20 schedule job and then. Fixed the same day (Claude typed it at the user's request, rule unchanged):
    `espn.save_todays_lines` (in `poll`, NBA + cbb) reads `day=today` while the default scoreboard has no game today.
-   Dec 4–12 NCAAB games stay graded at ~09:15 lines (say so in the §16 write-up); views / models untouched.
+   Dec 4–12 NCAAB games (and NBA Dec 12) stay graded at ~09:15 lines (say so in the §16 write-up); views / models
+   untouched. **Rechecked 2026-12-17:** 0 late lines since Dec 13 (NCAAB 132 lined games, NBA 35). NBA grading
+   re-derived by hand the same day: all 71 graded games correct.
    `coach_watch.run` now retries failed teams once after `RETRY_WAIT` 90 s (28 teams lost to ESPN 503s on Dec 12). **Results tab (same day):** `061_cbb_paper_results.sql` (views
    `cbb_paper_bet_time`, `cbb_pick_results` = 055 / 057 for cbb-v1, all season types; applied), `/results?league=cbb`
    reuses `nba_results.html` and the NBA Results queries (`basketball_sql()` swaps the view name); NCAAB tab on Results;
@@ -975,9 +982,10 @@ Store times in UTC; display in the user's local time zone (`TZ` in `.env`).
      `espn.CBB_CONFERENCES` against ESPN's core API (else no cbb games are stored / conferences are wrong). Then run the
      `season_schedule` job once (or wait for Monday) so the whole season is listed; its message says when a week-1
      Monday is missing (NBA too).
-  6. **College Football Playoff, each December after selection Sunday:** fill `main.py CFP_BYES[season]` (the four
-     bye seeds, host bowl, ESPN kickoff in UTC, feeder first-round `games.id`) so /bowls shows the quarterfinal hosts
-     before CFBD lists those games (it has no "TBD" teams); real games replace the placeholders on their own.
+  6. **College Football Playoff, each December after selection Sunday:** fill `main.py CFP_SLOTS[season]` (the seven
+     games after the first round, in bracket order: ESPN id, round, bowl, kickoff UTC, and each side = a bye seed's name or
+     the ESPN id of the game whose winner plays there). ESPN's scoreboard lists them all with "TBD" teams; check which
+     quarterfinals feed which semifinal. Real games replace the placeholders on their own.
   3. NFL daily refresh is done (`nfl_daily_update`, 5:30 AM MT). Still to do each August: check the first NFL
      snapshot and nflverse load for the new season.
 
