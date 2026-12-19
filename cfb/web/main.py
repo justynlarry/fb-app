@@ -1409,6 +1409,27 @@ WHERE model_version = %(version)s
   AND (%(game_ids)s::int[] IS NULL OR game_id = ANY(%(game_ids)s::int[]))
   AND total_side IS NOT NULL
 GROUP BY taken
+
+UNION ALL
+
+SELECT taken,
+       CASE WHEN abs(our_total - market_total) >= 1 THEN 'total_lean' ELSE 'total_pass' END,
+       count(*) FILTER (WHERE actual_total IS NOT NULL),
+       count(*) FILTER (WHERE (actual_total - market_total) * (our_total - market_total) > 0),
+       count(*) FILTER (WHERE (actual_total - market_total) * (our_total - market_total) < 0),
+       count(*) FILTER (WHERE actual_total = market_total),
+       COALESCE(sum(CASE WHEN (actual_total - market_total) * (our_total - market_total) > 0 THEN 100.0 / 110
+                         WHEN (actual_total - market_total) * (our_total - market_total) < 0 THEN -1
+                         ELSE 0 END), 0),
+       count(*) FILTER (WHERE actual_total IS NULL AND start_time <= now()),
+       count(*) FILTER (WHERE actual_total IS NULL AND start_time > now())
+FROM pick_results
+WHERE model_version = %(version)s
+  AND (%(game_ids)s::int[] IS NULL OR game_id = ANY(%(game_ids)s::int[]))
+  AND total_side IS NULL
+  AND market_total IS NOT NULL
+  AND our_total <> market_total
+GROUP BY 1, 2
 """
 
 
